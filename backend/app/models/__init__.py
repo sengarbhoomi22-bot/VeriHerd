@@ -1,5 +1,29 @@
 """SQLAlchemy ORM models package.
 
-Future domain models will inherit from `app.db.base.Base` and be imported here
-so Alembic migrations can automatically detect schema changes.
+Importing this package registers all active milestone models on
+`app.db.base.Base.metadata` for Alembic migrations.
+
+Current milestone models registered:
+- 0001_m1_identity_and_tenants: User, Cooperative, Farm, FarmMembership,
+  CooperativeMembership, AuditLog.
 """
+
+from app.db.base import Base
+from app.models.audit import AuditLog
+from app.models.identity import (
+    Cooperative,
+    CooperativeMembership,
+    Farm,
+    FarmMembership,
+    User,
+)
+
+__all__ = [
+    "Base",
+    "User",
+    "Cooperative",
+    "Farm",
+    "FarmMembership",
+    "CooperativeMembership",
+    "AuditLog",
+]
