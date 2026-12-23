@@ -29,3 +29,9 @@ class ConflictError(ServiceError):
     """Operation conflicts with uniqueness or lifecycle invariants (`409`)."""
 
     status_code = 409
+
+
+class UnprocessableError(ServiceError):
+    """Request violates domain date, sequence, or biological validation (`422`)."""
+
+    status_code = 422
