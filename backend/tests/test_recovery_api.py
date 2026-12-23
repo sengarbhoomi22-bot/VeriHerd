@@ -338,3 +338,98 @@ def test_media_metadata_private_isolation_and_audit_rollback() -> None:
                 },
             )
         assert len(store.media_files) == 1
+
+
+def test_sync_overdue_locks_rows_and_isolates_duplicate_reminder_integrity_error() -> None:
+    from sqlalchemy.dialects import postgresql
+
+    from app.repositories import recovery as recovery_repo
+
+    sample_farm_id = uuid.uuid4()
+    now = datetime.now(timezone.utc)
+    for stmt, table_name in (
+        (
+            recovery_repo._overdue_planned_cases_stmt(
+                sample_farm_id, now.date(), for_update=True
+            ),
+            "RECOVERY_CASES",
+        ),
+        (
+            recovery_repo._overdue_planned_followups_stmt(
+                sample_farm_id, now, for_update=True
+            ),
+            "FOLLOWUPS",
+        ),
+    ):
+        sql = str(stmt.compile(dialect=postgresql.dialect())).upper()
+        assert "FOR UPDATE" in sql
+        assert f"FROM {table_name}" in sql
+
+    store = Step3Store()
+    owner = store.make_user(auth_subject="sub-o")
+    farm = store.make_farm(name="Farm A")
+    store.make_farm_membership(user=owner, farm=farm, role="owner")
+    cow = store.make_animal(farm=farm, created_by=owner)
+    event = store.make_event(
+        animal=cow, farm=farm, created_by=owner, occurred_at=now - timedelta(days=10)
+    )
+
+    with wired_step3_app(store) as kr:
+        r_case = client.post(
+            f"/api/v1/reproductive-events/{event.id}/recovery-cases",
+            headers=kr.auth_header("sub-o"),
+            json={
+                "opened_at": (now - timedelta(days=5)).isoformat(),
+                "due_date": (now.date() - timedelta(days=1)).isoformat(),
+            },
+        )
+        assert r_case.status_code == 201
+        case_id = r_case.json()["id"]
+
+        r_f = client.post(
+            f"/api/v1/recovery-cases/{case_id}/followups",
+            headers=kr.auth_header("sub-o"),
+            json={"due_at": (now - timedelta(hours=2)).isoformat()},
+        )
+        assert r_f.status_code == 201
+        followup_id = uuid.UUID(r_f.json()["id"])
+
+        # Simulate concurrent duplicate reminder_jobs.idempotency_key conflict.
+        store.op_log.clear()
+        store.audit_logs.clear()
+        store.simulate_reminder_idempotency_conflict_once = True
+
+        r_sync1 = client.post(
+            f"/api/v1/farms/{farm.id}/reminders/sync-overdue",
+            headers=kr.auth_header("sub-o"),
+        )
+        assert r_sync1.status_code == 200
+        assert r_sync1.json() == {
+            "overdue_followups_marked": 1,
+            "overdue_cases_marked": 1,
+            "reminders_created": 0,
+        }
+        assert store.op_log == [
+            ("lock_farm", farm.id),
+            ("list_overdue_cases", True),
+            ("list_overdue_followups", True),
+        ]
+        assert store.followups[followup_id].status == "overdue"
+        assert store.recovery_cases[uuid.UUID(case_id)].status == "overdue"
+        assert [a.entity_type for a in store.audit_logs] == [
+            "recovery_case",
+            "followup",
+        ]
+
+        # Repeated sync creates zero duplicate audit logs or overdue updates.
+        r_sync2 = client.post(
+            f"/api/v1/farms/{farm.id}/reminders/sync-overdue",
+            headers=kr.auth_header("sub-o"),
+        )
+        assert r_sync2.status_code == 200
+        assert r_sync2.json() == {
+            "overdue_followups_marked": 0,
+            "overdue_cases_marked": 0,
+            "reminders_created": 0,
+        }
+        assert len(store.audit_logs) == 2

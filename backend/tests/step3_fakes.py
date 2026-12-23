@@ -58,7 +58,9 @@ class Step3Store:
         self.interventions: dict[uuid.UUID, InterventionLog] = {}
         self.drug_declarations: dict[uuid.UUID, DrugDeclaration] = {}
         self.audit_logs: list[AuditLog] = []
+        self.op_log: list[tuple[str, Any]] = []
         self.fail_on_audit_add = False
+        self.simulate_reminder_idempotency_conflict_once = False
 
     def snapshot(self) -> dict[str, Any]:
         return {
@@ -217,6 +219,25 @@ class _FakeSession:
                 obj.updated_at = now
                 self.store.followups[obj.id] = obj
             elif isinstance(obj, ReminderJob):
+                from sqlalchemy.exc import IntegrityError
+
+                if self.store.simulate_reminder_idempotency_conflict_once:
+                    self.store.simulate_reminder_idempotency_conflict_once = False
+                    raise IntegrityError(
+                        "INSERT INTO reminder_jobs ...",
+                        {},
+                        Exception("duplicate key value violates unique constraint uq_reminder_jobs_idempotency_key"),
+                    )
+                if any(
+                    existing.idempotency_key == obj.idempotency_key
+                    and existing.id != obj.id
+                    for existing in self.store.reminder_jobs.values()
+                ):
+                    raise IntegrityError(
+                        "INSERT INTO reminder_jobs ...",
+                        {},
+                        Exception("duplicate key value violates unique constraint uq_reminder_jobs_idempotency_key"),
+                    )
                 obj.created_at = obj.created_at or now
                 obj.updated_at = now
                 self.store.reminder_jobs[obj.id] = obj
@@ -240,6 +261,17 @@ class _FakeSession:
     def rollback(self) -> None:
         self._pending.clear()
         self.store.restore(self._tx_snapshot)
+
+    @contextmanager
+    def begin_nested(self):
+        snap = self.store.snapshot()
+        pending_backup = list(self._pending)
+        try:
+            yield self
+        except Exception:
+            self._pending = pending_backup
+            self.store.restore(snap)
+            raise
 
     def refresh(self, obj: Any) -> None:
         if hasattr(obj, "updated_at"):
@@ -329,6 +361,14 @@ def wired_step3_app(store: Step3Store):
                 "get_active_farm_by_id",
                 side_effect=lambda db, fid: (
                     f if (f := store.farms.get(fid)) and f.is_active else None
+                ),
+            ),
+            patch.object(
+                identity_repo,
+                "get_active_farm_by_id_for_update",
+                side_effect=lambda db, fid: (
+                    store.op_log.append(("lock_farm", fid))
+                    or (f if (f := store.farms.get(fid)) and f.is_active else None)
                 ),
             ),
             patch.object(
@@ -431,23 +471,29 @@ def wired_step3_app(store: Step3Store):
             patch.object(
                 recovery_repo,
                 "list_overdue_planned_followups_for_farm",
-                side_effect=lambda db, fid, now: [
-                    f
-                    for f in store.followups.values()
-                    if f.farm_id == fid and f.status == "planned" and f.due_at < now
-                ],
+                side_effect=lambda db, fid, now, *, for_update=False: (
+                    store.op_log.append(("list_overdue_followups", for_update))
+                    or [
+                        f
+                        for f in store.followups.values()
+                        if f.farm_id == fid and f.status == "planned" and f.due_at < now
+                    ]
+                ),
             ),
             patch.object(
                 recovery_repo,
                 "list_overdue_planned_cases_for_farm",
-                side_effect=lambda db, fid, today: [
-                    c
-                    for c in store.recovery_cases.values()
-                    if c.farm_id == fid
-                    and c.status == "planned"
-                    and c.due_date is not None
-                    and c.due_date < today
-                ],
+                side_effect=lambda db, fid, today, *, for_update=False: (
+                    store.op_log.append(("list_overdue_cases", for_update))
+                    or [
+                        c
+                        for c in store.recovery_cases.values()
+                        if c.farm_id == fid
+                        and c.status == "planned"
+                        and c.due_date is not None
+                        and c.due_date < today
+                    ]
+                ),
             ),
             patch.object(
                 recovery_repo,

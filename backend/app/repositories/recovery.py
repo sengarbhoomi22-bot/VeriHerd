@@ -104,21 +104,58 @@ def list_followups_for_case_and_farm(
     return items, total
 
 
+def _overdue_planned_followups_stmt(
+    farm_id: uuid.UUID,
+    now: datetime,
+    *,
+    for_update: bool = False,
+):
+    stmt = (
+        select(Followup)
+        .where(
+            Followup.farm_id == farm_id,
+            Followup.status == "planned",
+            Followup.due_at < now,
+        )
+        .order_by(Followup.due_at.asc(), Followup.id.asc())
+    )
+    if for_update:
+        stmt = stmt.with_for_update()
+    return stmt
+
+
+def _overdue_planned_cases_stmt(
+    farm_id: uuid.UUID,
+    today: date,
+    *,
+    for_update: bool = False,
+):
+    stmt = (
+        select(RecoveryCase)
+        .where(
+            RecoveryCase.farm_id == farm_id,
+            RecoveryCase.status == "planned",
+            RecoveryCase.due_date.is_not(None),
+            RecoveryCase.due_date < today,
+        )
+        .order_by(RecoveryCase.due_date.asc(), RecoveryCase.id.asc())
+    )
+    if for_update:
+        stmt = stmt.with_for_update()
+    return stmt
+
+
 def list_overdue_planned_followups_for_farm(
     db: Session,
     farm_id: uuid.UUID,
     now: datetime,
+    *,
+    for_update: bool = False,
 ) -> list[Followup]:
     """Return planned follow-ups on `farm_id` whose `due_at` is in the past."""
     return list(
         db.execute(
-            select(Followup)
-            .where(
-                Followup.farm_id == farm_id,
-                Followup.status == "planned",
-                Followup.due_at < now,
-            )
-            .order_by(Followup.due_at.asc(), Followup.id.asc())
+            _overdue_planned_followups_stmt(farm_id, now, for_update=for_update)
         ).scalars()
     )
 
@@ -127,18 +164,13 @@ def list_overdue_planned_cases_for_farm(
     db: Session,
     farm_id: uuid.UUID,
     today: date,
+    *,
+    for_update: bool = False,
 ) -> list[RecoveryCase]:
     """Return planned recovery cases on `farm_id` whose `due_date` is in the past."""
     return list(
         db.execute(
-            select(RecoveryCase)
-            .where(
-                RecoveryCase.farm_id == farm_id,
-                RecoveryCase.status == "planned",
-                RecoveryCase.due_date.is_not(None),
-                RecoveryCase.due_date < today,
-            )
-            .order_by(RecoveryCase.due_date.asc(), RecoveryCase.id.asc())
+            _overdue_planned_cases_stmt(farm_id, today, for_update=for_update)
         ).scalars()
     )
 

@@ -669,10 +669,18 @@ def sync_overdue_for_farm(
     reminders_created = 0
 
     try:
+        # Serialize overdue synchronization per farm in global lock order:
+        # Farm -> RecoveryCase -> Followup -> ReminderJob.
+        locked_farm = identity_repo.get_active_farm_by_id_for_update(db, farm.id)
+        if locked_farm is None:
+            raise NotFoundError("Farm not found.")
+
         overdue_cases = recovery_repo.list_overdue_planned_cases_for_farm(
-            db, farm.id, today
+            db, locked_farm.id, today, for_update=True
         )
         for case in overdue_cases:
+            if case.status != "planned":
+                continue
             old_case = _case_snapshot(case)
             case.status = "overdue"
             case.version += 1
@@ -681,8 +689,8 @@ def sync_overdue_for_farm(
                 db,
                 actor_user_id=actor.id,
                 actor_role_snapshot=actor_membership.membership_role,
-                farm_id=farm.id,
-                cooperative_id=farm.cooperative_id,
+                farm_id=locked_farm.id,
+                cooperative_id=locked_farm.cooperative_id,
                 entity_type="recovery_case",
                 entity_id=case.id,
                 action="mark_overdue",
@@ -693,9 +701,11 @@ def sync_overdue_for_farm(
             cases_marked += 1
 
         overdue_followups = recovery_repo.list_overdue_planned_followups_for_farm(
-            db, farm.id, now
+            db, locked_farm.id, now, for_update=True
         )
         for followup in overdue_followups:
+            if followup.status != "planned":
+                continue
             old_followup = _followup_snapshot(followup)
             followup.status = "overdue"
             followup.version += 1
@@ -704,8 +714,8 @@ def sync_overdue_for_farm(
                 db,
                 actor_user_id=actor.id,
                 actor_role_snapshot=actor_membership.membership_role,
-                farm_id=farm.id,
-                cooperative_id=farm.cooperative_id,
+                farm_id=locked_farm.id,
+                cooperative_id=locked_farm.cooperative_id,
                 entity_type="followup",
                 entity_id=followup.id,
                 action="mark_overdue",
@@ -731,7 +741,7 @@ def sync_overdue_for_farm(
                 reminder = ReminderJob(
                     recovery_case_id=followup.recovery_case_id,
                     followup_id=followup.id,
-                    farm_id=farm.id,
+                    farm_id=locked_farm.id,
                     recipient_user_id=recipient_id,
                     reminder_type="overdue_followup",
                     scheduled_for=now,
@@ -739,14 +749,21 @@ def sync_overdue_for_farm(
                     status="pending",
                     attempt_count=0,
                 )
-                db.add(reminder)
-                db.flush()
+                try:
+                    # Savepoint isolates duplicate idempotency_key conflicts so
+                    # the outer PostgreSQL transaction is never left aborted.
+                    with db.begin_nested():
+                        db.add(reminder)
+                        db.flush()
+                except IntegrityError:
+                    continue
+
                 record_audit_event(
                     db,
                     actor_user_id=actor.id,
                     actor_role_snapshot=actor_membership.membership_role,
-                    farm_id=farm.id,
-                    cooperative_id=farm.cooperative_id,
+                    farm_id=locked_farm.id,
+                    cooperative_id=locked_farm.cooperative_id,
                     entity_type="reminder_job",
                     entity_id=reminder.id,
                     action="create",
