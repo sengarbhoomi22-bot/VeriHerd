@@ -1,4 +1,5 @@
-"""API version 1 package.
+"""API version 1 package exporting the aggregated `/api/v1` router."""
 
-Future versioned routers will aggregate domain endpoint modules under `/api/v1`.
-"""
+from app.api.v1.router import api_v1_router
+
+__all__ = ["api_v1_router"]

@@ -12,6 +12,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
+from app.api.v1.router import api_v1_router
 from app.core.config import get_settings
 
 
@@ -73,8 +74,7 @@ def create_application() -> FastAPI:
             supabase_configured=settings.is_supabase_configured,
         )
 
-    # Future Phase 1 domain routers will be included here using:
-    # application.include_router(..., prefix=settings.API_V1_PREFIX)
+    application.include_router(api_v1_router, prefix=settings.API_V1_PREFIX)
 
     return application
 
