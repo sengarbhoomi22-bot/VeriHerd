@@ -12,6 +12,10 @@ Current milestone models registered:
 - 0004_step3_media_and_recovery: MediaFile, RecoveryCase, Followup.
 - 0005_step3_reminder_jobs: ReminderJob.
 - 0006_step3_interventions_and_drugs: InterventionLog, DrugDeclaration.
+- 0007_step4_welfare_rules_and_tiers: WelfareRuleVersion, WelfareTier.
+- 0008_step4_passports_and_inspector: FieldCheck, WelfarePassport, PassportConsent.
+- 0009_step4_coop_incentives_and_batch_qr: CooperativeBonusRun, FarmBonusLine,
+  MilkBatch, BatchFarmShare.
 """
 
 from app.db.base import Base
@@ -26,12 +30,20 @@ from app.models.identity import (
 )
 from app.models.interventions import DrugDeclaration, InterventionLog
 from app.models.media import MediaFile
+from app.models.passports import FieldCheck, PassportConsent, WelfarePassport
 from app.models.recovery import Followup, RecoveryCase, ReminderJob
 from app.models.reproduction import (
     Complication,
     ComplicationCategory,
     ReproductiveEvent,
 )
+from app.models.traceability import (
+    BatchFarmShare,
+    CooperativeBonusRun,
+    FarmBonusLine,
+    MilkBatch,
+)
+from app.models.welfare import WelfareRuleVersion, WelfareTier
 
 __all__ = [
     "Base",
@@ -52,4 +64,13 @@ __all__ = [
     "ReminderJob",
     "InterventionLog",
     "DrugDeclaration",
+    "WelfareRuleVersion",
+    "WelfareTier",
+    "FieldCheck",
+    "WelfarePassport",
+    "PassportConsent",
+    "CooperativeBonusRun",
+    "FarmBonusLine",
+    "MilkBatch",
+    "BatchFarmShare",
 ]

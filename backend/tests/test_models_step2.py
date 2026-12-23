@@ -30,7 +30,6 @@ def test_exact_step2_table_scope_and_no_phase2_or_m4_tables() -> None:
     for excluded in (
         "ngo_organizations",
         "plf_time_budgets",
-        "welfare_passports",
         "calves",
         "calf_adoptions",
     ):
