@@ -15,12 +15,13 @@ from sqlalchemy.orm import Session
 
 from app.models.ai import AiSummary
 from app.models.identity import User
+from app.repositories import ai as ai_repo
 from app.repositories import animals as animals_repo
 from app.repositories import interventions as interventions_repo
 from app.repositories import recovery as recovery_repo
 from app.repositories import reproduction as repro_repo
 from app.schemas.ai import AiSummaryCreate
-from app.services.animals import require_active_farm_member
+from app.services.animals import get_animal_for_actor, require_active_farm_member
 from app.services.audit import record_audit_event
 from app.services.exceptions import NotFoundError
 
@@ -167,3 +168,50 @@ def generate_grounded_summary(
 
     db.refresh(summary)
     return summary
+
+
+def list_ai_summaries_for_actor(
+    db: Session,
+    *,
+    actor: User,
+    animal_id: uuid.UUID,
+    limit: int,
+    offset: int,
+    request_id: str,
+) -> tuple[list[AiSummary], int]:
+    """List Option-A-scoped summaries and audit each retrieved summary read.
+
+    Follows the `passport.shared_read` precedent: the GET commits one
+    `ai_summary.read` audit event per returned summary inside the request
+    transaction; any audit/commit failure rolls back and propagates so the
+    read is never reported as successful without its audit record.
+    """
+    animal, farm, membership = get_animal_for_actor(
+        db, actor=actor, animal_id=animal_id
+    )
+    items, total = ai_repo.list_ai_summaries_for_animal_and_farm(
+        db, animal.id, farm.id, limit=limit, offset=offset
+    )
+    try:
+        for summary in items:
+            record_audit_event(
+                db,
+                actor_user_id=actor.id,
+                actor_role_snapshot=membership.membership_role,
+                farm_id=farm.id,
+                cooperative_id=farm.cooperative_id,
+                entity_type="ai_summary",
+                entity_id=summary.id,
+                action="ai_summary.read",
+                old_value=None,
+                new_value={
+                    "animal_id": str(animal.id),
+                    "access_mode": "read",
+                },
+                request_id=request_id,
+            )
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    return items, total

@@ -8,14 +8,12 @@ from sqlalchemy.orm import Session
 
 from app.core.dependencies import get_current_user, get_db, get_request_id
 from app.models.identity import User
-from app.repositories import ai as ai_repo
 from app.schemas.ai import (
     AiSummaryCreate,
     AiSummaryListResponse,
     AiSummaryResponse,
 )
 from app.services import ai as ai_service
-from app.services import animals as animal_service
 from app.services.exceptions import ServiceError
 
 router = APIRouter(tags=["Grounded AI Summaries"])
@@ -63,17 +61,20 @@ def list_ai_summaries(
     offset: int = Query(default=0, ge=0),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
+    request_id: str = Depends(get_request_id),
 ) -> AiSummaryListResponse:
     """List summaries scoped strictly to `animal.current_farm_id`."""
     try:
-        animal, farm, _ = animal_service.get_animal_for_actor(
-            db, actor=current_user, animal_id=animal_id
+        items, total = ai_service.list_ai_summaries_for_actor(
+            db,
+            actor=current_user,
+            animal_id=animal_id,
+            limit=limit,
+            offset=offset,
+            request_id=request_id,
         )
     except ServiceError as exc:
         _raise_http(exc)
-    items, total = ai_repo.list_ai_summaries_for_animal_and_farm(
-        db, animal.id, farm.id, limit=limit, offset=offset
-    )
     return AiSummaryListResponse(
         items=[AiSummaryResponse.model_validate(s) for s in items],
         total=total,
