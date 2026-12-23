@@ -7,6 +7,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.models.calfcare import Calf, CalfAdoption, NgoMembership, NgoOrganization
+from app.models.identity import Farm
 
 
 def _ngo_for_update_stmt(ngo_id: uuid.UUID):
@@ -198,7 +199,11 @@ def list_visible_adoptions(
         )
     if not conditions:
         return [], 0
-    stmt = select(CalfAdoption).where(or_(*conditions))
+    stmt = (
+        select(CalfAdoption)
+        .join(Farm, Farm.id == CalfAdoption.farm_id)
+        .where(Farm.is_active.is_(True), or_(*conditions))
+    )
     total = int(db.execute(select(func.count()).select_from(stmt.subquery())).scalar_one())
     items = list(
         db.execute(

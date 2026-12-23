@@ -61,13 +61,14 @@ class Step5Store:
         self.adoptions: dict[uuid.UUID, CalfAdoption] = {}
         self.ai_summaries: dict[uuid.UUID, AiSummary] = {}
         self.audit_logs: list[AuditLog] = []
+        self.op_log: list[tuple[str, Any]] = []
         self.fail_on_audit_add = False
 
     def snapshot(self) -> dict[str, Any]:
         return {
             k: copy.deepcopy(v)
             for k, v in self.__dict__.items()
-            if k != "fail_on_audit_add"
+            if k not in ("fail_on_audit_add", "op_log")
         }
 
     def restore(self, snap: dict[str, Any]) -> None:
@@ -404,7 +405,10 @@ def wired_step5_app(store: Step5Store):
             patch.object(
                 calf_repo,
                 "get_ngo_by_id_for_update",
-                side_effect=lambda db, nid: store.ngos.get(nid),
+                side_effect=lambda db, nid: (
+                    store.op_log.append(("lock_ngo", nid))
+                    or store.ngos.get(nid)
+                ),
             ),
             patch.object(
                 calf_repo,
@@ -495,7 +499,10 @@ def wired_step5_app(store: Step5Store):
             patch.object(
                 calf_repo,
                 "get_adoption_by_id_for_update",
-                side_effect=lambda db, aid: store.adoptions.get(aid),
+                side_effect=lambda db, aid: (
+                    store.op_log.append(("lock_adoption", aid))
+                    or store.adoptions.get(aid)
+                ),
             ),
             patch.object(
                 calf_repo,
@@ -519,12 +526,16 @@ def wired_step5_app(store: Step5Store):
                         rows := [
                             a
                             for a in store.adoptions.values()
-                            if a.farm_id in set(actor_farm_ids)
-                            or (
-                                bool(actor_verified_ngo_ids)
-                                and (
-                                    a.listing_status == "listed"
-                                    or a.claiming_ngo_id in set(actor_verified_ngo_ids)
+                            if (f := store.farms.get(a.farm_id))
+                            and f.is_active
+                            and (
+                                a.farm_id in set(actor_farm_ids)
+                                or (
+                                    bool(actor_verified_ngo_ids)
+                                    and (
+                                        a.listing_status == "listed"
+                                        or a.claiming_ngo_id in set(actor_verified_ngo_ids)
+                                    )
                                 )
                             )
                         ]

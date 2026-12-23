@@ -452,6 +452,12 @@ def claim_calf_adoption(
 ) -> CalfAdoption:
     """Claim a listed male calf as an active member of a **verified** NGO (Decision 3)."""
     try:
+        # Lock order: CalfAdoption -> NgoOrganization (consistent with
+        # handover/survival, which lock the adoption before the claiming NGO).
+        adoption = calf_repo.get_adoption_by_id_for_update(db, adoption_id)
+        if adoption is None:
+            raise NotFoundError("Calf adoption listing not found.")
+
         ngo = calf_repo.get_ngo_by_id_for_update(db, payload.ngo_organization_id)
         if ngo is None or not ngo.is_active:
             raise NotFoundError("NGO organization not found.")
@@ -463,9 +469,6 @@ def claim_calf_adoption(
                 "Only verified NGO organizations may claim calves for adoption."
             )
 
-        adoption = calf_repo.get_adoption_by_id_for_update(db, adoption_id)
-        if adoption is None:
-            raise NotFoundError("Calf adoption listing not found.")
         if adoption.version != payload.version:
             raise ConflictError(
                 "Adoption listing was modified by another request. Refresh and retry."
@@ -663,7 +666,7 @@ def _authorize_handover_or_survival(
             return farm_membership.membership_role
 
     if adoption.claiming_ngo_id is not None:
-        ngo = calf_repo.get_ngo_by_id(db, adoption.claiming_ngo_id)
+        ngo = calf_repo.get_ngo_by_id_for_update(db, adoption.claiming_ngo_id)
         ngo_m = calf_repo.get_ngo_membership(db, actor.id, adoption.claiming_ngo_id)
         if (
             ngo is not None
