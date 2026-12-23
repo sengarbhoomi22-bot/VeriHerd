@@ -27,6 +27,21 @@ def test_complication_categories_admin_only_write() -> None:
             == 403
         )
 
+        # Cannot create a pre-approved category via client-supplied flag -> 422
+        assert (
+            client.post(
+                "/api/v1/complication-categories",
+                headers=kr.auth_header("sub-pa"),
+                json={
+                    "code": "DYS_PRE",
+                    "label": "Preapproved",
+                    "group_name": "Calving",
+                    "is_vet_approved": True,
+                },
+            ).status_code
+            == 422
+        )
+
         r_create = client.post(
             "/api/v1/complication-categories",
             headers=kr.auth_header("sub-pa"),
@@ -34,6 +49,8 @@ def test_complication_categories_admin_only_write() -> None:
         )
         assert r_create.status_code == 201
         cat_id = r_create.json()["id"]
+        assert r_create.json()["is_vet_approved"] is False
+        assert r_create.json()["approved_by_user_id"] is None
 
         # Duplicate code -> 409
         assert (
@@ -45,15 +62,64 @@ def test_complication_categories_admin_only_write() -> None:
             == 409
         )
 
-        # Vet-approve via PATCH
-        r_patch = client.patch(
+        store.audit_logs.clear()
+
+        # M3: platform_admin CANNOT set is_vet_approved=True, False, or None -> 422
+        for bad_val in (True, False, None):
+            r_bad = client.patch(
+                f"/api/v1/complication-categories/{cat_id}",
+                headers=kr.auth_header("sub-pa"),
+                json={"is_vet_approved": bad_val},
+            )
+            assert r_bad.status_code == 422
+        assert store.categories[uuid.UUID(cat_id)].is_vet_approved is False
+        assert store.categories[uuid.UUID(cat_id)].approved_by_user_id is None
+        assert store.audit_logs == []
+
+        # Non-clinical metadata edit succeeds while preserving approval state
+        r_meta = client.patch(
             f"/api/v1/complication-categories/{cat_id}",
             headers=kr.auth_header("sub-pa"),
-            json={"is_vet_approved": True},
+            json={"description": "Difficult calving event"},
         )
-        assert r_patch.status_code == 200
-        assert r_patch.json()["is_vet_approved"] is True
-        assert r_patch.json()["approved_by_user_id"] == str(pa.id)
+        assert r_meta.status_code == 200
+        assert r_meta.json()["description"] == "Difficult calving event"
+        assert r_meta.json()["is_vet_approved"] is False
+        assert len(store.audit_logs) == 1
+        assert store.audit_logs[0].actor_user_id == pa.id
+        assert store.audit_logs[0].actor_role_snapshot == "platform_admin"
+
+        # Existing vet-approved category cannot be overwritten/revoked by admin PATCH
+        existing = store.categories[uuid.UUID(cat_id)]
+        vet_id = uuid.uuid4()
+        approved_at = datetime.now(timezone.utc)
+        existing.is_vet_approved = True
+        existing.approved_by_user_id = vet_id
+        existing.approved_at = approved_at
+        store.audit_logs.clear()
+
+        assert (
+            client.patch(
+                f"/api/v1/complication-categories/{cat_id}",
+                headers=kr.auth_header("sub-pa"),
+                json={"is_vet_approved": False},
+            ).status_code
+            == 422
+        )
+        assert existing.is_vet_approved is True
+        assert existing.approved_by_user_id == vet_id
+        assert existing.approved_at == approved_at
+        assert store.audit_logs == []
+
+        # Administrative description edit preserves existing clinical approval fields
+        r_keep = client.patch(
+            f"/api/v1/complication-categories/{cat_id}",
+            headers=kr.auth_header("sub-pa"),
+            json={"description": "Updated non-clinical note"},
+        )
+        assert r_keep.status_code == 200
+        assert r_keep.json()["is_vet_approved"] is True
+        assert r_keep.json()["approved_by_user_id"] == str(vet_id)
 
         # Standard user can list active categories
         r_list = client.get(

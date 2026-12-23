@@ -92,7 +92,7 @@ def create_complication_category(
 @router.patch(
     "/complication-categories/{category_id}",
     response_model=ComplicationCategoryResponse,
-    summary="Update or approve a complication category",
+    summary="Update non-clinical complication category metadata",
 )
 def update_complication_category(
     category_id: uuid.UUID,
@@ -101,7 +101,7 @@ def update_complication_category(
     db: Session = Depends(get_db),
     request_id: str = Depends(get_request_id),
 ) -> ComplicationCategoryResponse:
-    """Update or approve a complication category (`platform_admin` only)."""
+    """Update non-clinical metadata for a complication category (`platform_admin` only)."""
     try:
         category = repro_service.update_complication_category(
             db,

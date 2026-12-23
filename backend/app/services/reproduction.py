@@ -55,6 +55,7 @@ def _category_snapshot(category: ComplicationCategory) -> dict[str, Any]:
         "code": category.code,
         "label": category.label,
         "group_name": category.group_name,
+        "description": category.description,
         "is_vet_approved": category.is_vet_approved,
         "approved_by_user_id": (
             str(category.approved_by_user_id) if category.approved_by_user_id else None
@@ -156,7 +157,11 @@ def update_complication_category(
     payload: ComplicationCategoryUpdate,
     request_id: str,
 ) -> ComplicationCategory:
-    """Update or approve a complication category (`platform_admin` enforced at router)."""
+    """Update non-clinical metadata for a complication category (`platform_admin` only).
+
+    Clinical approval fields (`is_vet_approved`, `approved_by_user_id`,
+    `approved_at`) are immutable through administrative category management.
+    """
     category = repro_repo.get_complication_category_by_id(db, category_id)
     if category is None:
         raise NotFoundError("Complication category not found.")
@@ -166,16 +171,6 @@ def update_complication_category(
         return category
 
     old_snapshot = _category_snapshot(category)
-    if "is_vet_approved" in updates:
-        approved = bool(updates.pop("is_vet_approved"))
-        category.is_vet_approved = approved
-        if approved:
-            category.approved_by_user_id = actor.id
-            category.approved_at = datetime.now(timezone.utc)
-        else:
-            category.approved_by_user_id = None
-            category.approved_at = None
-
     for field, value in updates.items():
         setattr(category, field, value)
 

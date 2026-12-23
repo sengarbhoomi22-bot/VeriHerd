@@ -53,14 +53,18 @@ class ComplicationCategoryCreate(BaseModel):
 
 
 class ComplicationCategoryUpdate(BaseModel):
-    """Request payload for updating or vet-approving a complication category."""
+    """Request payload for administrative edits to a complication category.
+
+    Clinical approval (`is_vet_approved`, `approved_by_user_id`, `approved_at`)
+    is intentionally excluded so `platform_admin` cannot self-approve or
+    overwrite clinical approval state via administrative category updates.
+    """
 
     model_config = ConfigDict(extra="forbid")
 
     label: str | None = Field(default=None, min_length=1, max_length=160)
     group_name: str | None = Field(default=None, min_length=1, max_length=80)
     description: str | None = Field(default=None, max_length=1000)
-    is_vet_approved: bool | None = None
     is_active: bool | None = None
 
     @field_validator("label", "group_name")
