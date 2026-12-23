@@ -20,7 +20,8 @@ class Settings(BaseSettings):
         APP_NAME: Human-readable service title shown in OpenAPI docs.
         APP_VERSION: Semantic version of the backend API.
         ENVIRONMENT: Deployment environment name (e.g., development, staging, production).
-        DEBUG: Enables debug behaviors when True. Disable in production.
+        DEBUG: Enables debug behaviors when True. Defaults to False; enable
+            only for local development.
         API_V1_PREFIX: Base URL prefix for version 1 API endpoints.
         ALLOWED_ORIGINS: Allowed CORS origins as a list or comma-separated string.
         DATABASE_URL: SQLAlchemy connection string for PostgreSQL.
@@ -48,7 +49,7 @@ class Settings(BaseSettings):
     APP_NAME: str = "VeriHerd – ReproCare 360"
     APP_VERSION: str = "0.1.0"
     ENVIRONMENT: str = "development"
-    DEBUG: bool = True
+    DEBUG: bool = False
     API_V1_PREFIX: str = "/api/v1"
 
     # CORS configuration (supports JSON array or comma-separated string in .env)
