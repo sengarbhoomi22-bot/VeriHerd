@@ -22,6 +22,7 @@ from app.core.security import verify_access_token
 from app.main import app
 from app.models.animals import Animal
 from app.models.audit import AuditLog
+from app.models.idempotency import IdempotencyKey
 from app.models.identity import (
     Cooperative,
     CooperativeMembership,
@@ -39,6 +40,7 @@ from app.models.traceability import (
 from app.models.welfare import WelfareRuleVersion, WelfareTier
 from app.repositories import animals as animals_repo
 from app.repositories import audit as audit_repo
+from app.repositories import idempotency as idem_repo
 from app.repositories import identity as identity_repo
 from app.repositories import interventions as interventions_repo
 from app.repositories import media as media_repo
@@ -46,6 +48,10 @@ from app.repositories import passports as passports_repo
 from app.repositories import recovery as recovery_repo
 from app.repositories import traceability as trace_repo
 from app.repositories import welfare as welfare_repo
+from tests.idempotency_fakes import (
+    make_idem_fakes,
+    persist_pending_idempotency,
+)
 
 TEST_SUPABASE_URL = "https://example-project.supabase.co"
 TEST_ISSUER = f"{TEST_SUPABASE_URL}/auth/v1"
@@ -71,6 +77,7 @@ class Step4Store:
         self.milk_batches: dict[uuid.UUID, MilkBatch] = {}
         self.batch_shares: dict[uuid.UUID, BatchFarmShare] = {}
         self.audit_logs: list[AuditLog] = []
+        self.idempotency_keys: dict[uuid.UUID, IdempotencyKey] = {}
         self.fail_on_audit_add = False
 
     def snapshot(self) -> dict[str, Any]:
@@ -224,6 +231,7 @@ class _FakeSession:
             elif isinstance(obj, AuditLog):
                 obj.occurred_at = obj.occurred_at or now
                 self.store.audit_logs.append(obj)
+        persist_pending_idempotency(self, self.store)
         self._pending.clear()
 
     def commit(self) -> None:
@@ -305,6 +313,8 @@ def wired_step4_app(store: Step4Store):
             raise RuntimeError("Simulated audit failure")
         db.add(entry)
         return entry
+
+    idem_fakes = make_idem_fakes(store)
 
     app.dependency_overrides[get_db] = _override_db
     try:
@@ -544,6 +554,31 @@ def wired_step4_app(store: Step4Store):
                 interventions_repo, "get_drug_declaration_by_id", return_value=None
             ),
             patch.object(media_repo, "get_active_media_file_for_farm", return_value=None),
+            patch.object(
+                idem_repo,
+                "insert_idempotency_key",
+                side_effect=idem_fakes["insert"],
+            ),
+            patch.object(
+                idem_repo,
+                "get_idempotency_key_by_id",
+                side_effect=idem_fakes["get_by_id"],
+            ),
+            patch.object(
+                idem_repo,
+                "get_idempotency_key",
+                side_effect=idem_fakes["get_by_pair"],
+            ),
+            patch.object(
+                idem_repo,
+                "delete_expired_idempotency_key",
+                side_effect=idem_fakes["delete_expired"],
+            ),
+            patch.object(
+                idem_repo,
+                "complete_idempotency_key",
+                side_effect=idem_fakes["complete"],
+            ),
             patch.object(audit_repo, "add_audit_log", side_effect=_add_audit_log),
             patch("app.services.audit.add_audit_log", side_effect=_add_audit_log),
         ]

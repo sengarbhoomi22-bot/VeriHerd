@@ -4,7 +4,8 @@ from datetime import date
 from typing import NoReturn
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, status
+from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import (
@@ -36,6 +37,7 @@ from app.schemas.recovery import (
     ReminderJobResponse,
     ReminderStatus,
 )
+from app.services import idempotency as idempotency_svc
 from app.services import media as media_service
 from app.services import recovery as recovery_service
 from app.services.exceptions import ServiceError
@@ -197,19 +199,38 @@ def close_recovery_case(
 def schedule_followup(
     case_id: uuid.UUID,
     payload: FollowupCreate,
+    request: Request,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
     request_id: str = Depends(get_request_id),
-) -> FollowupResponse:
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+) -> FollowupResponse | JSONResponse:
     """Schedule a follow-up check (and optional DB-backed reminder)."""
     try:
+        idem_request = (
+            idempotency_svc.build_idempotency_request(
+                key=idempotency_key,
+                method=request.method,
+                path=request.url.path,
+                query_items=request.query_params.multi_items(),
+                payload=payload,
+                endpoint_scope=(
+                    "POST /api/v1/recovery-cases/{case_id}/followups"
+                ),
+            )
+            if idempotency_key is not None
+            else None
+        )
         followup = recovery_service.schedule_followup(
             db,
             actor=current_user,
             case_id=case_id,
             payload=payload,
             request_id=request_id,
+            idempotency=idem_request,
         )
+    except idempotency_svc.IdempotentReplay as replay:
+        return JSONResponse(status_code=replay.status_code, content=replay.body)
     except ServiceError as exc:
         _raise_http(exc)
     return FollowupResponse.model_validate(followup)

@@ -31,12 +31,14 @@ from app.schemas.recovery import (
     FollowupCancelRequest,
     FollowupCompleteRequest,
     FollowupCreate,
+    FollowupResponse,
     FollowupVerificationRequest,
     OverdueSyncResponse,
     RecoveryCaseCloseRequest,
     RecoveryCaseCreate,
     RecoveryCaseUpdate,
 )
+from app.services import idempotency as idempotency_svc
 from app.services.animals import require_active_farm_member
 from app.services.audit import record_audit_event
 from app.services.exceptions import (
@@ -403,9 +405,39 @@ def schedule_followup(
     case_id: uuid.UUID,
     payload: FollowupCreate,
     request_id: str,
+    idempotency: idempotency_svc.IdempotencyRequest | None = None,
 ) -> Followup:
     """Schedule a follow-up check and optionally create a DB-backed reminder job."""
     try:
+        idem_begin = None
+        if idempotency is not None:
+            idem_begin = idempotency_svc.begin_idempotent_request(
+                db, actor=actor, request=idempotency
+            )
+            if idem_begin.replay_body is not None:
+                replay_case = recovery_repo.get_recovery_case_by_id(
+                    db, case_id
+                )
+                if replay_case is None:
+                    raise NotFoundError("Recovery case not found.")
+                replay_farm_id = (
+                    idem_begin.record.farm_id
+                    if idem_begin.record is not None
+                    else None
+                ) or replay_case.farm_id
+                try:
+                    require_active_farm_member(
+                        db,
+                        actor,
+                        replay_farm_id,
+                        allowed_roles=_WRITE_ROLES,
+                    )
+                except NotFoundError as exc:
+                    raise NotFoundError("Recovery case not found.") from exc
+                raise idempotency_svc.IdempotentReplay(
+                    idem_begin.replay_status, idem_begin.replay_body
+                )
+
         case = recovery_repo.get_recovery_case_by_id_for_update(db, case_id)
         if case is None:
             raise NotFoundError("Recovery case not found.")
@@ -488,6 +520,18 @@ def schedule_followup(
                 request_id=request_id,
             )
 
+        if idem_begin is not None and idem_begin.record is not None:
+            idempotency_svc.complete_idempotency_record(
+                db,
+                idem_begin.record,
+                response_status=201,
+                response_body=FollowupResponse.model_validate(
+                    followup
+                ).model_dump(mode="json"),
+                resource_type="followup",
+                resource_id=followup.id,
+                farm_id=farm.id,
+            )
         db.commit()
     except IntegrityError as exc:
         db.rollback()

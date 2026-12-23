@@ -18,10 +18,12 @@ Current milestone models registered:
   MilkBatch, BatchFarmShare.
 - 0010_step5_calfcare_and_ngo: NgoOrganization, NgoMembership, Calf, CalfAdoption.
 - 0011_step5_ai_summaries: AiSummary.
+- 0012_m10_idempotency_keys: IdempotencyKey.
 """
 
 from app.db.base import Base
 from app.models.ai import AiSummary
+from app.models.idempotency import IdempotencyKey
 from app.models.animals import Animal, AnimalTransfer
 from app.models.audit import AuditLog
 from app.models.calfcare import Calf, CalfAdoption, NgoMembership, NgoOrganization
@@ -82,4 +84,5 @@ __all__ = [
     "Calf",
     "CalfAdoption",
     "AiSummary",
+    "IdempotencyKey",
 ]

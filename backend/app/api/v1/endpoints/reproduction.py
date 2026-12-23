@@ -2,7 +2,8 @@
 
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, status
+from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import (
@@ -27,6 +28,7 @@ from app.schemas.reproduction import (
     ReproductiveEventResponse,
     ReproductiveEventVerificationRequest,
 )
+from app.services import idempotency as idempotency_svc
 from app.services import reproduction as repro_service
 from app.services.exceptions import ServiceError
 
@@ -124,19 +126,38 @@ def update_complication_category(
 def create_reproductive_event(
     animal_id: uuid.UUID,
     payload: ReproductiveEventCreate,
+    request: Request,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
     request_id: str = Depends(get_request_id),
-) -> ReproductiveEventResponse:
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+) -> ReproductiveEventResponse | JSONResponse:
     """Record a reproductive event permanently linked to the animal and current farm."""
     try:
+        idem_request = (
+            idempotency_svc.build_idempotency_request(
+                key=idempotency_key,
+                method=request.method,
+                path=request.url.path,
+                query_items=request.query_params.multi_items(),
+                payload=payload,
+                endpoint_scope=(
+                    "POST /api/v1/animals/{animal_id}/reproductive-events"
+                ),
+            )
+            if idempotency_key is not None
+            else None
+        )
         event = repro_service.create_reproductive_event(
             db,
             actor=current_user,
             animal_id=animal_id,
             payload=payload,
             request_id=request_id,
+            idempotency=idem_request,
         )
+    except idempotency_svc.IdempotentReplay as replay:
+        return JSONResponse(status_code=replay.status_code, content=replay.body)
     except ServiceError as exc:
         _raise_http(exc)
     return ReproductiveEventResponse.model_validate(event)

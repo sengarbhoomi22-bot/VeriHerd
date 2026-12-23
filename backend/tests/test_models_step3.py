@@ -34,10 +34,9 @@ EXPECTED_STEP3_ALL_TABLES = {
 
 
 def test_exact_step3_table_scope_and_no_future_or_phase2_tables() -> None:
-    """All M1 + Step 2 + Step 3 tables remain registered; M6/M9/M10/Phase 2 stay absent."""
+    """All M1 + Step 2 + Step 3 tables remain registered; M10/Phase 2 handled separately."""
     assert EXPECTED_STEP3_ALL_TABLES.issubset(set(Base.metadata.tables.keys()))
     for excluded in (
-        "idempotency_keys",
         "plf_time_budgets",
     ):
         assert excluded not in Base.metadata.tables

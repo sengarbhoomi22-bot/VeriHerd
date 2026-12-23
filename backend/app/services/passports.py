@@ -19,6 +19,7 @@ from app.repositories import recovery as recovery_repo
 from app.repositories import welfare as welfare_repo
 from app.schemas.passports import (
     FieldCheckCreate,
+    FieldCheckResponse,
     PassportConsentCreate,
     PassportConsentRevokeRequest,
     SharedWelfarePassportResponse,
@@ -26,6 +27,7 @@ from app.schemas.passports import (
     WelfarePassportResponse,
     normalize_shared_scope,
 )
+from app.services import idempotency as idempotency_svc
 from app.services.animals import require_active_farm_member
 from app.services.audit import record_audit_event
 from app.services.exceptions import ConflictError, NotFoundError, UnprocessableError
@@ -128,6 +130,7 @@ def create_field_check(
     actor_membership: FarmMembership,
     payload: FieldCheckCreate,
     request_id: str,
+    idempotency: idempotency_svc.IdempotencyRequest | None = None,
 ) -> FieldCheck:
     """Create an append-only inspector field check (`inspector` role enforced at router)."""
     now = datetime.now(timezone.utc)
@@ -168,6 +171,27 @@ def create_field_check(
         evidence_file_id=payload.evidence_file_id,
     )
     try:
+        idem_begin = None
+        if idempotency is not None:
+            idem_begin = idempotency_svc.begin_idempotent_request(
+                db, actor=actor, request=idempotency
+            )
+            if idem_begin.replay_body is not None:
+                replay_farm_id = (
+                    idem_begin.record.farm_id
+                    if idem_begin.record is not None
+                    else None
+                ) or farm.id
+                try:
+                    require_active_farm_member(
+                        db, actor, replay_farm_id, allowed_roles={"inspector"}
+                    )
+                except NotFoundError as exc:
+                    raise NotFoundError("Farm not found.") from exc
+                raise idempotency_svc.IdempotentReplay(
+                    idem_begin.replay_status, idem_begin.replay_body
+                )
+
         db.add(item)
         db.flush()
         record_audit_event(
@@ -183,6 +207,18 @@ def create_field_check(
             new_value=_field_check_snapshot(item),
             request_id=request_id,
         )
+        if idem_begin is not None and idem_begin.record is not None:
+            idempotency_svc.complete_idempotency_record(
+                db,
+                idem_begin.record,
+                response_status=201,
+                response_body=FieldCheckResponse.model_validate(
+                    item
+                ).model_dump(mode="json"),
+                resource_type="field_check",
+                resource_id=item.id,
+                farm_id=farm.id,
+            )
         db.commit()
     except Exception:
         db.rollback()

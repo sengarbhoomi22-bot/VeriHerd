@@ -44,10 +44,9 @@ EXPECTED_STEP4_ALL_TABLES = {
 }
 
 
-def test_exact_step4_table_scope_and_no_m6_m9_m10_or_phase2_tables() -> None:
+def test_exact_step4_table_scope_and_no_m10_or_phase2_tables() -> None:
     assert EXPECTED_STEP4_ALL_TABLES.issubset(set(Base.metadata.tables.keys()))
     for excluded in (
-        "idempotency_keys",
         "plf_time_budgets",
     ):
         assert excluded not in Base.metadata.tables

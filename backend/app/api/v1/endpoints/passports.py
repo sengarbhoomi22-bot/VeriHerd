@@ -3,7 +3,8 @@
 from typing import NoReturn
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, status
+from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import (
@@ -26,6 +27,7 @@ from app.schemas.passports import (
     WelfarePassportCreate,
     WelfarePassportResponse,
 )
+from app.services import idempotency as idempotency_svc
 from app.services import passports as passport_service
 from app.services.exceptions import ServiceError
 
@@ -44,14 +46,30 @@ def _raise_http(exc: ServiceError) -> NoReturn:
 )
 def create_field_check(
     payload: FieldCheckCreate,
+    request: Request,
     access: FarmAccess = Depends(
         require_farm_membership(allowed_roles={"inspector"})
     ),
     db: Session = Depends(get_db),
     request_id: str = Depends(get_request_id),
-) -> FieldCheckResponse:
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+) -> FieldCheckResponse | JSONResponse:
     """Record an append-only field check (active farm `inspector` only)."""
     try:
+        idem_request = (
+            idempotency_svc.build_idempotency_request(
+                key=idempotency_key,
+                method=request.method,
+                path=request.url.path,
+                query_items=request.query_params.multi_items(),
+                payload=payload,
+                endpoint_scope=(
+                    "POST /api/v1/farms/{farm_id}/field-checks"
+                ),
+            )
+            if idempotency_key is not None
+            else None
+        )
         item = passport_service.create_field_check(
             db,
             actor=access.user,
@@ -59,7 +77,10 @@ def create_field_check(
             actor_membership=access.membership,
             payload=payload,
             request_id=request_id,
+            idempotency=idem_request,
         )
+    except idempotency_svc.IdempotentReplay as replay:
+        return JSONResponse(status_code=replay.status_code, content=replay.body)
     except ServiceError as exc:
         _raise_http(exc)
     return FieldCheckResponse.model_validate(item)

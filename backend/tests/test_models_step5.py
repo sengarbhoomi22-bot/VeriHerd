@@ -45,14 +45,15 @@ EXPECTED_STEP5_ALL_TABLES = {
     "calves",
     "calf_adoptions",
     "ai_summaries",
+    # M10 (1)
+    "idempotency_keys",
 }
 
 
-def test_exact_step5_table_scope_31_tables_no_m10_or_phase2() -> None:
-    """31 Rev 2.1 tables registered; M10 `idempotency_keys` & Phase 2 absent."""
-    assert len(EXPECTED_STEP5_ALL_TABLES) == 31
+def test_exact_step5_table_scope_32_tables_no_phase2() -> None:
+    """32 tables registered incl. M10 `idempotency_keys`; Phase 2 absent."""
+    assert len(EXPECTED_STEP5_ALL_TABLES) == 32
     assert set(Base.metadata.tables.keys()) == EXPECTED_STEP5_ALL_TABLES
-    assert "idempotency_keys" not in Base.metadata.tables
     assert "plf_time_budgets" not in Base.metadata.tables
 
 
@@ -88,6 +89,20 @@ def test_ai_summaries_constraints_and_defaults() -> None:
         c.name for c in ai.constraints
     }
     assert ai.c.model_name.nullable is True
+
+
+def test_m10_idempotency_keys_constraints() -> None:
+    tbl = Base.metadata.tables["idempotency_keys"]
+    constraint_names = {c.name for c in tbl.constraints if c.name}
+    assert "uq_idempotency_keys_actor_key" in constraint_names
+    assert "ck_idempotency_keys_response_complete" in constraint_names
+    assert "fk_idempotency_keys_actor_user_id_users" in constraint_names
+    assert "fk_idempotency_keys_farm_id_farms" in constraint_names
+    assert "ix_idempotency_keys_expires_at" in {i.name for i in tbl.indexes}
+    # Response triple columns are nullable (provisional rows have NULLs).
+    for col in ("response_status", "response_body", "completed_at"):
+        assert tbl.c[col].nullable is True
+    assert tbl.c.farm_id.nullable is True
 
 
 def test_step5_for_update_statements_compile_for_postgresql() -> None:

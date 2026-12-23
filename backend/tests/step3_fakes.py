@@ -23,6 +23,7 @@ from app.core.security import verify_access_token
 from app.main import app
 from app.models.animals import Animal
 from app.models.audit import AuditLog
+from app.models.idempotency import IdempotencyKey
 from app.models.identity import Farm, FarmMembership, User
 from app.models.interventions import DrugDeclaration, InterventionLog
 from app.models.media import MediaFile
@@ -30,11 +31,16 @@ from app.models.recovery import Followup, RecoveryCase, ReminderJob
 from app.models.reproduction import ReproductiveEvent
 from app.repositories import animals as animals_repo
 from app.repositories import audit as audit_repo
+from app.repositories import idempotency as idem_repo
 from app.repositories import identity as identity_repo
 from app.repositories import interventions as interventions_repo
 from app.repositories import media as media_repo
 from app.repositories import recovery as recovery_repo
 from app.repositories import reproduction as repro_repo
+from tests.idempotency_fakes import (
+    make_idem_fakes,
+    persist_pending_idempotency,
+)
 
 TEST_SUPABASE_URL = "https://example-project.supabase.co"
 TEST_ISSUER = f"{TEST_SUPABASE_URL}/auth/v1"
@@ -58,6 +64,7 @@ class Step3Store:
         self.interventions: dict[uuid.UUID, InterventionLog] = {}
         self.drug_declarations: dict[uuid.UUID, DrugDeclaration] = {}
         self.audit_logs: list[AuditLog] = []
+        self.idempotency_keys: dict[uuid.UUID, IdempotencyKey] = {}
         self.op_log: list[tuple[str, Any]] = []
         self.fail_on_audit_add = False
         self.simulate_reminder_idempotency_conflict_once = False
@@ -76,6 +83,7 @@ class Step3Store:
             "interventions": copy.deepcopy(self.interventions),
             "drug_declarations": copy.deepcopy(self.drug_declarations),
             "audit_logs": copy.deepcopy(self.audit_logs),
+            "idempotency_keys": copy.deepcopy(self.idempotency_keys),
         }
 
     def restore(self, snap: dict[str, Any]) -> None:
@@ -252,6 +260,7 @@ class _FakeSession:
             elif isinstance(obj, AuditLog):
                 obj.occurred_at = obj.occurred_at or now
                 self.store.audit_logs.append(obj)
+        persist_pending_idempotency(self, self.store)
         self._pending.clear()
 
     def commit(self) -> None:
@@ -344,6 +353,8 @@ def wired_step3_app(store: Step3Store):
             raise RuntimeError("Simulated audit failure")
         db.add(entry)
         return entry
+
+    idem_fakes = make_idem_fakes(store)
 
     app.dependency_overrides[get_db] = _override_db
     try:
@@ -599,6 +610,31 @@ def wired_step3_app(store: Step3Store):
                     )[offset : offset + limit],
                     len(rows),
                 ),
+            ),
+            patch.object(
+                idem_repo,
+                "insert_idempotency_key",
+                side_effect=idem_fakes["insert"],
+            ),
+            patch.object(
+                idem_repo,
+                "get_idempotency_key_by_id",
+                side_effect=idem_fakes["get_by_id"],
+            ),
+            patch.object(
+                idem_repo,
+                "get_idempotency_key",
+                side_effect=idem_fakes["get_by_pair"],
+            ),
+            patch.object(
+                idem_repo,
+                "delete_expired_idempotency_key",
+                side_effect=idem_fakes["delete_expired"],
+            ),
+            patch.object(
+                idem_repo,
+                "complete_idempotency_key",
+                side_effect=idem_fakes["complete"],
             ),
             patch.object(audit_repo, "add_audit_log", side_effect=_add_audit_log),
             patch("app.services.audit.add_audit_log", side_effect=_add_audit_log),

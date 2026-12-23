@@ -23,6 +23,7 @@ from app.core.security import verify_access_token
 from app.main import app
 from app.models.animals import Animal, AnimalTransfer
 from app.models.audit import AuditLog
+from app.models.idempotency import IdempotencyKey
 from app.models.identity import (
     Cooperative,
     CooperativeMembership,
@@ -37,8 +38,13 @@ from app.models.reproduction import (
 )
 from app.repositories import animals as animals_repo
 from app.repositories import audit as audit_repo
+from app.repositories import idempotency as idem_repo
 from app.repositories import identity as identity_repo
 from app.repositories import reproduction as repro_repo
+from tests.idempotency_fakes import (
+    make_idem_fakes,
+    persist_pending_idempotency,
+)
 
 TEST_SUPABASE_URL = "https://example-project.supabase.co"
 TEST_ISSUER = f"{TEST_SUPABASE_URL}/auth/v1"
@@ -61,6 +67,7 @@ class Step2Store:
         self.events: dict[uuid.UUID, ReproductiveEvent] = {}
         self.complications: dict[uuid.UUID, Complication] = {}
         self.audit_logs: list[AuditLog] = []
+        self.idempotency_keys: dict[uuid.UUID, IdempotencyKey] = {}
         self.op_log: list[tuple[str, uuid.UUID]] = []
         self.fail_on_audit_add = False
 
@@ -77,6 +84,7 @@ class Step2Store:
             "events": copy.deepcopy(self.events),
             "complications": copy.deepcopy(self.complications),
             "audit_logs": copy.deepcopy(self.audit_logs),
+            "idempotency_keys": copy.deepcopy(self.idempotency_keys),
         }
 
     def restore(self, snap: dict[str, Any]) -> None:
@@ -91,6 +99,7 @@ class Step2Store:
         self.events = snap["events"]
         self.complications = snap["complications"]
         self.audit_logs = snap["audit_logs"]
+        self.idempotency_keys = snap["idempotency_keys"]
 
     def make_user(
         self,
@@ -245,6 +254,7 @@ class _FakeSession:
             elif isinstance(obj, AuditLog):
                 obj.occurred_at = obj.occurred_at or now
                 self.store.audit_logs.append(obj)
+        persist_pending_idempotency(self, self.store)
         self._pending.clear()
 
     def commit(self) -> None:
@@ -326,6 +336,8 @@ def wired_step2_app(store: Step2Store):
             raise RuntimeError("Simulated audit failure")
         db.add(entry)
         return entry
+
+    idem_fakes = make_idem_fakes(store)
 
     def _list_transfers(db, animal_id, authorized_farm_ids, *, limit, offset):
         farm_ids = set(authorized_farm_ids)
@@ -572,6 +584,31 @@ def wired_step2_app(store: Step2Store):
                     for c in store.complications.values()
                     if c.reproductive_event_id in set(eids) and c.farm_id == fid
                 ],
+            ),
+            patch.object(
+                idem_repo,
+                "insert_idempotency_key",
+                side_effect=idem_fakes["insert"],
+            ),
+            patch.object(
+                idem_repo,
+                "get_idempotency_key_by_id",
+                side_effect=idem_fakes["get_by_id"],
+            ),
+            patch.object(
+                idem_repo,
+                "get_idempotency_key",
+                side_effect=idem_fakes["get_by_pair"],
+            ),
+            patch.object(
+                idem_repo,
+                "delete_expired_idempotency_key",
+                side_effect=idem_fakes["delete_expired"],
+            ),
+            patch.object(
+                idem_repo,
+                "complete_idempotency_key",
+                side_effect=idem_fakes["complete"],
             ),
             patch.object(audit_repo, "add_audit_log", side_effect=_add_audit_log),
             patch("app.services.audit.add_audit_log", side_effect=_add_audit_log),

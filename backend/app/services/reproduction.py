@@ -34,8 +34,10 @@ from app.schemas.reproduction import (
     ComplicationCreate,
     ComplicationVerificationRequest,
     ReproductiveEventCreate,
+    ReproductiveEventResponse,
     ReproductiveEventVerificationRequest,
 )
+from app.services import idempotency as idempotency_svc
 from app.services.animals import require_active_farm_member
 from app.services.audit import record_audit_event
 from app.services.exceptions import (
@@ -207,6 +209,7 @@ def create_reproductive_event(
     animal_id: uuid.UUID,
     payload: ReproductiveEventCreate,
     request_id: str,
+    idempotency: idempotency_svc.IdempotencyRequest | None = None,
 ) -> ReproductiveEvent:
     """Record a reproductive event permanently linked to the animal and current farm."""
     now = datetime.now(timezone.utc)
@@ -214,6 +217,33 @@ def create_reproductive_event(
         raise UnprocessableError("Event timestamp cannot be in the future.")
 
     try:
+        idem_begin = None
+        if idempotency is not None:
+            idem_begin = idempotency_svc.begin_idempotent_request(
+                db, actor=actor, request=idempotency
+            )
+            if idem_begin.replay_body is not None:
+                replay_animal = animals_repo.get_animal_by_id(db, animal_id)
+                if replay_animal is None:
+                    raise NotFoundError("Animal not found.")
+                replay_farm_id = (
+                    idem_begin.record.farm_id
+                    if idem_begin.record is not None
+                    else None
+                ) or replay_animal.current_farm_id
+                try:
+                    require_active_farm_member(
+                        db,
+                        actor,
+                        replay_farm_id,
+                        allowed_roles=_REPRO_WRITE_ROLES,
+                    )
+                except NotFoundError as exc:
+                    raise NotFoundError("Animal not found.") from exc
+                raise idempotency_svc.IdempotentReplay(
+                    idem_begin.replay_status, idem_begin.replay_body
+                )
+
         animal = animals_repo.get_animal_by_id_for_update(db, animal_id)
         if animal is None:
             raise NotFoundError("Animal not found.")
@@ -267,6 +297,18 @@ def create_reproductive_event(
             new_value=_event_snapshot(event),
             request_id=request_id,
         )
+        if idem_begin is not None and idem_begin.record is not None:
+            idempotency_svc.complete_idempotency_record(
+                db,
+                idem_begin.record,
+                response_status=201,
+                response_body=ReproductiveEventResponse.model_validate(
+                    event
+                ).model_dump(mode="json"),
+                resource_type="reproductive_event",
+                resource_id=event.id,
+                farm_id=farm.id,
+            )
         db.commit()
     except Exception:
         db.rollback()
