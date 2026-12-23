@@ -9,6 +9,9 @@ Current milestone models registered:
 - 0002_step2_animals: Animal.
 - 0003_step2_repro_and_transfers: ComplicationCategory, ReproductiveEvent,
   Complication, AnimalTransfer.
+- 0004_step3_media_and_recovery: MediaFile, RecoveryCase, Followup.
+- 0005_step3_reminder_jobs: ReminderJob.
+- 0006_step3_interventions_and_drugs: InterventionLog, DrugDeclaration.
 """
 
 from app.db.base import Base
@@ -21,6 +24,9 @@ from app.models.identity import (
     FarmMembership,
     User,
 )
+from app.models.interventions import DrugDeclaration, InterventionLog
+from app.models.media import MediaFile
+from app.models.recovery import Followup, RecoveryCase, ReminderJob
 from app.models.reproduction import (
     Complication,
     ComplicationCategory,
@@ -40,4 +46,10 @@ __all__ = [
     "ComplicationCategory",
     "ReproductiveEvent",
     "Complication",
+    "MediaFile",
+    "RecoveryCase",
+    "Followup",
+    "ReminderJob",
+    "InterventionLog",
+    "DrugDeclaration",
 ]
