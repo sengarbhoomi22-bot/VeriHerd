@@ -246,6 +246,12 @@ def update_recovery_case(
             db.rollback()
             return case
 
+        if case.status == "overdue" and "status" in updates:
+            raise ConflictError(
+                "Overdue recovery cases cannot change status through routine "
+                "updates; only veterinarian closure can resolve them."
+            )
+
         if "assigned_vet_id" in updates:
             _validate_assigned_vet(
                 db, farm_id=farm.id, assigned_vet_id=updates["assigned_vet_id"]

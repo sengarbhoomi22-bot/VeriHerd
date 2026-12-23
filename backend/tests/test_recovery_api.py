@@ -433,3 +433,114 @@ def test_sync_overdue_locks_rows_and_isolates_duplicate_reminder_integrity_error
             "reminders_created": 0,
         }
         assert len(store.audit_logs) == 2
+
+
+def test_overdue_recovery_case_cannot_transition_back_via_update() -> None:
+    """M6: `overdue` is terminal for routine updates; only vet closure resolves it."""
+    store = Step3Store()
+    owner = store.make_user(auth_subject="sub-o")
+    vet = store.make_user(auth_subject="sub-vet")
+    farm = store.make_farm(name="Farm A")
+    store.make_farm_membership(user=owner, farm=farm, role="owner")
+    store.make_farm_membership(user=vet, farm=farm, role="veterinarian")
+
+    cow = store.make_animal(farm=farm, created_by=owner)
+    now = datetime.now(timezone.utc)
+    event = store.make_event(
+        animal=cow, farm=farm, created_by=owner, occurred_at=now - timedelta(days=10)
+    )
+
+    with wired_step3_app(store) as kr:
+        # Case with past due_date -> sync marks it overdue
+        r_case = client.post(
+            f"/api/v1/reproductive-events/{event.id}/recovery-cases",
+            headers=kr.auth_header("sub-o"),
+            json={
+                "opened_at": (now - timedelta(days=5)).isoformat(),
+                "due_date": (now.date() - timedelta(days=2)).isoformat(),
+            },
+        )
+        assert r_case.status_code == 201
+        case_id = r_case.json()["id"]
+        case_uuid = uuid.UUID(case_id)
+
+        r_sync = client.post(
+            f"/api/v1/farms/{farm.id}/reminders/sync-overdue",
+            headers=kr.auth_header("sub-o"),
+        )
+        assert r_sync.status_code == 200
+        assert store.recovery_cases[case_uuid].status == "overdue"
+        overdue_version = store.recovery_cases[case_uuid].version
+
+        store.audit_logs.clear()
+
+        # overdue -> planned rejected (409); status, version, audit unchanged
+        assert (
+            client.patch(
+                f"/api/v1/recovery-cases/{case_id}",
+                headers=kr.auth_header("sub-o"),
+                json={"version": overdue_version, "status": "planned"},
+            ).status_code
+            == 409
+        )
+        assert store.recovery_cases[case_uuid].status == "overdue"
+        assert store.recovery_cases[case_uuid].version == overdue_version
+        assert store.audit_logs == []
+
+        # overdue -> not_verified also rejected (blocks two-step laundering)
+        assert (
+            client.patch(
+                f"/api/v1/recovery-cases/{case_id}",
+                headers=kr.auth_header("sub-o"),
+                json={"version": overdue_version, "status": "not_verified"},
+            ).status_code
+            == 409
+        )
+        assert store.recovery_cases[case_uuid].status == "overdue"
+        assert store.recovery_cases[case_uuid].version == overdue_version
+        assert store.audit_logs == []
+
+        # Non-status updates on an overdue case remain allowed
+        new_due = (now.date() + timedelta(days=3)).isoformat()
+        r_patch = client.patch(
+            f"/api/v1/recovery-cases/{case_id}",
+            headers=kr.auth_header("sub-o"),
+            json={"version": overdue_version, "due_date": new_due},
+        )
+        assert r_patch.status_code == 200
+        assert r_patch.json()["status"] == "overdue"
+        assert store.recovery_cases[case_uuid].due_date.isoformat() == new_due
+
+        # Vet closure remains the legitimate exit from overdue -> completed
+        r_close = client.post(
+            f"/api/v1/recovery-cases/{case_id}/close",
+            headers=kr.auth_header("sub-vet"),
+            json={"version": overdue_version + 1},
+        )
+        assert r_close.status_code == 200
+        assert r_close.json()["status"] == "completed"
+
+        # planned <-> not_verified corrections still work on a fresh case
+        r_case2 = client.post(
+            f"/api/v1/reproductive-events/{event.id}/recovery-cases",
+            headers=kr.auth_header("sub-o"),
+            json={"due_date": (now.date() + timedelta(days=7)).isoformat()},
+        )
+        assert r_case2.status_code == 201
+        case2_id = r_case2.json()["id"]
+
+        r_nv = client.patch(
+            f"/api/v1/recovery-cases/{case2_id}",
+            headers=kr.auth_header("sub-o"),
+            json={"version": 1, "status": "not_verified"},
+        )
+        assert r_nv.status_code == 200
+        assert r_nv.json()["status"] == "not_verified"
+
+        r_back = client.patch(
+            f"/api/v1/recovery-cases/{case2_id}",
+            headers=kr.auth_header("sub-o"),
+            json={"version": 2, "status": "planned"},
+        )
+        assert r_back.status_code == 200
+        assert r_back.json()["status"] == "planned"
