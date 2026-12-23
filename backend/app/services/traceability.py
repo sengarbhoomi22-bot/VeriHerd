@@ -9,7 +9,7 @@ Approved Step 4 decisions enforced:
 
 from collections import defaultdict
 from datetime import datetime, timezone
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 import secrets
 from typing import Any
 import uuid
@@ -73,6 +73,47 @@ def _batch_snapshot(batch: MilkBatch) -> dict[str, Any]:
             str(batch.published_by_user_id) if batch.published_by_user_id else None
         ),
     }
+
+
+_BONUS_TIER_LABELS: frozenset[str] = frozenset(
+    {"gold", "silver", "bronze", "needs_support", "not_verified"}
+)
+
+
+def _bonus_rates_from_config(config: Any) -> dict[str, Decimal]:
+    """Validate the persisted `bonus_rule_config` as a `{tier: rate_per_litre}` map.
+
+    Fails closed: the stored snapshot must be a non-empty object keyed only by
+    known tier labels with finite, non-negative numeric rates. Callers never
+    supply rates; only the run's persisted configuration is authoritative.
+    """
+    if not isinstance(config, dict) or not config:
+        raise UnprocessableError(
+            "Bonus run bonus_rule_config must define tier bonus rates."
+        )
+    rates: dict[str, Decimal] = {}
+    for tier_name, raw_rate in config.items():
+        if tier_name not in _BONUS_TIER_LABELS:
+            raise UnprocessableError(
+                "Bonus run bonus_rule_config contains an unsupported tier."
+            )
+        if isinstance(raw_rate, bool):
+            raise UnprocessableError("Bonus rate must be a non-negative number.")
+        try:
+            rate = Decimal(str(raw_rate))
+        except InvalidOperation as exc:
+            raise UnprocessableError(
+                "Bonus rate must be a non-negative number."
+            ) from exc
+        if not rate.is_finite() or rate < 0:
+            raise UnprocessableError("Bonus rate must be a non-negative number.")
+        try:
+            rates[tier_name] = rate.quantize(Decimal("0.0001"))
+        except InvalidOperation as exc:
+            raise UnprocessableError(
+                "Bonus rate must be a non-negative number."
+            ) from exc
+    return rates
 
 
 def _require_coop_admin(
@@ -170,6 +211,8 @@ def calculate_bonus_run(
         if run.status != "draft":
             raise ConflictError("Only draft bonus runs can be calculated.")
 
+        rates = _bonus_rates_from_config(run.bonus_rule_config)
+
         seen_farms: set[uuid.UUID] = set()
         created_lines: list[FarmBonusLine] = []
         total = Decimal("0.00")
@@ -183,16 +226,28 @@ def calculate_bonus_run(
             if farm is None or farm.cooperative_id != coop.id:
                 raise NotFoundError("Farm not found in this cooperative.")
 
+            tier_record = None
             if line_in.welfare_tier_id is not None:
-                tier = welfare_repo.get_welfare_tier_by_id(
+                tier_record = welfare_repo.get_welfare_tier_by_id(
                     db, line_in.welfare_tier_id
                 )
-                if tier is None or tier.farm_id != farm.id:
+                if tier_record is None or tier_record.farm_id != farm.id:
                     raise NotFoundError("Welfare tier snapshot not found for this farm.")
 
-            amount = (line_in.litres * line_in.rate_per_litre).quantize(
-                Decimal("0.01"), rounding=ROUND_HALF_UP
+            tier_label = (
+                tier_record.tier if tier_record is not None else "not_verified"
             )
+            rate = rates.get(tier_label)
+            if rate is None:
+                line_rate = Decimal("0.0000")
+                amount = Decimal("0.00")
+                verification_state = "ineligible"
+            else:
+                line_rate = rate
+                amount = (line_in.litres * rate).quantize(
+                    Decimal("0.01"), rounding=ROUND_HALF_UP
+                )
+                verification_state = line_in.verification_state
             total += amount
 
             line = FarmBonusLine(
@@ -201,14 +256,14 @@ def calculate_bonus_run(
                 farm_id=farm.id,
                 welfare_tier_id=line_in.welfare_tier_id,
                 litres=line_in.litres,
-                eligible_tier=line_in.eligible_tier,
-                rate_per_litre=line_in.rate_per_litre,
+                eligible_tier=tier_label,
+                rate_per_litre=line_rate,
                 amount=amount,
-                verification_state=line_in.verification_state,
+                verification_state=verification_state,
                 calculation_snapshot={
                     "litres": str(line_in.litres),
-                    "rate_per_litre": str(line_in.rate_per_litre),
-                    "eligible_tier": line_in.eligible_tier,
+                    "rate_per_litre": str(line_rate),
+                    "eligible_tier": tier_label,
                     "computed_amount": str(amount),
                     "bonus_rule_config": run.bonus_rule_config,
                 },

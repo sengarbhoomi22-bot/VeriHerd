@@ -37,15 +37,18 @@ def _strip_optional(value: str | None) -> str | None:
 
 
 class BonusLineInput(BaseModel):
-    """Input line supplied during cooperative bonus run calculation."""
+    """Input line supplied during cooperative bonus run calculation.
+
+    `eligible_tier`, `rate_per_litre`, and the bonus amount are derived
+    server-side from the persisted run's `bonus_rule_config` and the farm's
+    authoritative `WelfareTier` record; callers cannot supply them.
+    """
 
     model_config = ConfigDict(extra="forbid")
 
     farm_id: uuid.UUID
     welfare_tier_id: uuid.UUID | None = None
     litres: Decimal = Field(ge=0)
-    eligible_tier: TierLabel
-    rate_per_litre: Decimal = Field(ge=0)
     verification_state: BonusVerificationState = "not_verified"
 
 
