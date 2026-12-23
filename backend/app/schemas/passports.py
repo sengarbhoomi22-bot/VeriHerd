@@ -21,6 +21,33 @@ FieldCheckOutcome = Literal[
 PassportStatus = Literal["active", "superseded", "revoked"]
 ConsentStatus = Literal["active", "revoked", "expired"]
 
+ALLOWED_PASSPORT_SCOPE_SECTIONS: frozenset[str] = frozenset({"summary"})
+
+
+def normalize_shared_scope(shared_scope: Any) -> list[str]:
+    """Validate and normalize `passport_consents.shared_scope`.
+
+    Only the repository's approved scope format `{"sections": [...]}` with
+    allowlisted string entries is accepted. Missing, malformed, empty, extra-key,
+    or unknown scopes raise `ValueError` so callers fail closed.
+    """
+    if not isinstance(shared_scope, dict):
+        raise ValueError("shared_scope must be an object containing a 'sections' list.")
+    if set(shared_scope.keys()) != {"sections"}:
+        raise ValueError("shared_scope must contain only the 'sections' key.")
+    sections = shared_scope["sections"]
+    if not isinstance(sections, list) or not sections:
+        raise ValueError("shared_scope.sections must be a non-empty list.")
+
+    normalized: set[str] = set()
+    for item in sections:
+        if not isinstance(item, str) or item != item.strip() or not item:
+            raise ValueError("shared_scope.sections entries must be non-empty strings.")
+        if item not in ALLOWED_PASSPORT_SCOPE_SECTIONS:
+            raise ValueError(f"Unsupported passport consent scope: {item!r}.")
+        normalized.add(item)
+    return sorted(normalized)
+
 
 def _strip_required(value: str) -> str:
     cleaned = value.strip()
@@ -125,6 +152,24 @@ class WelfarePassportResponse(BaseModel):
     expires_at: datetime | None
 
 
+class SharedWelfarePassportResponse(BaseModel):
+    """Redacted Digital Welfare Passport response for consent-based shared reads.
+
+    Intentionally omits private top-level identifiers (`animal_id`, `farm_id`,
+    `generated_by_user_id`, `rule_version_id`, `pdf_file_id`) so the shared
+    envelope matches the consent boundary enforced on `snapshot_payload`.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: uuid.UUID
+    passport_code: str
+    snapshot_payload: dict[str, Any]
+    status: PassportStatus
+    generated_at: datetime
+    expires_at: datetime | None
+
+
 class PassportConsentCreate(BaseModel):
     """Explicit owner-granted sharing consent decoupled from animal transfers."""
 
@@ -137,6 +182,11 @@ class PassportConsentCreate(BaseModel):
     expires_at: datetime | None = None
 
     _clean_label = field_validator("recipient_label")(_strip_optional)
+
+    @field_validator("shared_scope")
+    @classmethod
+    def check_shared_scope(cls, value: dict[str, Any]) -> dict[str, Any]:
+        return {"sections": normalize_shared_scope(value)}
 
     @field_validator("expires_at")
     @classmethod

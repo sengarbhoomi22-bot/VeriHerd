@@ -22,6 +22,7 @@ from app.schemas.passports import (
     PassportConsentCreate,
     PassportConsentResponse,
     PassportConsentRevokeRequest,
+    SharedWelfarePassportResponse,
     WelfarePassportCreate,
     WelfarePassportResponse,
 )
@@ -118,22 +119,25 @@ def generate_passport(
 
 @router.get(
     "/passports/{passport_id}",
-    response_model=WelfarePassportResponse,
+    response_model=WelfarePassportResponse | SharedWelfarePassportResponse,
     summary="Retrieve a Digital Welfare Passport (farm member or active consent)",
 )
 def get_passport(
     passport_id: uuid.UUID,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-) -> WelfarePassportResponse:
-    """Return passport snapshot if caller belongs to owning farm or holds valid consent."""
+    request_id: str = Depends(get_request_id),
+) -> WelfarePassportResponse | SharedWelfarePassportResponse:
+    """Return full passport to owning-farm members, or scope-filtered snapshot via active consent."""
     try:
-        passport = passport_service.get_passport_for_actor(
-            db, actor=current_user, passport_id=passport_id
+        return passport_service.get_passport_for_actor(
+            db,
+            actor=current_user,
+            passport_id=passport_id,
+            request_id=request_id,
         )
     except ServiceError as exc:
         _raise_http(exc)
-    return WelfarePassportResponse.model_validate(passport)
 
 
 @router.post(

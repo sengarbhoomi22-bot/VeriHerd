@@ -1,5 +1,6 @@
 """Business logic for inspector field checks, JSON-only passports, and consents."""
 
+import copy
 from datetime import datetime, timedelta, timezone
 import secrets
 from typing import Any
@@ -20,7 +21,10 @@ from app.schemas.passports import (
     FieldCheckCreate,
     PassportConsentCreate,
     PassportConsentRevokeRequest,
+    SharedWelfarePassportResponse,
     WelfarePassportCreate,
+    WelfarePassportResponse,
+    normalize_shared_scope,
 )
 from app.services.animals import require_active_farm_member
 from app.services.audit import record_audit_event
@@ -29,6 +33,44 @@ from app.services.exceptions import ConflictError, NotFoundError, UnprocessableE
 _FUTURE_SKEW = timedelta(minutes=5)
 _PASSPORT_CREATE_ROLES: frozenset[str] = frozenset({"owner", "veterinarian"})
 _OWNER_ONLY_ROLES: frozenset[str] = frozenset({"owner"})
+_SCOPE_FIELD_ALLOWLIST: dict[str, frozenset[str]] = {
+    "summary": frozenset(
+        {
+            "species",
+            "breed",
+            "sex",
+            "status",
+            "death_verification_status",
+            "format",
+        }
+    ),
+}
+
+
+def filter_passport_snapshot_by_scope(
+    snapshot_payload: dict[str, Any],
+    shared_scope: Any,
+) -> tuple[dict[str, Any], list[str]]:
+    """Return a new snapshot dict containing only fields allowed by `shared_scope`.
+
+    Fails closed by raising `ValueError` if `snapshot_payload` or `shared_scope`
+    is missing, malformed, empty, or contains unsupported keys/scopes. Never
+    mutates the input snapshot dictionary.
+    """
+    if not isinstance(snapshot_payload, dict):
+        raise ValueError("Passport snapshot_payload must be a dictionary.")
+
+    normalized_scopes = normalize_shared_scope(shared_scope)
+    allowed_fields: set[str] = set()
+    for scope in normalized_scopes:
+        allowed_fields.update(_SCOPE_FIELD_ALLOWLIST[scope])
+
+    filtered = {
+        key: copy.deepcopy(value)
+        for key, value in snapshot_payload.items()
+        if key in allowed_fields
+    }
+    return filtered, normalized_scopes
 
 
 def _field_check_snapshot(item: FieldCheck) -> dict[str, Any]:
@@ -253,31 +295,84 @@ def get_passport_for_actor(
     *,
     actor: User,
     passport_id: uuid.UUID,
-) -> WelfarePassport:
-    """Allow access to active owning-farm members OR holders of active valid consent."""
+    request_id: str | None = None,
+) -> WelfarePassportResponse | SharedWelfarePassportResponse:
+    """Return full passport to owning-farm members, or scope-filtered snapshot via active consent.
+
+    Shared consent reads enforce:
+    - active, unexpired passport status
+    - active, non-revoked, unexpired consent bound to the passport and actor/farm
+    - strict allowlist projection of `snapshot_payload` from stored `consent.shared_scope`
+    - transactional `passport.shared_read` audit logging without sensitive payloads
+    """
     passport = passports_repo.get_passport_by_id(db, passport_id)
     if passport is None:
         raise NotFoundError("Welfare passport not found.")
 
     try:
         require_active_farm_member(db, actor, passport.farm_id)
-        return passport
+        return WelfarePassportResponse.model_validate(passport)
     except NotFoundError:
         pass
 
+    now = datetime.now(timezone.utc)
+    if passport.status != "active" or (
+        passport.expires_at is not None and passport.expires_at <= now
+    ):
+        raise NotFoundError("Welfare passport not found.")
+
     active_farms = identity_repo.list_active_farm_memberships_for_user(db, actor.id)
     actor_farm_ids = {f.id for _, f in active_farms}
-    now = datetime.now(timezone.utc)
-    consent = passports_repo.get_valid_consent_for_actor(
-        db,
-        passport_id=passport.id,
-        actor_user_id=actor.id,
-        actor_farm_ids=actor_farm_ids,
-        now=now,
-    )
-    if consent is None:
-        raise NotFoundError("Welfare passport not found.")
-    return passport
+
+    try:
+        consent = passports_repo.get_valid_consent_for_actor(
+            db,
+            passport_id=passport.id,
+            actor_user_id=actor.id,
+            actor_farm_ids=actor_farm_ids,
+            now=now,
+        )
+        if consent is None:
+            raise NotFoundError("Welfare passport not found.")
+
+        try:
+            filtered_snapshot, normalized_scopes = filter_passport_snapshot_by_scope(
+                passport.snapshot_payload,
+                consent.shared_scope,
+            )
+        except ValueError as exc:
+            raise NotFoundError("Welfare passport not found.") from exc
+
+        response = SharedWelfarePassportResponse(
+            id=passport.id,
+            passport_code=passport.passport_code,
+            snapshot_payload=filtered_snapshot,
+            status=passport.status,
+            generated_at=passport.generated_at,
+            expires_at=passport.expires_at,
+        )
+        record_audit_event(
+            db,
+            actor_user_id=actor.id,
+            actor_role_snapshot="consent_recipient",
+            farm_id=passport.farm_id,
+            entity_type="welfare_passport",
+            entity_id=passport.id,
+            action="passport.shared_read",
+            old_value=None,
+            new_value={
+                "consent_id": str(consent.id),
+                "shared_scope": {"sections": normalized_scopes},
+                "access_mode": "shared_consent",
+            },
+            request_id=request_id,
+        )
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+
+    return response
 
 
 def grant_passport_consent(
