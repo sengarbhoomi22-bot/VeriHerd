@@ -16,11 +16,15 @@ Current milestone models registered:
 - 0008_step4_passports_and_inspector: FieldCheck, WelfarePassport, PassportConsent.
 - 0009_step4_coop_incentives_and_batch_qr: CooperativeBonusRun, FarmBonusLine,
   MilkBatch, BatchFarmShare.
+- 0010_step5_calfcare_and_ngo: NgoOrganization, NgoMembership, Calf, CalfAdoption.
+- 0011_step5_ai_summaries: AiSummary.
 """
 
 from app.db.base import Base
+from app.models.ai import AiSummary
 from app.models.animals import Animal, AnimalTransfer
 from app.models.audit import AuditLog
+from app.models.calfcare import Calf, CalfAdoption, NgoMembership, NgoOrganization
 from app.models.identity import (
     Cooperative,
     CooperativeMembership,
@@ -73,4 +77,9 @@ __all__ = [
     "FarmBonusLine",
     "MilkBatch",
     "BatchFarmShare",
+    "NgoOrganization",
+    "NgoMembership",
+    "Calf",
+    "CalfAdoption",
+    "AiSummary",
 ]

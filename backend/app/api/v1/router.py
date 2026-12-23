@@ -3,8 +3,10 @@
 from fastapi import APIRouter
 
 from app.api.v1.endpoints import (
+    ai,
     animals,
     auth,
+    calfcare,
     cooperatives,
     farms,
     interventions,
@@ -26,5 +28,7 @@ api_v1_router.include_router(interventions.router)
 api_v1_router.include_router(welfare.router)
 api_v1_router.include_router(passports.router)
 api_v1_router.include_router(traceability.router)
+api_v1_router.include_router(calfcare.router)
+api_v1_router.include_router(ai.router)
 
 __all__ = ["api_v1_router"]

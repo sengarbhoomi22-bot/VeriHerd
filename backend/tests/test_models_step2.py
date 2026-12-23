@@ -28,10 +28,8 @@ def test_exact_step2_table_scope_and_no_phase2_or_m4_tables() -> None:
     """All M1 + Step 2 tables must remain registered; M6+ and Phase 2 stay absent."""
     assert EXPECTED_TABLES.issubset(set(Base.metadata.tables.keys()))
     for excluded in (
-        "ngo_organizations",
         "plf_time_budgets",
-        "calves",
-        "calf_adoptions",
+        "idempotency_keys",
     ):
         assert excluded not in Base.metadata.tables
 

@@ -15,10 +15,10 @@ EXPECTED_M1_TABLES = {
 
 
 def test_only_migration_0001_tables_registered() -> None:
-    """All M1 foundation tables must remain registered without later/Phase 2 tables."""
+    """All M1 foundation tables must remain registered without Phase 2 or M10 tables."""
     assert EXPECTED_M1_TABLES.issubset(set(Base.metadata.tables.keys()))
     assert "plf_time_budgets" not in Base.metadata.tables
-    assert "ngo_organizations" not in Base.metadata.tables
+    assert "idempotency_keys" not in Base.metadata.tables
 
 
 def test_users_uses_platform_role_without_circular_ngo_fk() -> None:
