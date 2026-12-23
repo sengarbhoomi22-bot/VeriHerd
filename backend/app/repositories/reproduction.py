@@ -1,5 +1,6 @@
 """Repository helpers for complication categories, reproductive events, and complications."""
 
+from datetime import datetime
 import uuid
 
 from sqlalchemy import func, select
@@ -118,6 +119,36 @@ def list_reproductive_events_for_animal_and_farm(
         ).scalars()
     )
     return items, total
+
+
+def get_earliest_reproductive_event_at_for_animal_and_farm(
+    db: Session,
+    animal_id: uuid.UUID,
+    farm_id: uuid.UUID,
+) -> datetime | None:
+    """Return the earliest `occurred_at` for `(animal_id, farm_id)`, or None."""
+    stmt = select(func.min(ReproductiveEvent.occurred_at)).where(
+        ReproductiveEvent.animal_id == animal_id,
+        ReproductiveEvent.farm_id == farm_id,
+    )
+    return db.execute(stmt).scalar_one_or_none()
+
+
+def has_reproductive_events_for_animal_and_farm(
+    db: Session,
+    animal_id: uuid.UUID,
+    farm_id: uuid.UUID,
+) -> bool:
+    """Return True if any reproductive event exists for `(animal_id, farm_id)`."""
+    stmt = (
+        select(ReproductiveEvent.id)
+        .where(
+            ReproductiveEvent.animal_id == animal_id,
+            ReproductiveEvent.farm_id == farm_id,
+        )
+        .limit(1)
+    )
+    return db.execute(stmt).scalar_one_or_none() is not None
 
 
 def get_complication_by_id(

@@ -467,3 +467,190 @@ def test_transfer_lifecycle_locking_order_and_option_a_historical_isolation() ->
         assert r_timeline.status_code == 200
         entry_types = {e["entry_type"] for e in r_timeline.json()["entries"]}
         assert entry_types == {"transfer"}
+
+
+def test_update_animal_dob_integrity_against_reproductive_events() -> None:
+    store = Step2Store()
+    owner = store.make_user(auth_subject="sub-o")
+    farm = store.make_farm(name="Farm A")
+    store.make_farm_membership(user=owner, farm=farm, role="owner")
+    cow = store.make_animal(
+        farm=farm, created_by=owner, sex="female", dob=date(2022, 1, 1)
+    )
+
+    with wired_step2_app(store) as kr:
+        # Record an earlier service_ai and a later calving event.
+        assert (
+            client.post(
+                f"/api/v1/animals/{cow.id}/reproductive-events",
+                headers=kr.auth_header("sub-o"),
+                json={"event_type": "service_ai", "occurred_at": "2024-03-10T08:00:00Z"},
+            ).status_code
+            == 201
+        )
+        assert (
+            client.post(
+                f"/api/v1/animals/{cow.id}/reproductive-events",
+                headers=kr.auth_header("sub-o"),
+                json={"event_type": "calving", "occurred_at": "2024-12-15T10:00:00Z"},
+            ).status_code
+            == 201
+        )
+
+        store.audit_logs.clear()
+
+        # DOB after earliest reproductive event -> 422, no mutation or audit log
+        r_bad_early = client.patch(
+            f"/api/v1/animals/{cow.id}",
+            headers=kr.auth_header("sub-o"),
+            json={"version": 1, "dob": "2024-03-11"},
+        )
+        assert r_bad_early.status_code == 422
+        assert store.animals[cow.id].dob == date(2022, 1, 1)
+        assert store.animals[cow.id].version == 1
+        assert store.audit_logs == []
+
+        # DOB after later calving event -> 422, no mutation or audit log
+        r_bad_late = client.patch(
+            f"/api/v1/animals/{cow.id}",
+            headers=kr.auth_header("sub-o"),
+            json={"version": 1, "dob": "2025-01-01"},
+        )
+        assert r_bad_late.status_code == 422
+        assert store.animals[cow.id].dob == date(2022, 1, 1)
+        assert store.audit_logs == []
+
+        # Valid earlier DOB succeeds
+        r_earlier = client.patch(
+            f"/api/v1/animals/{cow.id}",
+            headers=kr.auth_header("sub-o"),
+            json={"version": 1, "dob": "2021-06-01"},
+        )
+        assert r_earlier.status_code == 200
+        assert r_earlier.json()["dob"] == "2021-06-01"
+        assert r_earlier.json()["version"] == 2
+
+        # Unrelated update omitting DOB succeeds
+        r_name = client.patch(
+            f"/api/v1/animals/{cow.id}",
+            headers=kr.auth_header("sub-o"),
+            json={"version": 2, "display_name": "Kaveri"},
+        )
+        assert r_name.status_code == 200
+        assert r_name.json()["display_name"] == "Kaveri"
+        assert r_name.json()["dob"] == "2021-06-01"
+
+        # Retaining existing DOB succeeds
+        r_same = client.patch(
+            f"/api/v1/animals/{cow.id}",
+            headers=kr.auth_header("sub-o"),
+            json={"version": 3, "dob": "2021-06-01", "breed": "Sahiwal"},
+        )
+        assert r_same.status_code == 200
+        assert r_same.json()["breed"] == "Sahiwal"
+
+
+def test_update_animal_sex_integrity_and_farm_scoped_privacy() -> None:
+    store = Step2Store()
+    owner_a = store.make_user(auth_subject="sub-oa")
+    owner_b = store.make_user(auth_subject="sub-ob")
+    farm_a = store.make_farm(name="Farm A")
+    farm_b = store.make_farm(name="Farm B")
+    store.make_farm_membership(user=owner_a, farm=farm_a, role="owner")
+    store.make_farm_membership(user=owner_b, farm=farm_b, role="owner")
+
+    # 1. Cow with reproductive event cannot change sex away from female
+    cow_with_event = store.make_animal(
+        farm=farm_a, created_by=owner_a, sex="female", dob=date(2022, 1, 1)
+    )
+    # 2. Mother with NO reproductive events of her own cannot change sex away from female
+    mother_no_events = store.make_animal(
+        farm=farm_a, created_by=owner_a, sex="female", dob=date(2021, 1, 1)
+    )
+    # 3. Cow with NO events and NO offspring CAN change sex cleanly
+    heifer_free = store.make_animal(
+        farm=farm_a, created_by=owner_a, sex="female", dob=date(2024, 1, 1)
+    )
+
+    with wired_step2_app(store) as kr:
+        assert (
+            client.post(
+                f"/api/v1/animals/{cow_with_event.id}/reproductive-events",
+                headers=kr.auth_header("sub-oa"),
+                json={"event_type": "service_ai", "occurred_at": "2024-05-01T09:00:00Z"},
+            ).status_code
+            == 201
+        )
+        # Register offspring referencing mother_no_events
+        assert (
+            client.post(
+                f"/api/v1/farms/{farm_a.id}/animals",
+                headers=kr.auth_header("sub-oa"),
+                json={
+                    "species": "cow",
+                    "sex": "female",
+                    "mother_animal_id": str(mother_no_events.id),
+                },
+            ).status_code
+            == 201
+        )
+
+        store.audit_logs.clear()
+
+        # Changing female -> male on cow with reproductive event -> 422, no mutation/audit
+        r_ev_sex = client.patch(
+            f"/api/v1/animals/{cow_with_event.id}",
+            headers=kr.auth_header("sub-oa"),
+            json={"version": 1, "sex": "male"},
+        )
+        assert r_ev_sex.status_code == 422
+        assert store.animals[cow_with_event.id].sex == "female"
+        assert store.audit_logs == []
+
+        # Changing female -> male on mother with NO reproductive events -> 422
+        r_mom_sex = client.patch(
+            f"/api/v1/animals/{mother_no_events.id}",
+            headers=kr.auth_header("sub-oa"),
+            json={"version": 1, "sex": "male"},
+        )
+        assert r_mom_sex.status_code == 422
+        assert store.animals[mother_no_events.id].sex == "female"
+        assert store.audit_logs == []
+
+        # Unrelated update on cow with reproductive history succeeds
+        r_unrel = client.patch(
+            f"/api/v1/animals/{cow_with_event.id}",
+            headers=kr.auth_header("sub-oa"),
+            json={"version": 1, "display_name": "Lakshmi"},
+        )
+        assert r_unrel.status_code == 200
+        assert r_unrel.json()["display_name"] == "Lakshmi"
+
+        # Setting sex to same existing value succeeds
+        r_same_sex = client.patch(
+            f"/api/v1/animals/{cow_with_event.id}",
+            headers=kr.auth_header("sub-oa"),
+            json={"version": 2, "sex": "female"},
+        )
+        assert r_same_sex.status_code == 200
+        assert r_same_sex.json()["sex"] == "female"
+
+        # Animal with no dependent events or offspring can update sex
+        r_free = client.patch(
+            f"/api/v1/animals/{heifer_free.id}",
+            headers=kr.auth_header("sub-oa"),
+            json={"version": 1, "sex": "unknown"},
+        )
+        assert r_free.status_code == 200
+        assert r_free.json()["sex"] == "unknown"
+
+        # Farm-scoped privacy: after simulated transfer of cow_with_event to Farm B,
+        # Farm B's validation does not leak Farm A's historical event existence/date.
+        store.animals[cow_with_event.id].current_farm_id = farm_b.id
+        r_b_patch = client.patch(
+            f"/api/v1/animals/{cow_with_event.id}",
+            headers=kr.auth_header("sub-ob"),
+            json={"version": 3, "dob": "2024-06-01"},
+        )
+        assert r_b_patch.status_code == 200
+        assert "2024-05-01" not in r_b_patch.text

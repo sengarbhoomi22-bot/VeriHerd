@@ -41,6 +41,23 @@ def get_animal_by_pashu_aadhaar_tag(
     ).scalar_one_or_none()
 
 
+def has_offspring_for_mother_on_farm(
+    db: Session,
+    mother_animal_id: uuid.UUID,
+    farm_id: uuid.UUID,
+) -> bool:
+    """Return True if any animal on `farm_id` references `mother_animal_id`."""
+    stmt = (
+        select(Animal.id)
+        .where(
+            Animal.mother_animal_id == mother_animal_id,
+            Animal.current_farm_id == farm_id,
+        )
+        .limit(1)
+    )
+    return db.execute(stmt).scalar_one_or_none() is not None
+
+
 def list_farm_animals(
     db: Session,
     farm_id: uuid.UUID,

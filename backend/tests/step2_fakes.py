@@ -410,6 +410,14 @@ def wired_step2_app(store: Step2Store):
             ),
             patch.object(
                 animals_repo,
+                "has_offspring_for_mother_on_farm",
+                side_effect=lambda db, mid, fid: any(
+                    a.mother_animal_id == mid and a.current_farm_id == fid
+                    for a in store.animals.values()
+                ),
+            ),
+            patch.object(
+                animals_repo,
                 "list_farm_animals",
                 side_effect=lambda db, fid, *, limit, offset, status=None, species=None: (
                     (
@@ -515,6 +523,26 @@ def wired_step2_app(store: Step2Store):
                         )
                     )[offset : offset + limit],
                     len(rows),
+                ),
+            ),
+            patch.object(
+                repro_repo,
+                "get_earliest_reproductive_event_at_for_animal_and_farm",
+                side_effect=lambda db, aid, fid: min(
+                    (
+                        e.occurred_at
+                        for e in store.events.values()
+                        if e.animal_id == aid and e.farm_id == fid
+                    ),
+                    default=None,
+                ),
+            ),
+            patch.object(
+                repro_repo,
+                "has_reproductive_events_for_animal_and_farm",
+                side_effect=lambda db, aid, fid: any(
+                    e.animal_id == aid and e.farm_id == fid
+                    for e in store.events.values()
                 ),
             ),
             patch.object(

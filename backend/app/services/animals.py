@@ -271,8 +271,39 @@ def update_animal(
             db.rollback()
             return animal
 
-        if "dob" in updates:
-            _validate_dob(updates["dob"])
+        if "dob" in updates and updates["dob"] != animal.dob:
+            new_dob = updates["dob"]
+            _validate_dob(new_dob)
+            if new_dob is not None:
+                earliest_event_at = (
+                    repro_repo.get_earliest_reproductive_event_at_for_animal_and_farm(
+                        db, animal.id, farm.id
+                    )
+                )
+                if earliest_event_at is not None and new_dob > earliest_event_at.date():
+                    raise UnprocessableError(
+                        "Date of birth cannot be later than an existing reproductive event."
+                    )
+
+        if (
+            "sex" in updates
+            and updates["sex"] is not None
+            and updates["sex"] != animal.sex
+            and animal.sex == "female"
+            and updates["sex"] != "female"
+        ):
+            if repro_repo.has_reproductive_events_for_animal_and_farm(
+                db, animal.id, farm.id
+            ):
+                raise UnprocessableError(
+                    "Cannot change sex away from 'female' for an animal with existing reproductive events."
+                )
+            if animals_repo.has_offspring_for_mother_on_farm(
+                db, animal.id, farm.id
+            ):
+                raise UnprocessableError(
+                    "Cannot change sex away from 'female' for an animal referenced as mother by another animal."
+                )
 
         if "mother_animal_id" in updates:
             _validate_mother(
