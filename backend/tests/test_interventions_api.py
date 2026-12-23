@@ -197,3 +197,52 @@ def test_interventions_and_drug_declarations_vet_only_verification() -> None:
                 json={"declaration_type": "other", "statement_text": "Rollback test"},
             )
         assert len(store.drug_declarations) == 2
+
+
+def test_intervention_after_recorded_death_rejected() -> None:
+    """M7-C: interventions dated after the animal's recorded death are rejected."""
+    store = Step3Store()
+    owner = store.make_user(auth_subject="sub-o")
+    vet = store.make_user(auth_subject="sub-vet")
+    farm = store.make_farm(name="Farm A")
+    store.make_farm_membership(user=owner, farm=farm, role="owner")
+    store.make_farm_membership(user=vet, farm=farm, role="veterinarian")
+
+    cow = store.make_animal(farm=farm, created_by=owner)
+    now = datetime.now(timezone.utc)
+    death_ts = now - timedelta(days=2)
+
+    with wired_step3_app(store) as kr:
+        # Report death (pending vet verification) -> recorded death timestamp.
+        r_death = client.post(
+            f"/api/v1/animals/{cow.id}/report-death",
+            headers=kr.auth_header("sub-o"),
+            json={"version": 1, "deceased_at": death_ts.isoformat()},
+        )
+        assert r_death.status_code == 200
+        assert store.animals[cow.id].death_verification_status == (
+            "pending_vet_verification"
+        )
+
+        def _intervene(occurred_at: datetime):
+            return client.post(
+                f"/api/v1/animals/{cow.id}/interventions",
+                headers=kr.auth_header("sub-o"),
+                json={
+                    "intervention_type": "postmortem_check",
+                    "clinical_reason": "Record check",
+                    "occurred_at": occurred_at.isoformat(),
+                },
+            )
+
+        # Intervention after the recorded death timestamp -> 409, even though the
+        # death is still pending vet verification.
+        assert _intervene(now - timedelta(days=1)).status_code == 409
+        assert len(store.interventions) == 0
+
+        # Intervention exactly at the death timestamp -> allowed (inclusive).
+        assert _intervene(death_ts).status_code == 201
+
+        # Intervention before the death timestamp -> allowed.
+        assert _intervene(death_ts - timedelta(hours=1)).status_code == 201
+        assert len(store.interventions) == 2

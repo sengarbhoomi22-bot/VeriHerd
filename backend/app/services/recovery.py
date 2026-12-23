@@ -111,6 +111,47 @@ def _reminder_snapshot(reminder: ReminderJob) -> dict[str, Any]:
     }
 
 
+def _cancel_pending_reminders_for_followup(
+    db: Session,
+    *,
+    followup: Followup,
+    actor: User,
+    membership: FarmMembership,
+    farm: Farm,
+    request_id: str,
+) -> None:
+    """Cancel pending reminder jobs for a follow-up inside the caller's transaction.
+
+    Only `'pending'` jobs are cancellable; dispatched/acknowledged/cancelled/failed
+    jobs are terminal for Phase 1 and left untouched. Each cancellation is audited.
+    """
+    reminders = recovery_repo.list_pending_reminder_jobs_for_followup(
+        db, followup.id, for_update=True
+    )
+    cancelled: list[tuple[dict[str, Any], ReminderJob]] = []
+    for reminder in reminders:
+        old_snapshot = _reminder_snapshot(reminder)
+        reminder.status = "cancelled"
+        cancelled.append((old_snapshot, reminder))
+    if not cancelled:
+        return
+    db.flush()
+    for old_snapshot, reminder in cancelled:
+        record_audit_event(
+            db,
+            actor_user_id=actor.id,
+            actor_role_snapshot=membership.membership_role,
+            farm_id=farm.id,
+            cooperative_id=farm.cooperative_id,
+            entity_type="reminder_job",
+            entity_id=reminder.id,
+            action="cancel",
+            old_value=old_snapshot,
+            new_value=_reminder_snapshot(reminder),
+            request_id=request_id,
+        )
+
+
 def _validate_assigned_vet(
     db: Session,
     *,
@@ -501,6 +542,12 @@ def complete_followup(
             if media is None:
                 raise NotFoundError("Evidence media file not found on this farm.")
 
+        case = recovery_repo.get_recovery_case_by_id(db, followup.recovery_case_id)
+        if case is not None and completed_at < case.opened_at:
+            raise UnprocessableError(
+                "completed_at cannot precede the recovery case's opened_at."
+            )
+
         old_snapshot = _followup_snapshot(followup)
         followup.status = "completed"
         followup.completed_at = completed_at
@@ -524,6 +571,14 @@ def complete_followup(
             action="complete",
             old_value=old_snapshot,
             new_value=new_snapshot,
+            request_id=request_id,
+        )
+        _cancel_pending_reminders_for_followup(
+            db,
+            followup=followup,
+            actor=actor,
+            membership=membership,
+            farm=farm,
             request_id=request_id,
         )
         db.commit()
@@ -584,6 +639,14 @@ def cancel_followup(
             action="cancel",
             old_value=old_snapshot,
             new_value=new_snapshot,
+            request_id=request_id,
+        )
+        _cancel_pending_reminders_for_followup(
+            db,
+            followup=followup,
+            actor=actor,
+            membership=membership,
+            farm=farm,
             request_id=request_id,
         )
         db.commit()

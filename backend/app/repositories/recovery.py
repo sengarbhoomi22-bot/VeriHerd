@@ -175,6 +175,26 @@ def list_overdue_planned_cases_for_farm(
     )
 
 
+def list_pending_reminder_jobs_for_followup(
+    db: Session,
+    followup_id: uuid.UUID,
+    *,
+    for_update: bool = False,
+) -> list[ReminderJob]:
+    """Return pending reminder jobs linked to `followup_id` (optionally locked)."""
+    stmt = (
+        select(ReminderJob)
+        .where(
+            ReminderJob.followup_id == followup_id,
+            ReminderJob.status == "pending",
+        )
+        .order_by(ReminderJob.scheduled_for.asc(), ReminderJob.id.asc())
+    )
+    if for_update:
+        stmt = stmt.with_for_update()
+    return list(db.execute(stmt).scalars())
+
+
 def get_reminder_job_by_id(
     db: Session,
     reminder_id: uuid.UUID,

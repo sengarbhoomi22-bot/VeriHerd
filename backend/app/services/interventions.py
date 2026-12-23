@@ -118,6 +118,14 @@ def create_intervention(
             raise UnprocessableError(
                 "occurred_at cannot precede the animal's date of birth."
             )
+        if (
+            animal.status == "deceased"
+            and animal.deceased_at is not None
+            and payload.occurred_at > animal.deceased_at
+        ):
+            raise ConflictError(
+                "Cannot record an intervention after the animal's death timestamp."
+            )
 
         practitioner_id = payload.practitioner_user_id or actor.id
         if practitioner_id != actor.id:

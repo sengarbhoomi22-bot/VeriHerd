@@ -497,6 +497,18 @@ def wired_step3_app(store: Step3Store):
             ),
             patch.object(
                 recovery_repo,
+                "list_pending_reminder_jobs_for_followup",
+                side_effect=lambda db, fid, *, for_update=False: (
+                    store.op_log.append(("list_pending_reminders", for_update))
+                    or [
+                        r
+                        for r in store.reminder_jobs.values()
+                        if r.followup_id == fid and r.status == "pending"
+                    ]
+                ),
+            ),
+            patch.object(
+                recovery_repo,
                 "get_reminder_job_by_id",
                 side_effect=lambda db, rid: store.reminder_jobs.get(rid),
             ),
