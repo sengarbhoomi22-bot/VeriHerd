@@ -60,7 +60,16 @@ class _TrackState:
     first_seen_time: float | None = None
     candidate_label: BehaviorLabel | None = None
     candidate_since: float | None = None
+    consecutive_disagreements: int = 0
     observation_count: int = 0
+
+
+# Direct single-step jumps that commonly arise from jitter/occlusion rather than
+# real posture transitions; require slightly longer persistence before committing.
+_IMPLAUSIBLE_DIRECT_TRANSITIONS: set[tuple[BehaviorLabel, BehaviorLabel]] = {
+    ("LYING", "WALKING"),
+    ("WALKING", "LYING"),
+}
 
 
 class TemporalBehaviorTracker:
@@ -72,6 +81,7 @@ class TemporalBehaviorTracker:
         smoothing_window: int = 5,
         min_duration_seconds: float = 1.0,
         max_gap_seconds: float = 2.0,
+        max_hold_observations: int = 6,
     ) -> None:
         if smoothing_window < 1:
             raise ValueError("smoothing_window must be >= 1.")
@@ -79,10 +89,13 @@ class TemporalBehaviorTracker:
             raise ValueError("min_duration_seconds must be >= 0.")
         if max_gap_seconds <= 0:
             raise ValueError("max_gap_seconds must be > 0.")
+        if max_hold_observations < 1:
+            raise ValueError("max_hold_observations must be >= 1.")
 
         self.smoothing_window = smoothing_window
         self.min_duration_seconds = min_duration_seconds
         self.max_gap_seconds = max_gap_seconds
+        self.max_hold_observations = max_hold_observations
 
         self._states: dict[int, _TrackState] = {}
         self._closed_segments: dict[int, list[BehaviorSegment]] = {}
@@ -127,17 +140,17 @@ class TemporalBehaviorTracker:
             state.window.clear()
             state.candidate_label = None
             state.candidate_since = None
+            state.consecutive_disagreements = 0
 
         state.window.append(prediction.behavior)
         state.last_seen_time = timestamp_seconds
         state.observation_count += 1
 
-        # Majority vote inside bounded smoothing window (ties keep raw or active label).
+        # Majority vote inside bounded smoothing window.
         counts = Counter(state.window)
         majority_label, majority_count = counts.most_common(1)[0]
 
         if state.active_segment is None:
-            # Start first segment for this track (or after an occlusion gap).
             state.active_segment = _OpenSegment(
                 track_id=track_id,
                 behavior=majority_label,
@@ -150,17 +163,56 @@ class TemporalBehaviorTracker:
             )
             state.candidate_label = None
             state.candidate_since = None
+            state.consecutive_disagreements = 0
         else:
             current_label = state.active_segment.behavior
-            if majority_label == current_label:
-                # Reinforce current segment and clear any pending candidate.
+            if prediction.behavior == current_label:
+                state.consecutive_disagreements = 0
+            else:
+                state.consecutive_disagreements += 1
+
+            # Never preserve a stale/incorrect label indefinitely when incoming raw
+            # observations consistently disagree (even if alternating between classes).
+            stale_release = (
+                current_label != "UNKNOWN"
+                and state.consecutive_disagreements >= self.max_hold_observations
+            )
+
+            if majority_label == current_label and not stale_release:
                 state.active_segment.end_time = timestamp_seconds
                 state.active_segment.obs_count += 1
                 state.active_segment.conf_sum += prediction.confidence
                 state.candidate_label = None
                 state.candidate_since = None
+            elif stale_release:
+                next_label: BehaviorLabel = (
+                    majority_label if majority_label != current_label else "UNKNOWN"
+                )
+                state.active_segment.end_time = timestamp_seconds
+                self._close_active_segment(track_id, state)
+                self._transitions.setdefault(track_id, []).append(
+                    BehaviorTransition(
+                        track_id=track_id,
+                        from_behavior=current_label,
+                        to_behavior=next_label,
+                        timestamp_seconds=round(timestamp_seconds, 4),
+                        frame_number=frame_number,
+                    )
+                )
+                state.active_segment = _OpenSegment(
+                    track_id=track_id,
+                    behavior=next_label,
+                    start_time=timestamp_seconds,
+                    end_time=timestamp_seconds,
+                    obs_count=1,
+                    conf_sum=prediction.confidence,
+                    evidence_quality=prediction.evidence_quality,
+                    classification_method=prediction.classification_method,
+                )
+                state.candidate_label = None
+                state.candidate_since = None
+                state.consecutive_disagreements = 0
             else:
-                # Require majority dominance + minimum persistence duration before switching.
                 strict_majority = majority_count > (len(state.window) / 2.0)
                 if state.candidate_label != majority_label:
                     state.candidate_label = majority_label
@@ -169,13 +221,11 @@ class TemporalBehaviorTracker:
                 elapsed_candidate = (
                     timestamp_seconds - (state.candidate_since or timestamp_seconds)
                 )
-                if (
-                    strict_majority
-                    and elapsed_candidate >= self.min_duration_seconds
-                ):
-                    # End outgoing segment at the transition boundary so timelines
-                    # are contiguous (0.0→1.4 STANDING, 1.4→… WALKING) with zero
-                    # lost interval or double-counting.
+                required_duration = self.min_duration_seconds
+                if (current_label, majority_label) in _IMPLAUSIBLE_DIRECT_TRANSITIONS:
+                    required_duration = max(required_duration * 1.5, required_duration)
+
+                if strict_majority and elapsed_candidate >= required_duration:
                     state.active_segment.end_time = timestamp_seconds
                     self._close_active_segment(track_id, state)
                     self._transitions.setdefault(track_id, []).append(
@@ -199,8 +249,8 @@ class TemporalBehaviorTracker:
                     )
                     state.candidate_label = None
                     state.candidate_since = None
+                    state.consecutive_disagreements = 0
                 else:
-                    # Hold current label until hysteresis criteria are satisfied.
                     state.active_segment.end_time = timestamp_seconds
                     state.active_segment.obs_count += 1
                     state.active_segment.conf_sum += prediction.confidence

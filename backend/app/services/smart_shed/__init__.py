@@ -66,6 +66,15 @@ from app.services.smart_shed.video_io import (
     iter_video_frames,
     validate_video_extension,
 )
+from app.services.smart_shed.welfare_assessment import (
+    aggregate_welfare_analytics,
+    assess_animal_welfare,
+    assess_job_welfare,
+    build_welfare_config_from_settings,
+)
+from app.services.smart_shed.welfare_confidence import evaluate_welfare_evidence
+from app.services.smart_shed.welfare_explanations import build_assessment_explanation
+from app.services.smart_shed.welfare_features import aggregate_welfare_features
 
 __all__ = [
     "ALL_BEHAVIORS",
@@ -99,9 +108,15 @@ __all__ = [
     "VideoNotFoundError",
     "VideoProcessingError",
     "VisualBehaviorClassifier",
+    "aggregate_welfare_analytics",
     "annotate_frame",
+    "assess_animal_welfare",
+    "assess_job_welfare",
+    "build_assessment_explanation",
     "build_behavior_timelines_and_analytics",
+    "build_welfare_config_from_settings",
     "compute_zone_overlap",
+    "evaluate_welfare_evidence",
     "find_best_zone_match",
     "format_display_label",
     "generate_video_id",

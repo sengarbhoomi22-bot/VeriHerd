@@ -31,6 +31,11 @@ from app.schemas.smart_shed import (
     SmartShedVideoMetadata,
     VideoBehaviorAnalytics,
 )
+from app.schemas.welfare import (
+    AnimalWelfareAssessment,
+    JobWelfareAssessmentResponse,
+    WelfareAnalyticsResponse,
+)
 from app.services.smart_shed import (
     CorruptedVideoError,
     InvalidJobIdError,
@@ -335,4 +340,124 @@ def get_job_behavior_analytics(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to load behaviour analytics.",
+        ) from exc
+
+
+def _validate_window_bounds(
+    window_start: float | None,
+    window_end: float | None,
+) -> None:
+    if (
+        window_start is not None
+        and window_end is not None
+        and window_end < window_start
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="window_end must be greater than or equal to window_start.",
+        )
+
+
+@router.get(
+    "/animals/{track_id}/welfare",
+    response_model=AnimalWelfareAssessment,
+    summary="Retrieve explainable welfare assessment for one temporary track ID",
+)
+def get_animal_welfare_assessment(
+    track_id: int,
+    job_id: str = Query(..., description="Completed processing job UUID owning this temporary track ID."),
+    window_start: float | None = Query(default=None, ge=0.0),
+    window_end: float | None = Query(default=None, ge=0.0),
+    min_duration_seconds: float | None = Query(default=None, ge=1.0),
+    enable_scoring: bool | None = Query(default=None),
+    manager: SmartShedJobManager = Depends(get_job_manager),
+) -> AnimalWelfareAssessment:
+    """Assess welfare indicators for one temporary animal track within a defined window."""
+    _validate_window_bounds(window_start, window_end)
+    try:
+        return manager.get_animal_welfare(
+            job_id,
+            track_id,
+            window_start_seconds=window_start,
+            window_end_seconds=window_end,
+            min_duration_seconds=min_duration_seconds,
+            enable_scoring=enable_scoring,
+        )
+    except InvalidJobIdError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    except (JobNotFoundError, TrackNotFoundError) as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except OutputNotReadyError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    except StorageError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to compute animal welfare assessment.",
+        ) from exc
+
+
+@router.get(
+    "/jobs/{job_id}/welfare",
+    response_model=JobWelfareAssessmentResponse,
+    summary="Retrieve explainable welfare assessments for all tracks in a job",
+)
+def get_job_welfare_assessments(
+    job_id: str,
+    window_start: float | None = Query(default=None, ge=0.0),
+    window_end: float | None = Query(default=None, ge=0.0),
+    min_duration_seconds: float | None = Query(default=None, ge=1.0),
+    enable_scoring: bool | None = Query(default=None),
+    manager: SmartShedJobManager = Depends(get_job_manager),
+) -> JobWelfareAssessmentResponse:
+    """Assess all temporary animal tracking IDs recorded in a completed job."""
+    _validate_window_bounds(window_start, window_end)
+    try:
+        return manager.get_job_welfare(
+            job_id,
+            window_start_seconds=window_start,
+            window_end_seconds=window_end,
+            min_duration_seconds=min_duration_seconds,
+            enable_scoring=enable_scoring,
+        )
+    except InvalidJobIdError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    except JobNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except OutputNotReadyError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    except StorageError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to compute job welfare assessments.",
+        ) from exc
+
+
+@router.get(
+    "/analytics/welfare",
+    response_model=WelfareAnalyticsResponse,
+    summary="Retrieve aggregate welfare assessment analytics across jobs",
+)
+def get_welfare_analytics_endpoint(
+    job_id: str | None = Query(default=None, description="Optional job UUID filter."),
+    min_duration_seconds: float | None = Query(default=None, ge=1.0),
+    enable_scoring: bool | None = Query(default=None),
+    manager: SmartShedJobManager = Depends(get_job_manager),
+) -> WelfareAnalyticsResponse:
+    """Aggregate status counts and evidence quality without hiding insufficient evidence."""
+    try:
+        return manager.get_welfare_analytics(
+            job_id=job_id,
+            min_duration_seconds=min_duration_seconds,
+            enable_scoring=enable_scoring,
+        )
+    except InvalidJobIdError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    except JobNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except OutputNotReadyError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    except StorageError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to aggregate welfare analytics.",
         ) from exc

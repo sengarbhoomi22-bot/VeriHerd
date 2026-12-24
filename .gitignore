@@ -50,8 +50,11 @@ pnpm-debug.log*
 tmp/
 temp/
 
-# Smart Shed local video storage, model weights, and generated artifacts
+# Smart Shed local video storage, model weights, datasets, and generated artifacts
 backend/data/
+backend/datasets/
+backend/runs/
+backend/models/
 *.pt
 backend/**/*.mp4
 backend/**/*.avi

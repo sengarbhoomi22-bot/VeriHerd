@@ -51,8 +51,22 @@ class Settings(BaseSettings):
         SMART_SHED_BEHAVIOR_MAX_GAP_SECONDS: Maximum gap before closing segment on occlusion.
         SMART_SHED_BEHAVIOR_OVERLAY_ENABLED: Renders behaviour labels onto annotated video frames.
         SMART_SHED_BEHAVIOR_MODEL_PATH: Optional path to a trained posture/behaviour classifier.
+        SMART_SHED_BEHAVIOR_MODEL_CONFIDENCE_THRESHOLD: Validation-calibrated confidence threshold for model abstention.
+        SMART_SHED_BEHAVIOR_MODEL_IMGSZ: Input image size passed to the trained posture classifier.
+        SMART_SHED_BEHAVIOR_ABSTAIN_EDGE_CLIPPED: Return UNKNOWN for frame-edge clipped detections.
+        SMART_SHED_BEHAVIOR_CROP_PADDING: Relative bbox padding applied when cropping animals for classification.
         SMART_SHED_FEEDING_ZONES: JSON array of normalized feeding zones (camera-optional).
         SMART_SHED_WATER_ZONES: JSON array of normalized water zones (camera-optional).
+        SMART_SHED_WELFARE_MIN_DURATION_SECONDS: Minimum observed duration for assessment.
+        SMART_SHED_WELFARE_MIN_KNOWN_PERCENT: Minimum known-behaviour coverage percent.
+        SMART_SHED_WELFARE_MIN_CONFIDENCE: Minimum average confidence for reliable assessment.
+        SMART_SHED_WELFARE_MIN_OBSERVATIONS: Minimum deduplicated observations per track.
+        SMART_SHED_WELFARE_MAX_GAP_SECONDS: Gap threshold separating distinct observation bouts.
+        SMART_SHED_WELFARE_ATTENTION_LYING_BOUT_SECONDS: Prolonged reliable lying bout threshold.
+        SMART_SHED_WELFARE_ATTENTION_INACTIVE_SECONDS: Sustained reliable inactivity threshold.
+        SMART_SHED_WELFARE_ALERT_MIN_CONFIDENCE: Minimum confidence required to trigger alerts.
+        SMART_SHED_WELFARE_SCORING_ENABLED: Optional numerical scoring flag (default False).
+        SMART_SHED_WELFARE_SCORE_WEIGHTS: JSON object of configurable indicator weights.
     """
 
     model_config = SettingsConfigDict(
@@ -117,8 +131,27 @@ class Settings(BaseSettings):
     SMART_SHED_BEHAVIOR_MAX_GAP_SECONDS: float = Field(default=2.0, gt=0.0)
     SMART_SHED_BEHAVIOR_OVERLAY_ENABLED: bool = True
     SMART_SHED_BEHAVIOR_MODEL_PATH: str = ""
+    SMART_SHED_BEHAVIOR_MODEL_CONFIDENCE_THRESHOLD: float = Field(default=0.85, gt=0.0, le=1.0)
+    SMART_SHED_BEHAVIOR_MODEL_IMGSZ: int = Field(default=160, ge=64, le=640)
+    SMART_SHED_BEHAVIOR_ABSTAIN_EDGE_CLIPPED: bool = True
+    SMART_SHED_BEHAVIOR_CROP_PADDING: float = Field(default=0.10, ge=0.0, le=0.35)
     SMART_SHED_FEEDING_ZONES: str = "[]"
     SMART_SHED_WATER_ZONES: str = "[]"
+
+    # Phase 2 Task 6: Evidence-based welfare assessment engine
+    SMART_SHED_WELFARE_MIN_DURATION_SECONDS: float = Field(default=15.0, ge=1.0)
+    SMART_SHED_WELFARE_MIN_KNOWN_PERCENT: float = Field(default=60.0, ge=10.0, le=100.0)
+    SMART_SHED_WELFARE_MIN_CONFIDENCE: float = Field(default=0.50, gt=0.0, le=1.0)
+    SMART_SHED_WELFARE_MIN_OBSERVATIONS: int = Field(default=10, ge=1)
+    SMART_SHED_WELFARE_MAX_GAP_SECONDS: float = Field(default=2.0, gt=0.0)
+    SMART_SHED_WELFARE_ATTENTION_LYING_BOUT_SECONDS: float = Field(default=300.0, ge=5.0)
+    SMART_SHED_WELFARE_ATTENTION_INACTIVE_SECONDS: float = Field(default=180.0, ge=5.0)
+    SMART_SHED_WELFARE_ALERT_MIN_CONFIDENCE: float = Field(default=0.65, gt=0.0, le=1.0)
+    SMART_SHED_WELFARE_SCORING_ENABLED: bool = False
+    SMART_SHED_WELFARE_SCORE_WEIGHTS: str = (
+        '{"resting_pattern":0.25,"movement_pattern":0.20,'
+        '"feeding_activity":0.25,"drinking_activity":0.15,"inactivity":0.15}'
+    )
 
     @field_validator("ALLOWED_ORIGINS", mode="before")
     @classmethod

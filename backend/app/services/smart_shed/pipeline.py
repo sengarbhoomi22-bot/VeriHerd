@@ -46,14 +46,24 @@ _STANDARD_LIMITATIONS: list[str] = [
 ]
 
 
-def _extract_crop(frame: Any, x1: float, y1: float, x2: float, y2: float) -> Any | None:
-    """Safely slice an animal bounding-box crop without modifying the source frame."""
+def _extract_crop(
+    frame: Any,
+    x1: float,
+    y1: float,
+    x2: float,
+    y2: float,
+    *,
+    padding_ratio: float = 0.10,
+) -> Any | None:
+    """Safely slice a padded animal bounding-box crop without modifying the source frame."""
     try:
         h, w = frame.shape[:2]
-        ix1 = max(0, min(w - 1, int(round(x1))))
-        iy1 = max(0, min(h - 1, int(round(y1))))
-        ix2 = max(ix1 + 1, min(w, int(round(x2))))
-        iy2 = max(iy1 + 1, min(h, int(round(y2))))
+        pad_x = max(0.0, (x2 - x1) * padding_ratio)
+        pad_y = max(0.0, (y2 - y1) * padding_ratio)
+        ix1 = max(0, min(w - 1, int(round(x1 - pad_x))))
+        iy1 = max(0, min(h - 1, int(round(y1 - pad_y))))
+        ix2 = max(ix1 + 1, min(w, int(round(x2 + pad_x))))
+        iy2 = max(iy1 + 1, min(h, int(round(y2 + pad_y))))
         crop = frame[iy1:iy2, ix1:ix2]
         return crop if getattr(crop, "size", 0) > 0 else None
     except Exception:
@@ -76,7 +86,10 @@ def _build_default_classifier(
             model_path=settings.SMART_SHED_BEHAVIOR_MODEL_PATH,
             fallback=heuristic,
             confidence_threshold=settings.SMART_SHED_BEHAVIOR_CONFIDENCE_THRESHOLD,
+            model_confidence_threshold=settings.SMART_SHED_BEHAVIOR_MODEL_CONFIDENCE_THRESHOLD,
             device=device,
+            imgsz=settings.SMART_SHED_BEHAVIOR_MODEL_IMGSZ,
+            abstain_on_edge_clipped=settings.SMART_SHED_BEHAVIOR_ABSTAIN_EDGE_CLIPPED,
         )
     return heuristic
 
@@ -210,7 +223,15 @@ def run_video_processing_pipeline(
                             frame_width=metadata.width,
                             frame_height=metadata.height,
                         )
-                        # Only slice crop when a model classifier may inspect pixels.
+                        # Extract padded crop whenever a model classifier is configured
+                        # (including before lazy load completes on frame 1).
+                        wants_crop = bool(
+                            getattr(
+                                classifier,
+                                "requires_crop",
+                                classifier.method == "model",
+                            )
+                        )
                         crop = (
                             _extract_crop(
                                 item.frame,
@@ -218,8 +239,9 @@ def run_video_processing_pipeline(
                                 det.bbox.y1,
                                 det.bbox.x2,
                                 det.bbox.y2,
+                                padding_ratio=settings.SMART_SHED_BEHAVIOR_CROP_PADDING,
                             )
-                            if classifier.method == "model"
+                            if wants_crop
                             else None
                         )
                         prediction = classifier.classify(

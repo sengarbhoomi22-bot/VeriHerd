@@ -20,6 +20,7 @@ class _TrackHistoryEntry:
     w: float
     h: float
     area: float
+    aspect_ratio: float
 
 
 class MotionFeatureExtractor:
@@ -81,7 +82,17 @@ class MotionFeatureExtractor:
         h_norm = max(y2 - y1, 1e-6)
         cx = (x1 + x2) / 2.0
         cy = (y1 + y2) / 2.0
+        bottom_y_norm = y2
         area_norm = min(1.0, max(0.0, w_norm * h_norm))
+
+        # Flag bounding boxes touching frame boundaries (truncated / partial visibility)
+        edge_margin = 0.015
+        edge_clipped = (
+            x1 <= edge_margin
+            or y1 <= edge_margin
+            or x2 >= (1.0 - edge_margin)
+            or y2 >= (1.0 - edge_margin)
+        )
 
         # True pixel aspect ratio (width / height) preserves real body geometry
         # on wide barn cameras like 1112x354 instead of distorting by aspect ratio.
@@ -101,6 +112,7 @@ class MotionFeatureExtractor:
         window_speed: float | None = None
         direction_deg: float | None = None
         area_change_rate: float | None = None
+        ar_change_rate: float | None = None
         dt_prev: float | None = None
 
         if history:
@@ -117,6 +129,7 @@ class MotionFeatureExtractor:
                 step_speed = step_disp / dt_prev
                 if prev.area > 1e-6:
                     area_change_rate = ((area_norm - prev.area) / prev.area) / dt_prev
+                ar_change_rate = (aspect_ratio - prev.aspect_ratio) / dt_prev
 
         entry = _TrackHistoryEntry(
             frame_number=detection.frame_number,
@@ -126,6 +139,7 @@ class MotionFeatureExtractor:
             w=w_norm,
             h=h_norm,
             area=area_norm,
+            aspect_ratio=aspect_ratio,
         )
         history.append(entry)
 
@@ -173,6 +187,11 @@ class MotionFeatureExtractor:
             direction_degrees=direction_deg,
             relative_area_change_rate=(
                 round(area_change_rate, 4) if area_change_rate is not None else None
+            ),
+            bottom_y_norm=round(bottom_y_norm, 5),
+            edge_clipped=edge_clipped,
+            aspect_ratio_change_rate=(
+                round(ar_change_rate, 4) if ar_change_rate is not None else None
             ),
             continuous_visibility_seconds=round(vis_duration, 4),
             time_since_prev_obs_seconds=(

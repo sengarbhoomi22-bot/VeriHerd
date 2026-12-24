@@ -206,12 +206,36 @@ def test_heuristic_classifier_categories_unknown_and_zone_honesty() -> None:
     assert "cannot confirm FEEDING" in (p_up.notes or "")
     assert "cannot confirm DRINKING" in (p_up.notes or "")
 
-    # 4. Wide box -> LYING (heuristic, low evidence quality)
+    # 4. Strongly wide unclipped box (AR >= 2.05) -> LYING (heuristic, low evidence quality)
     ext.reset()
-    feat_wide = ext.extract(_det(4, 0, 0.0, (100, 200, 420, 340), conf=0.88), frame_width=640, frame_height=480)
+    feat_wide = ext.extract(_det(4, 0, 0.0, (100, 200, 440, 340), conf=0.88), frame_width=640, frame_height=480)
     p_wide = clf.classify(None, feat_wide, detection_confidence=0.88)
     assert p_wide.behavior == "LYING"
     assert p_wide.evidence_quality == "low"
+
+    # 4b. Broadside standing cow (AR = 1.65, inside overlap band 0.72..2.05) -> UNKNOWN (NOT LYING!)
+    ext.reset()
+    feat_broadside = ext.extract(_det(41, 0, 0.0, (100, 100, 430, 300), conf=0.88), frame_width=640, frame_height=480)
+    p_broadside = clf.classify(None, feat_broadside, detection_confidence=0.88)
+    assert p_broadside.behavior == "UNKNOWN"
+    assert "overlap band" in (p_broadside.notes or "")
+
+    # 4c. Edge-clipped box (partial visibility) -> UNKNOWN even with wide AR
+    ext.reset()
+    feat_clipped = ext.extract(_det(42, 0, 0.0, (0, 200, 380, 340), conf=0.90), frame_width=640, frame_height=480)
+    assert feat_clipped.edge_clipped is True
+    p_clipped = clf.classify(None, feat_clipped, detection_confidence=0.90)
+    assert p_clipped.behavior == "UNKNOWN"
+    assert "frame boundary" in (p_clipped.notes or "")
+
+    # 4d. Rapidly changing aspect ratio -> UNKNOWN (unstable geometry / occlusion)
+    ext.reset()
+    ext.extract(_det(43, 0, 0.0, (100, 100, 200, 300), conf=0.90), frame_width=640, frame_height=480)
+    feat_wobble = ext.extract(_det(43, 1, 0.2, (100, 150, 200, 220), conf=0.90), frame_width=640, frame_height=480)
+    assert feat_wobble.aspect_ratio_change_rate is not None and abs(feat_wobble.aspect_ratio_change_rate) > 1.2
+    p_wobble = clf.classify(None, feat_wobble, detection_confidence=0.90)
+    assert p_wobble.behavior == "UNKNOWN"
+    assert "aspect ratio" in (p_wobble.notes or "").lower()
 
     # 5. Sustained motion -> WALKING
     ext.reset()
@@ -403,3 +427,59 @@ def test_annotate_frame_with_behavior_overlay() -> None:
     )
     assert out.shape == frame.shape
     assert not np.array_equal(out, frame)
+
+
+def test_temporal_tracker_stale_hold_release_and_implausible_jump_guard() -> None:
+    """Conflicting observations release stale held label instead of locking indefinitely."""
+    tracker = TemporalBehaviorTracker(
+        smoothing_window=5,
+        min_duration_seconds=0.6,
+        max_gap_seconds=2.0,
+        max_hold_observations=4,
+    )
+
+    def _p(label: Any, conf: float = 0.7) -> BehaviorPrediction:
+        return BehaviorPrediction(
+            behavior=label,
+            confidence=conf,
+            evidence_quality="low",
+            classification_method="heuristic",
+            evidence_source="unit_test",
+        )
+
+    # Establish LYING on track 1
+    tracker.update(track_id=1, frame_number=0, timestamp_seconds=0.0, prediction=_p("LYING"))
+    tracker.update(track_id=1, frame_number=1, timestamp_seconds=0.2, prediction=_p("LYING"))
+
+    # Feed 4 consecutive disagreeing observations (alternating UNKNOWN / STANDING)
+    # Without stale release, majority tie/smoothing could hold LYING indefinitely!
+    last_obs = None
+    for idx, lbl in enumerate(("UNKNOWN", "STANDING", "UNKNOWN", "STANDING"), start=2):
+        last_obs = tracker.update(
+            track_id=1,
+            frame_number=idx,
+            timestamp_seconds=idx * 0.2,
+            prediction=_p(lbl),
+        )
+    assert last_obs is not None and last_obs.behavior != "LYING"
+
+    # Track 2 independent state must stay untouched as LYING
+    o_t2 = tracker.update(track_id=2, frame_number=0, timestamp_seconds=0.0, prediction=_p("LYING"))
+    assert o_t2.behavior == "LYING"
+
+    # Direct LYING -> WALKING requires 1.5x min_duration_seconds (0.9s vs 0.6s)
+    t_guard = TemporalBehaviorTracker(
+        smoothing_window=3, min_duration_seconds=0.6, max_gap_seconds=2.0, max_hold_observations=10
+    )
+    t_guard.update(track_id=9, frame_number=0, timestamp_seconds=0.0, prediction=_p("LYING"))
+    t_guard.update(track_id=9, frame_number=1, timestamp_seconds=0.2, prediction=_p("LYING"))
+    t_guard.update(track_id=9, frame_number=2, timestamp_seconds=0.4, prediction=_p("WALKING"))
+    # Window becomes [LYING, WALKING, WALKING] at t=1.1 -> candidate WALKING starts at t=1.1
+    o_start = t_guard.update(track_id=9, frame_number=3, timestamp_seconds=1.1, prediction=_p("WALKING"))
+    assert o_start.behavior == "LYING"
+    # At t=1.7 elapsed is 0.6s (enough for normal 0.6s, NOT enough for guarded 0.9s!)
+    o_mid = t_guard.update(track_id=9, frame_number=4, timestamp_seconds=1.7, prediction=_p("WALKING"))
+    assert o_mid.behavior == "LYING"
+    # At t=2.1 elapsed is 1.0s >= 0.9s -> commits guarded LYING -> WALKING transition
+    o_commit = t_guard.update(track_id=9, frame_number=5, timestamp_seconds=2.1, prediction=_p("WALKING"))
+    assert o_commit.behavior == "WALKING"

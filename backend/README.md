@@ -83,6 +83,16 @@ For CUDA-enabled GPUs, install the matching CUDA build of `torch` and `torchvisi
 | `SMART_SHED_BEHAVIOR_MODEL_PATH` | `""` | Optional trained Ultralytics classifier checkpoint path. |
 | `SMART_SHED_FEEDING_ZONES` | `[]` | JSON list of normalized feeding zones (`0.0..1.0` coords). |
 | `SMART_SHED_WATER_ZONES` | `[]` | JSON list of normalized water zones (`0.0..1.0` coords). |
+| `SMART_SHED_WELFARE_MIN_DURATION_SECONDS` | `15.0` | Minimum observed duration for welfare assessment. |
+| `SMART_SHED_WELFARE_MIN_KNOWN_PERCENT` | `60.0` | Minimum known-behaviour coverage % required for assessment. |
+| `SMART_SHED_WELFARE_MIN_CONFIDENCE` | `0.50` | Minimum average confidence of known observations. |
+| `SMART_SHED_WELFARE_MIN_OBSERVATIONS` | `10` | Minimum deduplicated observations per temporary track. |
+| `SMART_SHED_WELFARE_MAX_GAP_SECONDS` | `2.0` | Max gap before closing an observation bout on missing data. |
+| `SMART_SHED_WELFARE_ATTENTION_LYING_BOUT_SECONDS` | `300.0` | Prolonged reliable lying bout review threshold. |
+| `SMART_SHED_WELFARE_ATTENTION_INACTIVE_SECONDS` | `180.0` | Sustained reliable inactivity review threshold. |
+| `SMART_SHED_WELFARE_ALERT_MIN_CONFIDENCE` | `0.65` | Minimum confidence required to trigger `ATTENTION_REQUIRED`. |
+| `SMART_SHED_WELFARE_SCORING_ENABLED` | `false` | Optional numerical scoring flag (kept off by default). |
+| `SMART_SHED_WELFARE_SCORE_WEIGHTS` | JSON object | Configurable indicator weights when scoring is enabled. |
 
 ## Running the API
 
@@ -110,6 +120,9 @@ uvicorn app.main:app --reload
 | `GET /api/v1/smart-shed/jobs/{job_id}/behaviors` | `200` | Paginated behaviour observations (`offset`, `limit`, optional `track_id`). |
 | `GET /api/v1/smart-shed/jobs/{job_id}/animals/{track_id}/timeline` | `200` | Ordered behaviour segments, transitions, and duration breakdown for one temporary track ID. |
 | `GET /api/v1/smart-shed/jobs/{job_id}/analytics` | `200` | Video-level behaviour distribution, observed animal-time, transitions, and unknown %. |
+| `GET /api/v1/smart-shed/animals/{track_id}/welfare` | `200` | Explainable welfare assessment for one temporary track ID (`job_id` query param required). |
+| `GET /api/v1/smart-shed/jobs/{job_id}/welfare` | `200` | Explainable welfare assessments for all temporary tracks in a completed job. |
+| `GET /api/v1/smart-shed/analytics/welfare` | `200` | Aggregate welfare status counts and evidence quality across jobs. |
 
 ### Example Workflow
 
@@ -197,14 +210,101 @@ Measured output from 40-frame CC BY 4.0 `BarnCam-01-06` verification (heuristic 
 
 ### Future Learned Classifier Training & Attribution
 - **Reference dataset:** Nilmini Pusweli, *Dataset for "A Computer Vision - based system for dairy cow behaviour monitoring in a barn environment"*, Zenodo (`https://doi.org/10.5281/zenodo.20426189`), **CC BY 4.0**.
-- That dataset provides `lying` (`class 0`) and `standing` (`class 1`) boxes only — it does **not** label `WALKING`, `FEEDING`, `DRINKING`, or `INACTIVE`.
-- To plug in a trained Ultralytics image classifier later, export cropped training images into `STANDING/`, `LYING/`, `FEEDING/`, `DRINKING/` folders, train a lightweight classifier (e.g., `yolo11n-cls.pt`), and set `SMART_SHED_BEHAVIOR_MODEL_PATH="models/cow_behavior_cls.pt"`.
+- That dataset provides `LYING` (`class 0`, 5,456 boxes) and `STANDING` (`class 1`, 3,266 boxes) labels only — it does **not** label `WALKING`, `FEEDING`, `DRINKING`, or `INACTIVE`.
+- **Important dataset viewpoint note:** Visual and dHash inspection confirmed the 11 `BarnCam-*` sequences originate from **2 physical fixed camera angles** (`BarnCam-01-01..07` overhead stalls at `1113×355`; `BarnCam-01-08..11` side alley at `496×286`). The original Roboflow `train/` and `valid/` folders leak all 11 sequences across both splits, so our pipeline ignores them and re-splits strictly by recording sequence.
+
+## Lightweight Cattle Posture Classifier (Task 6.2)
+
+Task 6.2 trains a lightweight `YOLO11n-cls` posture classifier (`LYING` vs `STANDING`) on padded individual cattle crops while keeping the Task 6.1 conservative heuristic (`heuristic_multifeature_v2`) as an automatic fallback.
+
+### Reproducible Pipeline (Windows CMD, from `backend\`)
+```cmd
+REM 1. Extract 10%-padded crops, run duplicate/near-duplicate checks, create sequence-grouped splits
+.venv\Scripts\python.exe scripts\prepare_posture_dataset.py
+
+REM 2. Train lightweight YOLO11n-cls on balanced TRAIN split only (VAL stays untouched)
+.venv\Scripts\python.exe scripts\train_posture_classifier.py --epochs 12 --imgsz 160 --batch 64 --patience 4 --seed 42 --device cpu --workers 0 --oversample-ratio 1.0
+
+REM 3. Calibrate abstention threshold on VAL only, then evaluate once on held-out TEST
+.venv\Scripts\python.exe scripts\evaluate_posture_classifier.py --imgsz 160 --device cpu
+
+REM 4. End-to-end validation on real 40-frame BarnCam-01-06 clip
+.venv\Scripts\python.exe scripts\validate_posture_barncam.py --threshold 0.50 --allow-edge-clipped --tag t62_all
+.venv\Scripts\python.exe scripts\validate_posture_barncam.py --threshold 0.85 --tag t62_val85
+```
+
+### Sequence-Grouped Split (`backend/datasets/cattle_posture/splits.json`, gitignored)
+- **Train (7 sequences, 434 images, 5,159 crops):** `BarnCam-01-01, 03, 04, 05, 07, 09, 10` (`3,285 LYING`, `1,874 STANDING`; balanced to `3,285 / 3,285` via hardlink oversampling in `ultralytics_balanced/train` only).
+- **Val (2 sequences, 97 images, 1,117 crops — untouched):** `BarnCam-01-02, 08` (`702 LYING`, `415 STANDING`).
+- **Held-out Test (2 sequences, 237 images, 2,444 crops — untouched):** `BarnCam-01-06, 11` (`1,468 LYING`, `976 STANDING`). `BarnCam-01-06` is the source of `barncam_real_cows.mp4`.
+- **Leakage check:** `0` camera overlaps, `0` source image overlaps, `0` exact SHA-256 overlaps. `2` of `8,722` boxes were rejected (`1` `too_small_dimension`, `1` `degenerate_raw_bbox`).
+
+### Configuration
+```dotenv
+SMART_SHED_BEHAVIOR_MODEL_PATH="models/cattle_posture_best.pt"
+SMART_SHED_BEHAVIOR_MODEL_CONFIDENCE_THRESHOLD=0.85
+SMART_SHED_BEHAVIOR_MODEL_IMGSZ=160
+SMART_SHED_BEHAVIOR_ABSTAIN_EDGE_CLIPPED=true
+SMART_SHED_BEHAVIOR_CROP_PADDING=0.10
+```
+- **Model location (gitignored):** `backend/models/cattle_posture_best.pt` (`3.038 MB`, 1.53M params, Epoch 5 best checkpoint).
+- **Lazy loading & fallback:** `OptionalModelBehaviorClassifier` loads weights once on first frame (`requires_crop = bool(model_path)`), caches in memory, and falls back to `HeuristicBehaviorClassifier` if weights are missing, corrupt, or fail at runtime.
+- **Confidence thresholds:** Automated `val` `max macro_f1_over_all` optimum is `0.50` (`93.82%` val acc at `100%` coverage). The default `0.85` reflects a conservative `val`-curve abstention guard (`94.19%` val selective acc, `98.57%` val coverage) to reduce overconfident errors on partial or out-of-distribution crops. **Neither threshold is claimed to be scientifically validated across arbitrary farms.**
+
+### Held-Out Test Summary (`n=2,444` crops: `BarnCam-01-06`, `BarnCam-01-11`)
+| Approach | Coverage | UNKNOWN % | Overall Acc | Selective Acc | Macro F1 | ST→LY | LY→ST |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Task 6.1 Heuristic v2 | 6.71% | 93.29% | 6.22% | 92.68% | 0.1168 | 0 | 12 |
+| Task 6.2 `yolo11n-cls` (`thr=0.50`) | 100.0% | 0.0% | 97.87% | 97.87% | 0.9780 | 3 | 49 |
+| Task 6.2 `yolo11n-cls` (`thr=0.50`, unclipped only) | 49.71% | 50.29% | 49.26% | 99.09% | 0.6705 | 0 | 11 |
+
+### Known Limitations (Task 6.2)
+- **Two fixed barn viewpoints only:** High accuracy reflects generalization across unseen recording sequences from two HAMK dairy barn cameras — **not** guaranteed accuracy on new barns, camera angles, lighting, or **Indian cattle/buffalo breeds**.
+- **Posture only (`LYING` / `STANDING`):** `FEEDING` and `DRINKING` remain **unsupported and unavailable** in Task 6 welfare assessments (`0` detections ⇒ `status="unavailable"`).
+- **Upstream detector misses:** Standard COCO `yolo11n.pt` misses several lying stall cows behind metal rails and occasionally emits oversized boxes covering multiple stalls.
+- **Not real-time / CPU-only:** Tested on Intel Core i5-8250U CPU (no CUDA GPU), ~`2.8–3.0 FPS` end-to-end on the 40-frame clip.
+- **Not a diagnostic tool:** Posture predictions are monitoring indicators only and never diagnose disease, stress, or cruelty.
+
+## Evidence-Based Welfare Assessment Engine (Task 6)
+
+> **Critical design principle:** VeriHerd never confuses **absence of evidence** with **evidence of poor welfare**. Animals with short, low-confidence, or mostly unknown observations always receive `INSUFFICIENT_EVIDENCE` with `provisional_score: null` — never an artificially low score. This is a monitoring and decision-support service, **not** a veterinary diagnostic tool.
+
+### Architecture (`backend/app/services/smart_shed/`)
+Completely independent of OpenCV/YOLO video processing:
+- **`welfare_features.py`** — Deterministic sorting, deduplication of overlapping/duplicate timestamps, invalid-timestamp skipping, and gap-aware bout aggregation (`> max_gap_seconds` closes bouts so missing time is never counted as inactivity).
+- **`welfare_confidence.py`** — Evaluates duration, observation count, known-behaviour coverage, confidence, and method provenance (`heuristic`-only is capped at `moderate`). Enforces a stricter gate (`is_sufficient_for_alert`) before any alert can fire.
+- **`welfare_assessment.py`** — Evaluates 6 indicators (`resting_pattern`, `movement_pattern`, `feeding_activity`, `drinking_activity`, `inactivity`, `observation_reliability`) and assigns `INSUFFICIENT_EVIDENCE`, `OBSERVATIONS_AVAILABLE`, or `ATTENTION_REQUIRED`. Numerical scoring is **disabled by default** (`SMART_SHED_WELFARE_SCORING_ENABLED=false`) because Task 5 behaviour classifications are not yet ground-truth validated across all categories.
+- **`welfare_explanations.py`** — Produces factual, non-diagnostic explanations and recommended observation/human-review actions grounded strictly in recorded observations.
+
+### Optional Scoring Formula (Disabled by Default)
+When explicitly enabled (`enable_scoring=true`) and `status != "INSUFFICIENT_EVIDENCE"`, weights from `SMART_SHED_WELFARE_SCORE_WEIGHTS` are **re-normalized across available indicators only** (`within_observed_norm=80`, `monitor=65`, `attention_required=40`). Unavailable indicators and `UNKNOWN` observations are never penalized.
+
+### Example Response (`GET /api/v1/smart-shed/animals/1/welfare?job_id=<JOB_ID>`)
+```json
+{
+  "track_id": 1,
+  "status": "INSUFFICIENT_EVIDENCE",
+  "scoring_enabled": false,
+  "provisional_score": null,
+  "total_observed_duration_seconds": 7.8,
+  "known_behavior_percent": 30.0,
+  "evidence": {
+    "evidence_quality": "insufficient",
+    "is_sufficient_for_assessment": false,
+    "is_sufficient_for_alert": false
+  },
+  "insufficiency_reasons": [
+    "Observation duration is too short (7.8s observed; minimum 15.0s required)."
+  ],
+  "recommended_action": "Extend the recorded observation window, improve shed camera angle or lighting, or perform a brief human visual check before drawing conclusions."
+}
+```
 
 ## Current Limitations (Prototype Stage)
 
 - **COCO class limitation:** Standard pretrained YOLO weights detect class `19` (`cow`) only. They do **not** contain a dedicated buffalo class or Indian cattle breed classes. Buffaloes must not be assumed accurately detected until a custom cattle+buffalo model is trained.
 - **Temporary tracking IDs:** ByteTrack IDs (`Cow #1`, `Cow #2`) are video-specific estimates, not permanent animal identities. `unique_tracking_ids` may exceed the true animal count due to occlusion or ID switches, and `total_detections` counts bounding boxes across frames.
-- **No clinical/welfare outputs:** This pipeline outputs detection and tracking only — no breed ID, behaviour recognition, disease diagnosis, or welfare scoring.
+- **No clinical/diagnostic outputs:** This pipeline outputs detection, temporary tracking, posture/behaviour monitoring indicators (`LYING`/`STANDING` via Task 6.2 model; heuristic fallback otherwise), and evidence-based welfare monitoring status — **no** breed ID, disease diagnosis, mastitis detection, reproductive prediction, or scientifically validated welfare scoring.
 - **Local job store:** Job states are persisted as JSON files under `SMART_SHED_STORAGE_DIR/jobs/` and executed sequentially in FastAPI's in-process threadpool under a processing lock. Pending jobs are not resumed across server restarts.
 - **Browser video codec:** Without `ffmpeg` on `PATH`, annotated videos use OpenCV's `mp4v` codec (valid MP4 for download/desktop playback; some browsers require H.264 for inline `<video>` rendering). When `ffmpeg` is installed, the pipeline automatically transcodes to H.264 (`yuv420p` + `+faststart`).
   - **Installing FFmpeg on Windows:**

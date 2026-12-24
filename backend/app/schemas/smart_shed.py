@@ -139,6 +139,9 @@ class MotionFeatures(BaseModel):
     window_speed_norm_per_sec: float | None = Field(default=None, ge=0.0)
     direction_degrees: float | None = Field(default=None, ge=0.0, lt=360.0)
     relative_area_change_rate: float | None = None
+    bottom_y_norm: float = Field(default=0.0, ge=0.0, le=1.0)
+    edge_clipped: bool = False
+    aspect_ratio_change_rate: float | None = None
     continuous_visibility_seconds: float = Field(default=0.0, ge=0.0)
     time_since_prev_obs_seconds: float | None = Field(default=None, ge=0.0)
     feeding_zone_id: str | None = None

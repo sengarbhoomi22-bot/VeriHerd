@@ -21,12 +21,24 @@ from pydantic import ValidationError
 from app.core.config import Settings
 from app.schemas.smart_shed import (
     AnimalBehaviorTimeline,
+    BehaviorObservation,
     ProcessVideoRequest,
     SmartShedBehaviorsResponse,
     SmartShedDetectionsResponse,
     SmartShedJobResponse,
     SmartShedVideoMetadata,
     VideoBehaviorAnalytics,
+)
+from app.schemas.welfare import (
+    AnimalWelfareAssessment,
+    JobWelfareAssessmentResponse,
+    WelfareAnalyticsResponse,
+)
+from app.services.smart_shed.welfare_assessment import (
+    aggregate_welfare_analytics,
+    assess_animal_welfare,
+    assess_job_welfare,
+    build_welfare_config_from_settings,
 )
 from app.services.smart_shed.detector import AnimalDetectionEngine
 from app.services.smart_shed.exceptions import (
@@ -329,3 +341,143 @@ class SmartShedJobManager:
             raise StorageError(
                 f"Failed to read analytics for job {job.job_id}: {exc}"
             ) from exc
+
+    def _load_all_behavior_observations(
+        self, job_id: str
+    ) -> tuple[SmartShedJobResponse, list[BehaviorObservation]]:
+        job = self.get_job(job_id)
+        if job.status != "completed" or not job.behavior_available:
+            raise OutputNotReadyError(
+                f"Welfare assessment requires completed behaviour observations for job "
+                f"{job.job_id} (status: {job.status}, behavior_available: {job.behavior_available})."
+            )
+        json_path = self.storage.build_output_dir(job.job_id) / "behaviors.json"
+        if not json_path.is_file():
+            raise OutputNotReadyError(
+                f"Behaviour results file is missing for job {job.job_id}."
+            )
+        try:
+            parsed = SmartShedBehaviorsResponse.model_validate_json(
+                json_path.read_text(encoding="utf-8")
+            )
+            return job, parsed.observations
+        except (OSError, ValidationError) as exc:
+            raise StorageError(
+                f"Failed to read behaviour records for job {job.job_id}: {exc}"
+            ) from exc
+
+    def get_animal_welfare(
+        self,
+        job_id: str,
+        track_id: int,
+        *,
+        window_start_seconds: float | None = None,
+        window_end_seconds: float | None = None,
+        min_duration_seconds: float | None = None,
+        enable_scoring: bool | None = None,
+    ) -> AnimalWelfareAssessment:
+        """Assess welfare indicators for one temporary `track_id` inside a job."""
+        if track_id < 0:
+            raise TrackNotFoundError("Tracking ID must be a non-negative integer.")
+        job, observations = self._load_all_behavior_observations(job_id)
+        if not any(o.track_id == track_id for o in observations):
+            raise TrackNotFoundError(
+                f"Temporary tracking ID {track_id} was not found in job {job.job_id}."
+            )
+        cfg = build_welfare_config_from_settings(
+            self.settings,
+            min_duration_seconds=min_duration_seconds,
+            enable_scoring=enable_scoring,
+        )
+        return assess_animal_welfare(
+            observations,
+            job_id=job.job_id,
+            video_id=job.video_id,
+            track_id=track_id,
+            config=cfg,
+            window_start_seconds=window_start_seconds,
+            window_end_seconds=window_end_seconds,
+        )
+
+    def get_job_welfare(
+        self,
+        job_id: str,
+        *,
+        window_start_seconds: float | None = None,
+        window_end_seconds: float | None = None,
+        min_duration_seconds: float | None = None,
+        enable_scoring: bool | None = None,
+    ) -> JobWelfareAssessmentResponse:
+        """Assess welfare indicators for all temporary tracks inside a completed job."""
+        job, observations = self._load_all_behavior_observations(job_id)
+        cfg = build_welfare_config_from_settings(
+            self.settings,
+            min_duration_seconds=min_duration_seconds,
+            enable_scoring=enable_scoring,
+        )
+        return assess_job_welfare(
+            observations,
+            job_id=job.job_id,
+            video_id=job.video_id,
+            config=cfg,
+            window_start_seconds=window_start_seconds,
+            window_end_seconds=window_end_seconds,
+        )
+
+    def get_welfare_analytics(
+        self,
+        *,
+        job_id: str | None = None,
+        min_duration_seconds: float | None = None,
+        enable_scoring: bool | None = None,
+    ) -> WelfareAnalyticsResponse:
+        """Aggregate welfare assessment outcomes across one job or all completed jobs."""
+        cfg = build_welfare_config_from_settings(
+            self.settings,
+            min_duration_seconds=min_duration_seconds,
+            enable_scoring=enable_scoring,
+        )
+        if job_id is not None:
+            job_res = self.get_job_welfare(
+                job_id,
+                min_duration_seconds=min_duration_seconds,
+                enable_scoring=enable_scoring,
+            )
+            return aggregate_welfare_analytics(
+                job_res.assessments,
+                total_jobs_evaluated=1,
+                scope_job_id=job_res.job_id,
+                scoring_enabled=cfg.scoring_enabled,
+            )
+
+        all_assessments: list[AnimalWelfareAssessment] = []
+        jobs_evaluated = 0
+        if self.storage.jobs_dir.is_dir():
+            for job_file in sorted(self.storage.jobs_dir.glob("*.json")):
+                try:
+                    job = SmartShedJobResponse.model_validate_json(
+                        job_file.read_text(encoding="utf-8")
+                    )
+                except (OSError, ValidationError):
+                    continue
+                if job.status != "completed" or not job.behavior_available:
+                    continue
+                try:
+                    _, obs = self._load_all_behavior_observations(job.job_id)
+                except (OutputNotReadyError, StorageError):
+                    continue
+                res = assess_job_welfare(
+                    obs,
+                    job_id=job.job_id,
+                    video_id=job.video_id,
+                    config=cfg,
+                )
+                all_assessments.extend(res.assessments)
+                jobs_evaluated += 1
+
+        return aggregate_welfare_analytics(
+            all_assessments,
+            total_jobs_evaluated=jobs_evaluated,
+            scope_job_id=None,
+            scoring_enabled=cfg.scoring_enabled,
+        )
