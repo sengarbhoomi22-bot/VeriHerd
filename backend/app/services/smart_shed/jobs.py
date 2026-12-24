@@ -10,11 +10,13 @@ Limitations (prototype stage — no Redis/Celery or PostgreSQL tables yet):
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from datetime import datetime, timezone
 import json
 import logging
 from pathlib import Path
 import threading
+import uuid
 
 from pydantic import ValidationError
 
@@ -97,13 +99,20 @@ class SmartShedJobManager:
                 raise VideoNotFoundError(f"Video {safe_id} was not found.") from exc
             raise
 
-    def create_job(self, video_id: str) -> SmartShedJobResponse:
+    def create_job(
+        self,
+        video_id: str,
+        *,
+        farm_id: uuid.UUID | None = None,
+    ) -> SmartShedJobResponse:
         """Create and persist a new `pending` job for an existing uploaded video."""
         metadata = self.get_video_metadata(video_id)
+        resolved_farm_id = farm_id if farm_id is not None else metadata.farm_id
         job_id = generate_video_id()
         job = SmartShedJobResponse(
             job_id=job_id,
             video_id=metadata.video_id,
+            farm_id=resolved_farm_id,
             status="pending",
             created_at=datetime.now(timezone.utc),
             output_available=False,
@@ -428,10 +437,12 @@ class SmartShedJobManager:
         self,
         *,
         job_id: str | None = None,
+        farm_id: uuid.UUID | None = None,
+        accessible_farm_ids: Collection[uuid.UUID] | None = None,
         min_duration_seconds: float | None = None,
         enable_scoring: bool | None = None,
     ) -> WelfareAnalyticsResponse:
-        """Aggregate welfare assessment outcomes across one job or all completed jobs."""
+        """Aggregate welfare assessment outcomes across one job or authorized completed jobs."""
         cfg = build_welfare_config_from_settings(
             self.settings,
             min_duration_seconds=min_duration_seconds,
@@ -450,6 +461,9 @@ class SmartShedJobManager:
                 scoring_enabled=cfg.scoring_enabled,
             )
 
+        allowed_farms = (
+            frozenset(accessible_farm_ids) if accessible_farm_ids is not None else None
+        )
         all_assessments: list[AnimalWelfareAssessment] = []
         jobs_evaluated = 0
         if self.storage.jobs_dir.is_dir():
@@ -461,6 +475,12 @@ class SmartShedJobManager:
                 except (OSError, ValidationError):
                     continue
                 if job.status != "completed" or not job.behavior_available:
+                    continue
+                if farm_id is not None and job.farm_id != farm_id:
+                    continue
+                if allowed_farms is not None and (
+                    job.farm_id is None or job.farm_id not in allowed_farms
+                ):
                     continue
                 try:
                     _, obs = self._load_all_behavior_observations(job.job_id)

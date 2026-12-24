@@ -19,6 +19,7 @@ import pytest
 from app.api.v1.endpoints.smart_shed import get_job_manager
 from app.core.config import Settings
 from app.main import app
+from tests.step4_fakes import Step4Store, wired_step4_app
 from app.schemas.smart_shed import AnimalDetection, BoundingBox
 from app.services.smart_shed import (
     COCO_COW_CLASS_ID,
@@ -319,35 +320,46 @@ def test_api_upload_process_status_detections_and_output(tmp_path: Path) -> None
         per_frame_detections=[[(1, 0.91, (20, 20, 120, 140))]] * 4
     )
     manager = SmartShedJobManager(storage=storage, engine=engine, settings=settings)
-    app.dependency_overrides[get_job_manager] = lambda: manager
 
-    try:
+    store = Step4Store()
+    owner = store.make_user(auth_subject="sub-ss-owner")
+    coop = store.make_coop(name="Coop SS", code="CSS")
+    farm = store.make_farm(name="Farm SS", coop=coop)
+    store.make_farm_membership(user=owner, farm=farm, role="owner")
+
+    with wired_step4_app(store) as kr:
+        app.dependency_overrides[get_job_manager] = lambda: manager
+        headers = kr.auth_header("sub-ss-owner")
         client = TestClient(app)
         source = _create_synthetic_video(tmp_path / "api_clip.mp4", frame_count=4, fps=10.0)
 
         # 1. Upload valid video
         with open(source, "rb") as fh:
             upload_res = client.post(
-                "/api/v1/smart-shed/videos/upload",
+                f"/api/v1/smart-shed/videos/upload?farm_id={farm.id}",
+                headers=headers,
                 files={"file": ("api_clip.mp4", fh, "video/mp4")},
             )
         assert upload_res.status_code == 201
         video_id = upload_res.json()["video_id"]
+        assert upload_res.json()["farm_id"] == str(farm.id)
 
         # 2. Reject invalid upload extension
         bad_upload = client.post(
-            "/api/v1/smart-shed/videos/upload",
+            f"/api/v1/smart-shed/videos/upload?farm_id={farm.id}",
+            headers=headers,
             files={"file": ("bad.txt", b"hello", "text/plain")},
         )
         assert bad_upload.status_code == 415
 
         # 3. Reject path traversal IDs cleanly
-        traversal = client.get("/api/v1/smart-shed/videos/..%2Fsecret")
+        traversal = client.get("/api/v1/smart-shed/videos/..%2Fsecret", headers=headers)
         assert traversal.status_code in (400, 404)
 
         # 4. Trigger background processing (TestClient waits for BackgroundTasks)
         proc_res = client.post(
             f"/api/v1/smart-shed/videos/{video_id}/process",
+            headers=headers,
             json={"frame_stride": 1},
         )
         assert proc_res.status_code == 202
@@ -355,7 +367,7 @@ def test_api_upload_process_status_detections_and_output(tmp_path: Path) -> None
         assert proc_res.json()["status"] == "pending"
 
         # 5. Fetch completed job status & verify no absolute paths leaked
-        status_res = client.get(f"/api/v1/smart-shed/jobs/{job_id}")
+        status_res = client.get(f"/api/v1/smart-shed/jobs/{job_id}", headers=headers)
         assert status_res.status_code == 200
         job_data = status_res.json()
         assert job_data["status"] == "completed"
@@ -365,22 +377,26 @@ def test_api_upload_process_status_detections_and_output(tmp_path: Path) -> None
         assert str(tmp_path) not in status_res.text
 
         # 6. Fetch paginated detections
-        det_res = client.get(f"/api/v1/smart-shed/jobs/{job_id}/detections?offset=0&limit=2")
+        det_res = client.get(
+            f"/api/v1/smart-shed/jobs/{job_id}/detections?offset=0&limit=2",
+            headers=headers,
+        )
         assert det_res.status_code == 200
         assert det_res.json()["total_frames"] == 4
         assert det_res.json()["returned_frames"] == 2
 
         # 7. Download annotated MP4 output
-        out_res = client.get(f"/api/v1/smart-shed/jobs/{job_id}/output")
+        out_res = client.get(f"/api/v1/smart-shed/jobs/{job_id}/output", headers=headers)
         assert out_res.status_code == 200
         assert out_res.headers["content-type"].startswith("video/mp4")
         assert len(out_res.content) > 0
 
         # 8. Unknown job returns 404
-        missing_res = client.get("/api/v1/smart-shed/jobs/33333333-3333-4333-8333-333333333333")
+        missing_res = client.get(
+            "/api/v1/smart-shed/jobs/33333333-3333-4333-8333-333333333333",
+            headers=headers,
+        )
         assert missing_res.status_code == 404
-    finally:
-        app.dependency_overrides.clear()
 
 
 def test_api_failed_processing_job_and_output_conflict(tmp_path: Path) -> None:
@@ -389,33 +405,42 @@ def test_api_failed_processing_job_and_output_conflict(tmp_path: Path) -> None:
     storage = LocalVideoStorage(settings.SMART_SHED_STORAGE_DIR)
     engine = FakeDetectionEngine(fail_on_frame=1)
     manager = SmartShedJobManager(storage=storage, engine=engine, settings=settings)
-    app.dependency_overrides[get_job_manager] = lambda: manager
 
-    try:
+    store = Step4Store()
+    owner = store.make_user(auth_subject="sub-ss-fail")
+    coop = store.make_coop(name="Coop SSF", code="CSSF")
+    farm = store.make_farm(name="Farm SSF", coop=coop)
+    store.make_farm_membership(user=owner, farm=farm, role="owner")
+
+    with wired_step4_app(store) as kr:
+        app.dependency_overrides[get_job_manager] = lambda: manager
+        headers = kr.auth_header("sub-ss-fail")
         client = TestClient(app)
         source = _create_synthetic_video(tmp_path / "fail_clip.mp4", frame_count=4, fps=10.0)
         with open(source, "rb") as fh:
             video_id = client.post(
-                "/api/v1/smart-shed/videos/upload",
+                f"/api/v1/smart-shed/videos/upload?farm_id={farm.id}",
+                headers=headers,
                 files={"file": ("fail_clip.mp4", fh, "video/mp4")},
             ).json()["video_id"]
 
-        job_id = client.post(f"/api/v1/smart-shed/videos/{video_id}/process").json()["job_id"]
+        job_id = client.post(
+            f"/api/v1/smart-shed/videos/{video_id}/process",
+            headers=headers,
+        ).json()["job_id"]
 
-        status_res = client.get(f"/api/v1/smart-shed/jobs/{job_id}")
+        status_res = client.get(f"/api/v1/smart-shed/jobs/{job_id}", headers=headers)
         assert status_res.status_code == 200
         assert status_res.json()["status"] == "failed"
         assert "Simulated inference crash" in status_res.json()["error_message"]
         assert status_res.json()["output_available"] is False
 
-        out_res = client.get(f"/api/v1/smart-shed/jobs/{job_id}/output")
+        out_res = client.get(f"/api/v1/smart-shed/jobs/{job_id}/output", headers=headers)
         assert out_res.status_code == 409
         # Tracker was still reset cleanly in finally block
         assert engine.reset_calls == 2
         # Partial annotated video cleaned up
         assert not (storage.build_output_dir(job_id) / "annotated.mp4").exists()
-    finally:
-        app.dependency_overrides.clear()
 
 
 def test_api_returns_503_when_smart_shed_disabled(tmp_path: Path) -> None:
@@ -425,13 +450,19 @@ def test_api_returns_503_when_smart_shed_disabled(tmp_path: Path) -> None:
     manager = SmartShedJobManager(
         storage=storage, engine=FakeDetectionEngine(), settings=settings
     )
-    app.dependency_overrides[get_job_manager] = lambda: manager
-    try:
+    store = Step4Store()
+    owner = store.make_user(auth_subject="sub-ss-dis")
+    coop = store.make_coop(name="Coop SSD", code="CSSD")
+    farm = store.make_farm(name="Farm SSD", coop=coop)
+    store.make_farm_membership(user=owner, farm=farm, role="owner")
+
+    with wired_step4_app(store) as kr:
+        app.dependency_overrides[get_job_manager] = lambda: manager
+        headers = kr.auth_header("sub-ss-dis")
         client = TestClient(app)
         res = client.post(
-            "/api/v1/smart-shed/videos/upload",
+            f"/api/v1/smart-shed/videos/upload?farm_id={farm.id}",
+            headers=headers,
             files={"file": ("clip.mp4", b"data", "video/mp4")},
         )
         assert res.status_code == 503
-    finally:
-        app.dependency_overrides.clear()

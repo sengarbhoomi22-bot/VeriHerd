@@ -272,7 +272,7 @@ uvicorn app.main:app --reload
 
 | Method & Path | Status | Purpose |
 | --- | --- | --- |
-| `POST /api/v1/smart-shed/videos/upload` | `201` | Upload and validate a recorded shed video (`multipart/form-data`). |
+| `POST /api/v1/smart-shed/videos/upload` | `201` | Upload and validate a recorded shed video (`farm_id` query param + `multipart/form-data`, `owner`/`farmer`/`veterinarian`). |
 | `GET /api/v1/smart-shed/videos/{video_id}` | `200` | Retrieve validated metadata for an uploaded video. |
 | `POST /api/v1/smart-shed/videos/{video_id}/process` | `202` | Queue background YOLO + ByteTrack detection/tracking job (optional JSON body overrides). |
 | `GET /api/v1/smart-shed/jobs/{job_id}` | `200` | Poll job status (`pending`, `processing`, `completed`, `failed`) and structured summary. |
@@ -283,7 +283,7 @@ uvicorn app.main:app --reload
 | `GET /api/v1/smart-shed/jobs/{job_id}/analytics` | `200` | Video-level behaviour distribution, observed animal-time, transitions, and unknown %. |
 | `GET /api/v1/smart-shed/animals/{track_id}/welfare` | `200` | Explainable welfare assessment for one temporary track ID (`job_id` query param required). |
 | `GET /api/v1/smart-shed/jobs/{job_id}/welfare` | `200` | Explainable welfare assessments for all temporary tracks in a completed job. |
-| `GET /api/v1/smart-shed/analytics/welfare` | `200` | Aggregate welfare status counts and evidence quality across jobs. |
+| `GET /api/v1/smart-shed/analytics/welfare` | `200` | Aggregate welfare status counts and evidence quality across authorized farm jobs (`farm_id`/`job_id` optional). |
 
 #### Example Workflow
 
@@ -605,4 +605,4 @@ When explicitly enabled (`enable_scoring=true`) and `status != "INSUFFICIENT_EVI
     ```
     Restart your terminal after installation so `ffmpeg` is available on `PATH`.
 - **OpenCV packaging note:** `ultralytics` declares `opencv-python` as a direct dependency (not `opencv-python-headless`). `requirements-smart-shed.txt` pins a single `opencv-python>=4.10.0,<4.12.0` package to prevent duplicate overlapping `cv2` distributions.
-- **Authentication:** Phase 1 Supabase JWT/RBAC auth is not yet wired; keep Smart Shed endpoints restricted to local/development environments.
+- **Authentication & Tenant Isolation:** All 12 Smart Shed routes enforce Supabase ES256 JWT authentication (`get_current_user`) and farm-level membership isolation (`owner`/`farmer`/`veterinarian` for upload/process; any active farm member for reads; `404` for non-members or legacy unscoped artifacts). Storage remains local JSON/filesystem (`SMART_SHED_ENABLED=false` by default).

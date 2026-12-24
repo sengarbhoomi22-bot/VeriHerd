@@ -15,6 +15,7 @@ import math
 from pathlib import Path
 from types import TracebackType
 from typing import Any, BinaryIO
+import uuid
 
 from app.core.config import Settings, get_settings
 from app.schemas.smart_shed import SmartShedVideoMetadata, VideoInspectionResult
@@ -321,6 +322,7 @@ def ingest_uploaded_video(
     stream: BinaryIO,
     original_filename: str | None,
     *,
+    farm_id: uuid.UUID | None = None,
     storage: LocalVideoStorage | None = None,
     settings: Settings | None = None,
 ) -> SmartShedVideoMetadata:
@@ -351,6 +353,7 @@ def ingest_uploaded_video(
         )
         metadata = SmartShedVideoMetadata(
             video_id=video_id,
+            farm_id=farm_id,
             original_filename=display_name,
             stored_filename=stored_path.name,
             file_size_bytes=file_size_bytes,

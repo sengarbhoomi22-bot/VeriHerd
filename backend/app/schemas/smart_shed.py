@@ -2,6 +2,7 @@
 
 from datetime import datetime
 from typing import Literal
+import uuid
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -28,6 +29,10 @@ class SmartShedVideoMetadata(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     video_id: str = Field(..., description="Server-generated UUID identifier.")
+    farm_id: uuid.UUID | None = Field(
+        default=None,
+        description="Owning VeriHerd farm UUID for tenant isolation (null only on legacy unscoped uploads).",
+    )
     original_filename: str = Field(
         ...,
         description="Sanitized display basename of the uploaded file (never used as a disk path).",
@@ -219,6 +224,10 @@ class AnimalBehaviorTimeline(BaseModel):
 
     job_id: str
     video_id: str
+    farm_id: uuid.UUID | None = Field(
+        default=None,
+        description="Owning VeriHerd farm UUID for tenant isolation (null only on legacy unscoped jobs).",
+    )
     track_id: int = Field(..., ge=0)
     first_seen_seconds: float = Field(..., ge=0.0)
     last_seen_seconds: float = Field(..., ge=0.0)
@@ -243,6 +252,10 @@ class VideoBehaviorAnalytics(BaseModel):
 
     job_id: str
     video_id: str
+    farm_id: uuid.UUID | None = Field(
+        default=None,
+        description="Owning VeriHerd farm UUID for tenant isolation (null only on legacy unscoped jobs).",
+    )
     video_duration_seconds: float = Field(..., gt=0.0)
     total_temporary_tracking_ids: int = Field(..., ge=0)
     total_observed_animal_time_seconds: float = Field(
@@ -270,6 +283,10 @@ class SmartShedBehaviorsResponse(BaseModel):
 
     job_id: str
     video_id: str
+    farm_id: uuid.UUID | None = Field(
+        default=None,
+        description="Owning VeriHerd farm UUID for tenant isolation (null only on legacy unscoped jobs).",
+    )
     total_observations: int = Field(..., ge=0)
     returned_observations: int = Field(..., ge=0)
     track_id_filter: int | None = None
@@ -296,6 +313,10 @@ class ProcessingSummary(BaseModel):
 
     job_id: str
     video_id: str
+    farm_id: uuid.UUID | None = Field(
+        default=None,
+        description="Owning VeriHerd farm UUID for tenant isolation (null only on legacy unscoped jobs).",
+    )
     output_video_id: str
     output_video_path: str = Field(
         ...,
@@ -350,6 +371,10 @@ class SmartShedJobResponse(BaseModel):
 
     job_id: str
     video_id: str
+    farm_id: uuid.UUID | None = Field(
+        default=None,
+        description="Owning VeriHerd farm UUID for tenant isolation (null only on legacy unscoped jobs).",
+    )
     status: JobStatus
     created_at: datetime
     started_at: datetime | None = None
@@ -371,6 +396,10 @@ class SmartShedDetectionsResponse(BaseModel):
 
     job_id: str
     video_id: str
+    farm_id: uuid.UUID | None = Field(
+        default=None,
+        description="Owning VeriHerd farm UUID for tenant isolation (null only on legacy unscoped jobs).",
+    )
     total_frames: int = Field(..., ge=0)
     returned_frames: int = Field(..., ge=0)
     frames: list[FrameTrackingResult] = Field(default_factory=list)

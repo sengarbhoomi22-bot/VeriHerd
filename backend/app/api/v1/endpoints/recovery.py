@@ -26,6 +26,7 @@ from app.schemas.recovery import (
     FollowupVerificationRequest,
     MediaFileCreate,
     MediaFileResponse,
+    MediaSignedUrlResponse,
     OverdueSyncResponse,
     RecoveryCaseCloseRequest,
     RecoveryCaseCreate,
@@ -474,6 +475,78 @@ def get_media_metadata(
     try:
         media = media_service.get_media_for_actor(
             db, actor=current_user, media_id=media_id
+        )
+    except ServiceError as exc:
+        _raise_http(exc)
+    return MediaFileResponse.model_validate(media)
+
+
+@router.post(
+    "/media/{media_id}/upload-url",
+    response_model=MediaSignedUrlResponse,
+    summary="Issue a short-lived signed upload URL for private media",
+)
+def create_media_upload_url(
+    media_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    request_id: str = Depends(get_request_id),
+) -> MediaSignedUrlResponse:
+    """Issue a server-signed Supabase Storage PUT URL for farm write roles."""
+    try:
+        return media_service.issue_media_upload_url(
+            db,
+            actor=current_user,
+            media_id=media_id,
+            request_id=request_id,
+        )
+    except ServiceError as exc:
+        _raise_http(exc)
+
+
+@router.get(
+    "/media/{media_id}/download-url",
+    response_model=MediaSignedUrlResponse,
+    summary="Issue a short-lived signed download URL for private media",
+)
+def get_media_download_url(
+    media_id: uuid.UUID,
+    expires_in: int = Query(default=300, ge=60, le=900),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    request_id: str = Depends(get_request_id),
+) -> MediaSignedUrlResponse:
+    """Issue a short-lived signed GET URL strictly for active farm members."""
+    try:
+        return media_service.issue_media_download_url(
+            db,
+            actor=current_user,
+            media_id=media_id,
+            expires_in_seconds=expires_in,
+            request_id=request_id,
+        )
+    except ServiceError as exc:
+        _raise_http(exc)
+
+
+@router.delete(
+    "/media/{media_id}",
+    response_model=MediaFileResponse,
+    summary="Soft-delete private media and remove its storage object",
+)
+def delete_media(
+    media_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    request_id: str = Depends(get_request_id),
+) -> MediaFileResponse:
+    """Remove private media object from Supabase Storage and mark record deleted."""
+    try:
+        media = media_service.delete_media_file(
+            db,
+            actor=current_user,
+            media_id=media_id,
+            request_id=request_id,
         )
     except ServiceError as exc:
         _raise_http(exc)

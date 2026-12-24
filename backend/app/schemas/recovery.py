@@ -125,6 +125,18 @@ class MediaFileResponse(BaseModel):
     updated_at: datetime
 
 
+class MediaSignedUrlResponse(BaseModel):
+    """Short-lived server-issued signed URL for private Supabase Storage access."""
+
+    media_id: uuid.UUID
+    storage_bucket: str
+    object_key: str
+    http_method: Literal["PUT", "GET"]
+    signed_url: str
+    token: str | None = None
+    expires_in_seconds: int = Field(ge=60, le=900)
+
+
 # ---------------------------------------------------------------------------
 # Recovery cases
 # ---------------------------------------------------------------------------

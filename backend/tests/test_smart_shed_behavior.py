@@ -14,6 +14,7 @@ import pytest
 from app.api.v1.endpoints.smart_shed import get_job_manager
 from app.core.config import Settings
 from app.main import app
+from tests.step4_fakes import Step4Store, wired_step4_app
 from app.schemas.smart_shed import AnimalDetection, BoundingBox, NormalizedZone
 from app.services.smart_shed import (
     BehaviorPrediction,
@@ -341,19 +342,29 @@ def test_behavior_api_endpoints_and_disabled_mode(tmp_path: Path) -> None:
     manager = SmartShedJobManager(
         storage=storage, engine=_FakeSequenceEngine(script), settings=settings
     )
-    app.dependency_overrides[get_job_manager] = lambda: manager
+    store = Step4Store()
+    owner = store.make_user(auth_subject="sub-beh-owner")
+    coop = store.make_coop(name="Coop Beh", code="CBEH")
+    farm = store.make_farm(name="Farm Beh", coop=coop)
+    store.make_farm_membership(user=owner, farm=farm, role="owner")
 
-    try:
+    with wired_step4_app(store) as kr:
+        app.dependency_overrides[get_job_manager] = lambda: manager
+        headers = kr.auth_header("sub-beh-owner")
         client = TestClient(app)
         clip = _create_clip(tmp_path / "beh_api.mp4", frame_count=6, fps=5.0)
         with open(clip, "rb") as fh:
             vid_id = client.post(
-                "/api/v1/smart-shed/videos/upload",
+                f"/api/v1/smart-shed/videos/upload?farm_id={farm.id}",
+                headers=headers,
                 files={"file": ("beh_api.mp4", fh, "video/mp4")},
             ).json()["video_id"]
 
-        job_id = client.post(f"/api/v1/smart-shed/videos/{vid_id}/process").json()["job_id"]
-        job_res = client.get(f"/api/v1/smart-shed/jobs/{job_id}")
+        job_id = client.post(
+            f"/api/v1/smart-shed/videos/{vid_id}/process",
+            headers=headers,
+        ).json()["job_id"]
+        job_res = client.get(f"/api/v1/smart-shed/jobs/{job_id}", headers=headers)
         assert job_res.status_code == 200
         job_json = job_res.json()
         assert job_json["behavior_available"] is True
@@ -362,29 +373,47 @@ def test_behavior_api_endpoints_and_disabled_mode(tmp_path: Path) -> None:
         assert str(tmp_path) not in job_res.text
 
         # Paginated & filtered behaviours
-        beh_res = client.get(f"/api/v1/smart-shed/jobs/{job_id}/behaviors?track_id=1&offset=0&limit=3")
+        beh_res = client.get(
+            f"/api/v1/smart-shed/jobs/{job_id}/behaviors?track_id=1&offset=0&limit=3",
+            headers=headers,
+        )
         assert beh_res.status_code == 200
         assert beh_res.json()["total_observations"] == 6
         assert beh_res.json()["returned_observations"] == 3
         assert all(o["track_id"] == 1 for o in beh_res.json()["observations"])
 
         # Per-animal timeline
-        tl_res = client.get(f"/api/v1/smart-shed/jobs/{job_id}/animals/1/timeline")
+        tl_res = client.get(
+            f"/api/v1/smart-shed/jobs/{job_id}/animals/1/timeline",
+            headers=headers,
+        )
         assert tl_res.status_code == 200
         assert tl_res.json()["track_id"] == 1
         assert tl_res.json()["observation_count"] == 6
         assert tl_res.json()["classification_methods_used"] == ["heuristic"]
 
         # Track 2 low-confidence should be UNKNOWN
-        tl2_res = client.get(f"/api/v1/smart-shed/jobs/{job_id}/animals/2/timeline")
+        tl2_res = client.get(
+            f"/api/v1/smart-shed/jobs/{job_id}/animals/2/timeline",
+            headers=headers,
+        )
         assert tl2_res.status_code == 200
         assert tl2_res.json()["duration_by_behavior_seconds"]["UNKNOWN"] > 0
 
         # Unknown track returns 404
-        assert client.get(f"/api/v1/smart-shed/jobs/{job_id}/animals/999/timeline").status_code == 404
+        assert (
+            client.get(
+                f"/api/v1/smart-shed/jobs/{job_id}/animals/999/timeline",
+                headers=headers,
+            ).status_code
+            == 404
+        )
 
         # Analytics
-        an_res = client.get(f"/api/v1/smart-shed/jobs/{job_id}/analytics")
+        an_res = client.get(
+            f"/api/v1/smart-shed/jobs/{job_id}/analytics",
+            headers=headers,
+        )
         assert an_res.status_code == 200
         an = an_res.json()
         assert an["total_temporary_tracking_ids"] == 2
@@ -394,12 +423,23 @@ def test_behavior_api_endpoints_and_disabled_mode(tmp_path: Path) -> None:
         # Job run with behavior_enabled=false returns 409 on behaviour endpoints
         job_off = client.post(
             f"/api/v1/smart-shed/videos/{vid_id}/process",
+            headers=headers,
             json={"behavior_enabled": False},
         ).json()["job_id"]
-        assert client.get(f"/api/v1/smart-shed/jobs/{job_off}/behaviors").status_code == 409
-        assert client.get(f"/api/v1/smart-shed/jobs/{job_off}/analytics").status_code == 409
-    finally:
-        app.dependency_overrides.clear()
+        assert (
+            client.get(
+                f"/api/v1/smart-shed/jobs/{job_off}/behaviors",
+                headers=headers,
+            ).status_code
+            == 409
+        )
+        assert (
+            client.get(
+                f"/api/v1/smart-shed/jobs/{job_off}/analytics",
+                headers=headers,
+            ).status_code
+            == 409
+        )
 
 
 def test_annotate_frame_with_behavior_overlay() -> None:

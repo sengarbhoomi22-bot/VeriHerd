@@ -7,7 +7,9 @@ with serialized tracker execution (no Redis/Celery or DB schema changes).
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from functools import lru_cache
+import uuid
 
 from fastapi import (
     APIRouter,
@@ -20,8 +22,12 @@ from fastapi import (
     status,
 )
 from fastapi.responses import FileResponse
+from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
+from app.core.dependencies import get_current_user, get_db
+from app.models.identity import User
+from app.repositories import identity as identity_repo
 from app.schemas.smart_shed import (
     AnimalBehaviorTimeline,
     ProcessVideoRequest,
@@ -36,6 +42,8 @@ from app.schemas.smart_shed_welfare import (
     JobWelfareAssessmentResponse,
     WelfareAnalyticsResponse,
 )
+from app.services.animals import require_active_farm_member
+from app.services.exceptions import ServiceError
 from app.services.smart_shed import (
     CorruptedVideoError,
     InvalidJobIdError,
@@ -81,6 +89,9 @@ def get_job_manager() -> SmartShedJobManager:
     return _default_job_manager()
 
 
+_SMART_SHED_WRITE_ROLES: frozenset[str] = frozenset({"owner", "farmer", "veterinarian"})
+
+
 def _require_enabled(settings: Settings) -> None:
     """Reject processing requests cleanly when SMART_SHED_ENABLED is false."""
     if not settings.SMART_SHED_ENABLED:
@@ -93,6 +104,38 @@ def _require_enabled(settings: Settings) -> None:
         )
 
 
+def _require_smart_shed_farm_access(
+    db: Session,
+    actor: User,
+    farm_id: uuid.UUID,
+    *,
+    allowed_roles: Collection[str] | None = None,
+) -> None:
+    """Enforce active farm membership and optional role, matching Phase 1 404/403."""
+    try:
+        require_active_farm_member(db, actor, farm_id, allowed_roles=allowed_roles)
+    except ServiceError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+
+
+def _require_resource_farm_access(
+    db: Session,
+    actor: User,
+    farm_id: uuid.UUID | None,
+    *,
+    allowed_roles: Collection[str] | None = None,
+    resource_label: str = "Resource",
+) -> uuid.UUID:
+    """Require that a Smart Shed artifact is bound to a farm the actor can access."""
+    if farm_id is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"{resource_label} not found.",
+        )
+    _require_smart_shed_farm_access(db, actor, farm_id, allowed_roles=allowed_roles)
+    return farm_id
+
+
 @router.post(
     "/videos/upload",
     response_model=SmartShedVideoMetadata,
@@ -100,15 +143,25 @@ def _require_enabled(settings: Settings) -> None:
     summary="Upload and validate a recorded shed video",
 )
 def upload_video(
+    farm_id: uuid.UUID = Query(..., description="Owning farm UUID for tenant-scoped video upload."),
     file: UploadFile = File(...),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
     manager: SmartShedJobManager = Depends(get_job_manager),
 ) -> SmartShedVideoMetadata:
-    """Validate extension, stream-save, inspect via OpenCV, and persist metadata."""
-    _require_enabled(manager.settings)
+    """Validate extension, stream-save, inspect via OpenCV, and persist farm-scoped metadata."""
     try:
+        _require_smart_shed_farm_access(
+            db,
+            current_user,
+            farm_id,
+            allowed_roles=_SMART_SHED_WRITE_ROLES,
+        )
+        _require_enabled(manager.settings)
         return ingest_uploaded_video(
             file.file,
             original_filename=file.filename,
+            farm_id=farm_id,
             storage=manager.storage,
             settings=manager.settings,
         )
@@ -143,11 +196,13 @@ def upload_video(
 )
 def get_video_metadata(
     video_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
     manager: SmartShedJobManager = Depends(get_job_manager),
 ) -> SmartShedVideoMetadata:
-    """Return metadata for a previously uploaded video (no absolute paths)."""
+    """Return metadata for a previously uploaded farm-scoped video (no absolute paths)."""
     try:
-        return manager.get_video_metadata(video_id)
+        metadata = manager.get_video_metadata(video_id)
     except InvalidVideoIdError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     except VideoNotFoundError as exc:
@@ -157,6 +212,9 @@ def get_video_metadata(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to read video metadata.",
         ) from exc
+
+    _require_resource_farm_access(db, current_user, metadata.farm_id, resource_label="Video")
+    return metadata
 
 
 @router.post(
@@ -169,12 +227,33 @@ def start_video_processing(
     video_id: str,
     background_tasks: BackgroundTasks,
     options: ProcessVideoRequest | None = None,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
     manager: SmartShedJobManager = Depends(get_job_manager),
 ) -> SmartShedJobResponse:
-    """Create a pending job and execute YOLO + ByteTrack in a background thread."""
+    """Create a pending farm-scoped job and execute YOLO + ByteTrack in a background thread."""
+    try:
+        metadata = manager.get_video_metadata(video_id)
+    except InvalidVideoIdError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    except VideoNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except StorageError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to read video metadata.",
+        ) from exc
+
+    farm_id = _require_resource_farm_access(
+        db,
+        current_user,
+        metadata.farm_id,
+        allowed_roles=_SMART_SHED_WRITE_ROLES,
+        resource_label="Video",
+    )
     _require_enabled(manager.settings)
     try:
-        job = manager.create_job(video_id)
+        job = manager.create_job(video_id, farm_id=farm_id)
     except InvalidVideoIdError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     except VideoNotFoundError as exc:
@@ -196,11 +275,13 @@ def start_video_processing(
 )
 def get_job_status(
     job_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
     manager: SmartShedJobManager = Depends(get_job_manager),
 ) -> SmartShedJobResponse:
     """Return job lifecycle state (`pending`, `processing`, `completed`, `failed`) and summary."""
     try:
-        return manager.get_job(job_id)
+        job = manager.get_job(job_id)
     except InvalidJobIdError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     except JobNotFoundError as exc:
@@ -210,6 +291,9 @@ def get_job_status(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to load job status.",
         ) from exc
+
+    _require_resource_farm_access(db, current_user, job.farm_id, resource_label="Processing job")
+    return job
 
 
 @router.get(
@@ -221,10 +305,14 @@ def get_job_detections(
     job_id: str,
     offset: int = Query(default=0, ge=0),
     limit: int = Query(default=100, ge=1, le=500),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
     manager: SmartShedJobManager = Depends(get_job_manager),
 ) -> SmartShedDetectionsResponse:
-    """Return structured per-frame detections for a completed job."""
+    """Return structured per-frame detections for a completed farm-scoped job."""
     try:
+        job = manager.get_job(job_id)
+        _require_resource_farm_access(db, current_user, job.farm_id, resource_label="Processing job")
         return manager.get_detections(job_id, offset=offset, limit=limit)
     except InvalidJobIdError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
@@ -245,10 +333,14 @@ def get_job_detections(
 )
 def get_job_output_video(
     job_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
     manager: SmartShedJobManager = Depends(get_job_manager),
 ) -> FileResponse:
-    """Return the annotated MP4 once the processing job completes."""
+    """Return the annotated MP4 once the farm-scoped processing job completes."""
     try:
+        job = manager.get_job(job_id)
+        _require_resource_farm_access(db, current_user, job.farm_id, resource_label="Processing job")
         output_path = manager.get_output_video_path(job_id)
     except InvalidJobIdError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
@@ -256,6 +348,11 @@ def get_job_output_video(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     except OutputNotReadyError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    except StorageError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to load job output.",
+        ) from exc
 
     return FileResponse(
         path=str(output_path),
@@ -274,10 +371,14 @@ def get_job_behaviors(
     offset: int = Query(default=0, ge=0),
     limit: int = Query(default=100, ge=1, le=500),
     track_id: int | None = Query(default=None, ge=0),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
     manager: SmartShedJobManager = Depends(get_job_manager),
 ) -> SmartShedBehaviorsResponse:
     """Return structured per-observation behaviour labels, confidence, and evidence."""
     try:
+        job = manager.get_job(job_id)
+        _require_resource_farm_access(db, current_user, job.farm_id, resource_label="Processing job")
         return manager.get_behaviors(job_id, offset=offset, limit=limit, track_id=track_id)
     except InvalidJobIdError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
@@ -300,10 +401,14 @@ def get_job_behaviors(
 def get_animal_behavior_timeline(
     job_id: str,
     track_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
     manager: SmartShedJobManager = Depends(get_job_manager),
 ) -> AnimalBehaviorTimeline:
     """Return ordered behaviour segments, transitions, and duration breakdown for one track."""
     try:
+        job = manager.get_job(job_id)
+        _require_resource_farm_access(db, current_user, job.farm_id, resource_label="Processing job")
         return manager.get_animal_timeline(job_id, track_id)
     except InvalidJobIdError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
@@ -325,10 +430,14 @@ def get_animal_behavior_timeline(
 )
 def get_job_behavior_analytics(
     job_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
     manager: SmartShedJobManager = Depends(get_job_manager),
 ) -> VideoBehaviorAnalytics:
     """Return aggregate behaviour distributions, animal-time, and transition counts."""
     try:
+        job = manager.get_job(job_id)
+        _require_resource_farm_access(db, current_user, job.farm_id, resource_label="Processing job")
         return manager.get_analytics(job_id)
     except InvalidJobIdError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
@@ -370,11 +479,15 @@ def get_animal_welfare_assessment(
     window_end: float | None = Query(default=None, ge=0.0),
     min_duration_seconds: float | None = Query(default=None, ge=1.0),
     enable_scoring: bool | None = Query(default=None),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
     manager: SmartShedJobManager = Depends(get_job_manager),
 ) -> AnimalWelfareAssessment:
     """Assess welfare indicators for one temporary animal track within a defined window."""
     _validate_window_bounds(window_start, window_end)
     try:
+        job = manager.get_job(job_id)
+        _require_resource_farm_access(db, current_user, job.farm_id, resource_label="Processing job")
         return manager.get_animal_welfare(
             job_id,
             track_id,
@@ -407,11 +520,15 @@ def get_job_welfare_assessments(
     window_end: float | None = Query(default=None, ge=0.0),
     min_duration_seconds: float | None = Query(default=None, ge=1.0),
     enable_scoring: bool | None = Query(default=None),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
     manager: SmartShedJobManager = Depends(get_job_manager),
 ) -> JobWelfareAssessmentResponse:
     """Assess all temporary animal tracking IDs recorded in a completed job."""
     _validate_window_bounds(window_start, window_end)
     try:
+        job = manager.get_job(job_id)
+        _require_resource_farm_access(db, current_user, job.farm_id, resource_label="Processing job")
         return manager.get_job_welfare(
             job_id,
             window_start_seconds=window_start,
@@ -435,18 +552,43 @@ def get_job_welfare_assessments(
 @router.get(
     "/analytics/welfare",
     response_model=WelfareAnalyticsResponse,
-    summary="Retrieve aggregate welfare assessment analytics across jobs",
+    summary="Retrieve aggregate welfare assessment analytics across authorized farm jobs",
 )
 def get_welfare_analytics_endpoint(
+    farm_id: uuid.UUID | None = Query(default=None, description="Optional farm UUID filter."),
     job_id: str | None = Query(default=None, description="Optional job UUID filter."),
     min_duration_seconds: float | None = Query(default=None, ge=1.0),
     enable_scoring: bool | None = Query(default=None),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
     manager: SmartShedJobManager = Depends(get_job_manager),
 ) -> WelfareAnalyticsResponse:
-    """Aggregate status counts and evidence quality without hiding insufficient evidence."""
+    """Aggregate status counts and evidence quality strictly scoped to authorized farms."""
+    if farm_id is not None:
+        _require_smart_shed_farm_access(db, current_user, farm_id)
+
+    accessible_farm_ids: list[uuid.UUID] | None = None
     try:
+        if job_id is not None:
+            job = manager.get_job(job_id)
+            resolved_farm_id = _require_resource_farm_access(
+                db, current_user, job.farm_id, resource_label="Processing job"
+            )
+            if farm_id is not None and resolved_farm_id != farm_id:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail="Processing job not found.",
+                )
+        elif farm_id is None:
+            memberships = identity_repo.list_active_farm_memberships_for_user(
+                db, current_user.id
+            )
+            accessible_farm_ids = [farm.id for _, farm in memberships]
+
         return manager.get_welfare_analytics(
             job_id=job_id,
+            farm_id=farm_id,
+            accessible_farm_ids=accessible_farm_ids,
             min_duration_seconds=min_duration_seconds,
             enable_scoring=enable_scoring,
         )

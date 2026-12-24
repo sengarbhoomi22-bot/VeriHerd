@@ -11,6 +11,7 @@ import pytest
 from app.api.v1.endpoints.smart_shed import get_job_manager
 from app.core.config import Settings
 from app.main import app
+from tests.step4_fakes import Step4Store, wired_step4_app
 from app.schemas.smart_shed import (
     BehaviorObservation,
     SmartShedBehaviorsResponse,
@@ -313,9 +314,16 @@ def test_api_exposes_transparent_reliability_and_backward_compat(tmp_path: Path)
             for i in range(5)
         ],
     }
+    store = Step4Store()
+    owner = store.make_user(auth_subject="sub-t7-owner")
+    coop = store.make_coop(name="Coop T7", code="CT7")
+    farm = store.make_farm(name="Farm T7", coop=coop)
+    store.make_farm_membership(user=owner, farm=farm, role="owner")
+
     job = SmartShedJobResponse(
         job_id=job_id,
         video_id=vid_id,
+        farm_id=farm.id,
         status="completed",
         created_at=datetime.now(timezone.utc),
         completed_at=datetime.now(timezone.utc),
@@ -332,17 +340,21 @@ def test_api_exposes_transparent_reliability_and_backward_compat(tmp_path: Path)
     manager = SmartShedJobManager(
         storage=storage, engine=UltralyticsYoloByteTrackEngine(), settings=settings
     )
-    app.dependency_overrides[get_job_manager] = lambda: manager
-    try:
+    with wired_step4_app(store) as kr:
+        app.dependency_overrides[get_job_manager] = lambda: manager
+        headers = kr.auth_header("sub-t7-owner")
         client = TestClient(app)
-        rb = client.get(f"/api/v1/smart-shed/jobs/{job_id}/behaviors")
+        rb = client.get(f"/api/v1/smart-shed/jobs/{job_id}/behaviors", headers=headers)
         assert rb.status_code == 200
         # Backward compat defaults parsed cleanly
         parsed = SmartShedBehaviorsResponse.model_validate(rb.json())
         assert parsed.observations[0].smoothed_held is False
         assert parsed.observations[0].raw_confidence is None
 
-        rw = client.get(f"/api/v1/smart-shed/animals/1/welfare?job_id={job_id}")
+        rw = client.get(
+            f"/api/v1/smart-shed/animals/1/welfare?job_id={job_id}",
+            headers=headers,
+        )
         assert rw.status_code == 200
         data = rw.json()
         for key in (
@@ -360,8 +372,6 @@ def test_api_exposes_transparent_reliability_and_backward_compat(tmp_path: Path)
         assert "completeness_ratio" in data["evidence"]
         assert data["provisional_score"] is None
         assert str(tmp_path) not in rw.text
-    finally:
-        app.dependency_overrides.clear()
 
 
 @pytest.mark.parametrize("posture", ["LYING", "STANDING", "INACTIVE"])

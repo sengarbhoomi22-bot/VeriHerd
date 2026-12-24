@@ -13,6 +13,7 @@ import pytest
 from app.api.v1.endpoints.smart_shed import get_job_manager
 from app.core.config import Settings
 from app.main import app
+from tests.step4_fakes import Step4Store, wired_step4_app
 from app.schemas.smart_shed import (
     BehaviorLabel,
     BehaviorObservation,
@@ -81,6 +82,7 @@ def _seed_completed_job(
     observations: list[BehaviorObservation],
     *,
     behavior_available: bool = True,
+    farm_id: Any = None,
 ) -> None:
     out_dir = storage.build_output_dir(job_id)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -97,6 +99,7 @@ def _seed_completed_job(
     job = SmartShedJobResponse(
         job_id=job_id,
         video_id=video_id,
+        farm_id=farm_id,
         status="completed",
         created_at=datetime.now(timezone.utc),
         completed_at=datetime.now(timezone.utc),
@@ -324,28 +327,39 @@ def test_multiple_track_ids_and_welfare_api_endpoints(tmp_path: Path) -> None:
         # Track 3: sustained reliable INACTIVE -> ATTENTION_REQUIRED
         *[_obs(3, i * 3.0, "INACTIVE", conf=0.88) for i in range(6)],
     ]
-    _seed_completed_job(storage, job_id, vid_id, observations, behavior_available=True)
-    _seed_completed_job(storage, job_off_id, vid_id, [], behavior_available=False)
+    store = Step4Store()
+    owner = store.make_user(auth_subject="sub-welf-owner")
+    coop = store.make_coop(name="Coop Welf", code="CWLF")
+    farm = store.make_farm(name="Farm Welf", coop=coop)
+    store.make_farm_membership(user=owner, farm=farm, role="owner")
+
+    _seed_completed_job(storage, job_id, vid_id, observations, behavior_available=True, farm_id=farm.id)
+    _seed_completed_job(storage, job_off_id, vid_id, [], behavior_available=False, farm_id=farm.id)
 
     manager = SmartShedJobManager(
         storage=storage,
         engine=UltralyticsYoloByteTrackEngine(),
         settings=settings,
     )
-    app.dependency_overrides[get_job_manager] = lambda: manager
 
-    try:
+    with wired_step4_app(store) as kr:
+        app.dependency_overrides[get_job_manager] = lambda: manager
+        headers = kr.auth_header("sub-welf-owner")
         client = TestClient(app)
 
         # 1. Single animal welfare
-        r1 = client.get(f"/api/v1/smart-shed/animals/1/welfare?job_id={job_id}")
+        r1 = client.get(
+            f"/api/v1/smart-shed/animals/1/welfare?job_id={job_id}",
+            headers=headers,
+        )
         assert r1.status_code == 200
         assert r1.json()["status"] == "OBSERVATIONS_AVAILABLE"
         assert r1.json()["provisional_score"] is None
 
         # Window filter narrowing Track 1 below min duration -> INSUFFICIENT_EVIDENCE
         r1_short = client.get(
-            f"/api/v1/smart-shed/animals/1/welfare?job_id={job_id}&window_start=0&window_end=3"
+            f"/api/v1/smart-shed/animals/1/welfare?job_id={job_id}&window_start=0&window_end=3",
+            headers=headers,
         )
         assert r1_short.status_code == 200
         assert r1_short.json()["status"] == "INSUFFICIENT_EVIDENCE"
@@ -353,24 +367,32 @@ def test_multiple_track_ids_and_welfare_api_endpoints(tmp_path: Path) -> None:
         # Invalid window bounds -> 400
         assert (
             client.get(
-                f"/api/v1/smart-shed/animals/1/welfare?job_id={job_id}&window_start=10&window_end=2"
+                f"/api/v1/smart-shed/animals/1/welfare?job_id={job_id}&window_start=10&window_end=2",
+                headers=headers,
             ).status_code
             == 400
         )
 
         # Unknown track -> 404
         assert (
-            client.get(f"/api/v1/smart-shed/animals/999/welfare?job_id={job_id}").status_code
+            client.get(
+                f"/api/v1/smart-shed/animals/999/welfare?job_id={job_id}",
+                headers=headers,
+            ).status_code
             == 404
         )
 
         # Disabled behaviour job -> 409
         assert (
-            client.get(f"/api/v1/smart-shed/jobs/{job_off_id}/welfare").status_code == 409
+            client.get(
+                f"/api/v1/smart-shed/jobs/{job_off_id}/welfare",
+                headers=headers,
+            ).status_code
+            == 409
         )
 
         # 2. Job welfare (all 3 tracks)
-        rj = client.get(f"/api/v1/smart-shed/jobs/{job_id}/welfare")
+        rj = client.get(f"/api/v1/smart-shed/jobs/{job_id}/welfare", headers=headers)
         assert rj.status_code == 200
         jdata = rj.json()
         assert jdata["total_tracks_assessed"] == 3
@@ -381,7 +403,7 @@ def test_multiple_track_ids_and_welfare_api_endpoints(tmp_path: Path) -> None:
         }
 
         # 3. Aggregate analytics across jobs
-        ra = client.get("/api/v1/smart-shed/analytics/welfare")
+        ra = client.get("/api/v1/smart-shed/analytics/welfare", headers=headers)
         assert ra.status_code == 200
         adata = ra.json()
         assert adata["total_jobs_evaluated"] == 1
@@ -389,5 +411,3 @@ def test_multiple_track_ids_and_welfare_api_endpoints(tmp_path: Path) -> None:
         assert adata["status_counts"]["INSUFFICIENT_EVIDENCE"] == 1
         assert adata["status_counts"]["ATTENTION_REQUIRED"] == 1
         assert str(tmp_path) not in ra.text
-    finally:
-        app.dependency_overrides.clear()
