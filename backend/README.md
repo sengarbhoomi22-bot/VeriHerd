@@ -280,6 +280,26 @@ Run the reproducible reliability audit (writes `backend/models/task7_reliability
 - **Softmax overconfidence finding:** Read-only confidence audit on the held-out test split (`n=2,444`) showed `52` errors with `p10=0.6617`, **`p50=0.8662`**, **`p90=0.9969`**, `max=1.0000` (vs `2,392` correct: `p10=0.9768`, `p50=0.9999`). A single confidence threshold alone cannot eliminate overconfident errors, so edge-clipping abstention, temporal smoothing, and multi-observation alert gates remain essential.
 - **Scope boundary:** The Zenodo posture dataset provides `LYING`/`STANDING` labels only — it does **not** validate overall animal welfare, health, distress, feeding, drinking, unseen farms, or Indian cattle/buffalo breeds.
 
+## Task 8: Feeding & Drinking Recognition Feasibility Status
+
+**Status:** **Blocked before model training (DoD Path B).** `FEEDING` and `DRINKING` remain **unsupported and `unavailable`** in Task 6 welfare assessments (`0` confirmed observations ⇒ `status="unavailable"`). Proximity to a feeding or water zone never confirms either behaviour.
+
+### Supported vs Unsupported Behaviours
+- **Model-supported (2-viewpoint dataset only):** `LYING`, `STANDING` (`backend/models/cattle_posture_best.pt`, CC BY 4.0 Zenodo `10.5281/zenodo.20426189`).
+- **Heuristic activity descriptors (unvalidated):** `WALKING` (displacement speed), `INACTIVE` (sustained low motion; blocked from triggering heuristic-only `ATTENTION_REQUIRED`).
+- **Abstention:** `UNKNOWN` (low confidence, edge clipping, tiny/occluded crops, missing head/muzzle evidence).
+- **Unsupported / unavailable:** `FEEDING`, `DRINKING` (no verified head/muzzle-interaction dataset with proximity-without-interaction hard negatives and leak-free grouping on Indian dairy sheds).
+
+### Candidate Dataset Audit Summary
+- **`CattleBehaviours6`** (`10.5281/zenodo.23064957`, **CC BY 4.0**, 332.83 MB, *AgriEngineering* 2026) — inspected locally (gitignored). Contains 1,905 real 5 FPS cow-cropped clips (`feeding`: 399, `drinking`: 243, `standing-ruminating`: 446, `standing-self-grooming`: 352, `lying-ruminating`: 294, `lying-self-grooming`: 175). **Not used for training** because: (1) background shortcut risk (every inspected `feeding`/`drinking` clip shows the feed rail or trough with no `standing-near-feed/water-not-interacting` hard negatives), (2) anonymous clip filenames (`00001.mp4`...) omit camera/cow/session IDs so leak-free grouped splitting cannot be verified, (3) visual spot-check found posture label noise in grooming folders, (4) single UK Holstein-Friesian farm only, no head/muzzle keypoints.
+- **`MmCows`** (`neis-lab/mmcows`, **CC BY-NC 4.0** data / MIT code, 20 GB `visual_data.zip`, 13 GB `cropped_bboxes.zip`) — strongest future research benchmark (`Feeding head up` vs `Feeding head down`, `Drinking`, cow IDs, multi-view bboxes), **blocked for now** by size and non-commercial `CC BY-NC 4.0` license.
+- **`CVB`** (`arXiv:2305.16555`, 502 grazing clips) — pasture domain (not indoor shed CCTV) and no verified license file on GitHub.
+- **`Japanese Black Beef Cow`** (Zenodo, **CC BY-NC-ND 4.0**) — non-commercial, no derivatives; primarily neck-accelerometer sensor data (6 cows).
+- **Local `CowAnalysis_Dataset.zip`** (`10.5281/zenodo.20426189`, **CC BY 4.0**) — `LYING`/`STANDING` only (0 feeding/drinking labels).
+
+### Future Requirement to Enable `FEEDING` / `DRINKING`
+Collect shed CCTV clips across **multiple Indian dairy barns, cameras, and cattle/buffalo breeds** with: (1) camera, cow, and recording-session IDs for leak-free grouped splits, (2) explicit **hard negatives** (`standing-at-feed-bunk-not-feeding`, `standing-at-water-trough-not-drinking`), (3) head/muzzle visibility and interaction annotations (plus feed-bunk/trough polygons), and (4) minimum temporal bout evaluation with `UNKNOWN` abstention when heads are occluded.
+
 ## Evidence-Based Welfare Assessment Engine (Task 6)
 
 > **Critical design principle:** VeriHerd never confuses **absence of evidence** with **evidence of poor welfare**. Animals with short, low-confidence, or mostly unknown observations always receive `INSUFFICIENT_EVIDENCE` with `provisional_score: null` — never an artificially low score. This is a monitoring and decision-support service, **not** a veterinary diagnostic tool.
