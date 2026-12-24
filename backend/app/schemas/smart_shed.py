@@ -1,4 +1,4 @@
-"""Pydantic v2 schemas for Phase 2 Smart Shed video storage, detection, tracking, and jobs."""
+"""Pydantic v2 schemas for Phase 2 Smart Shed detection, tracking, behaviour, and jobs."""
 
 from datetime import datetime
 from typing import Literal
@@ -7,14 +7,23 @@ from pydantic import BaseModel, ConfigDict, Field
 
 JobStatus = Literal["pending", "processing", "completed", "failed"]
 
+BehaviorLabel = Literal[
+    "STANDING",
+    "LYING",
+    "WALKING",
+    "FEEDING",
+    "DRINKING",
+    "INACTIVE",
+    "UNKNOWN",
+]
+
+ClassificationMethod = Literal["heuristic", "model"]
+EvidenceQuality = Literal["insufficient", "low", "moderate", "high"]
+ZoneType = Literal["feeding", "water"]
+
 
 class SmartShedVideoMetadata(BaseModel):
-    """Structured metadata persisted for a validated Smart Shed video upload.
-
-    All fields are sourced directly from the server-side upload record or
-    verified OpenCV inspection. Values are never fabricated when OpenCV cannot
-    reliably determine them.
-    """
+    """Structured metadata persisted for a validated Smart Shed video upload."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -63,6 +72,21 @@ class BoundingBox(BaseModel):
     y2: float = Field(..., ge=0.0)
 
 
+class NormalizedZone(BaseModel):
+    """Normalized rectangular zone (`0.0..1.0`) for resolution-independent analysis."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    zone_id: str = Field(..., min_length=1, max_length=64)
+    name: str = Field(..., min_length=1, max_length=120)
+    zone_type: ZoneType
+    camera_id: str | None = Field(default=None, max_length=64)
+    x1: float = Field(..., ge=0.0, le=1.0)
+    y1: float = Field(..., ge=0.0, le=1.0)
+    x2: float = Field(..., ge=0.0, le=1.0)
+    y2: float = Field(..., ge=0.0, le=1.0)
+
+
 class AnimalDetection(BaseModel):
     """Single detected (and optionally tracked) animal instance in one frame."""
 
@@ -94,6 +118,147 @@ class FrameTrackingResult(BaseModel):
     detections: list[AnimalDetection] = Field(default_factory=list)
 
 
+class MotionFeatures(BaseModel):
+    """Normalized per-observation motion, geometry, and zone-interaction features."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    track_id: int = Field(..., ge=0)
+    frame_number: int = Field(..., ge=0)
+    timestamp_seconds: float = Field(..., ge=0.0)
+    observation_count: int = Field(..., ge=1)
+    center_x_norm: float = Field(..., ge=0.0, le=1.0)
+    center_y_norm: float = Field(..., ge=0.0, le=1.0)
+    width_norm: float = Field(..., ge=0.0, le=1.0)
+    height_norm: float = Field(..., ge=0.0, le=1.0)
+    aspect_ratio: float = Field(..., gt=0.0)
+    area_norm: float = Field(..., ge=0.0, le=1.0)
+    step_displacement_norm: float = Field(default=0.0, ge=0.0)
+    speed_norm_per_sec: float | None = Field(default=None, ge=0.0)
+    window_displacement_norm: float = Field(default=0.0, ge=0.0)
+    window_speed_norm_per_sec: float | None = Field(default=None, ge=0.0)
+    direction_degrees: float | None = Field(default=None, ge=0.0, lt=360.0)
+    relative_area_change_rate: float | None = None
+    continuous_visibility_seconds: float = Field(default=0.0, ge=0.0)
+    time_since_prev_obs_seconds: float | None = Field(default=None, ge=0.0)
+    feeding_zone_id: str | None = None
+    feeding_zone_overlap: float = Field(default=0.0, ge=0.0, le=1.0)
+    water_zone_id: str | None = None
+    water_zone_overlap: float = Field(default=0.0, ge=0.0, le=1.0)
+
+
+class BehaviorObservation(BaseModel):
+    """Single behaviour prediction linked to a temporary track ID and timestamp."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    track_id: int = Field(..., ge=0)
+    frame_number: int = Field(..., ge=0)
+    timestamp_seconds: float = Field(..., ge=0.0)
+    behavior: BehaviorLabel
+    raw_behavior: BehaviorLabel
+    confidence: float = Field(..., ge=0.0, le=1.0)
+    evidence_quality: EvidenceQuality
+    classification_method: ClassificationMethod
+    evidence_source: str = Field(
+        ..., description="Explicit source descriptor, e.g., 'geometry_motion_zone_heuristic'."
+    )
+    supporting_features: dict[str, float | str | bool | None] = Field(default_factory=dict)
+    notes: str | None = None
+
+
+class BehaviorSegment(BaseModel):
+    """Contiguous time interval of one temporally smoothed behaviour."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    track_id: int = Field(..., ge=0)
+    behavior: BehaviorLabel
+    start_time_seconds: float = Field(..., ge=0.0)
+    end_time_seconds: float = Field(..., ge=0.0)
+    duration_seconds: float = Field(..., ge=0.0)
+    observation_count: int = Field(..., ge=1)
+    average_confidence: float = Field(..., ge=0.0, le=1.0)
+    evidence_quality: EvidenceQuality
+    classification_method: ClassificationMethod
+
+
+class BehaviorTransition(BaseModel):
+    """Recorded transition from one temporally confirmed behaviour to another."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    track_id: int = Field(..., ge=0)
+    from_behavior: BehaviorLabel
+    to_behavior: BehaviorLabel
+    timestamp_seconds: float = Field(..., ge=0.0)
+    frame_number: int = Field(..., ge=0)
+
+
+class AnimalBehaviorTimeline(BaseModel):
+    """Complete behaviour timeline and duration breakdown for one temporary track ID."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    job_id: str
+    video_id: str
+    track_id: int = Field(..., ge=0)
+    first_seen_seconds: float = Field(..., ge=0.0)
+    last_seen_seconds: float = Field(..., ge=0.0)
+    total_observed_duration_seconds: float = Field(..., ge=0.0)
+    duration_by_behavior_seconds: dict[BehaviorLabel, float]
+    average_confidence_by_behavior: dict[BehaviorLabel, float | None]
+    transition_count: int = Field(..., ge=0)
+    observation_count: int = Field(..., ge=0)
+    classification_methods_used: list[ClassificationMethod] = Field(default_factory=list)
+    segments: list[BehaviorSegment] = Field(default_factory=list)
+    transitions: list[BehaviorTransition] = Field(default_factory=list)
+    note: str = (
+        "Temporary tracking ID only — not a permanent animal identity. "
+        "Behaviour labels are monitoring indicators, not veterinary diagnoses."
+    )
+
+
+class VideoBehaviorAnalytics(BaseModel):
+    """Video-level aggregate behaviour analytics across all temporary track IDs."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    job_id: str
+    video_id: str
+    video_duration_seconds: float = Field(..., gt=0.0)
+    total_temporary_tracking_ids: int = Field(..., ge=0)
+    total_observed_animal_time_seconds: float = Field(
+        ...,
+        ge=0.0,
+        description=(
+            "Sum of observed durations across all temporary animal tracks. Distinct "
+            "from wall-clock video duration because multiple animals can appear simultaneously."
+        ),
+    )
+    behavior_distribution_seconds: dict[BehaviorLabel, float]
+    behavior_distribution_percent: dict[BehaviorLabel, float]
+    total_transitions: int = Field(..., ge=0)
+    unknown_observation_percentage: float = Field(..., ge=0.0, le=100.0)
+    total_behavior_observations: int = Field(..., ge=0)
+    classification_methods_used: list[ClassificationMethod] = Field(default_factory=list)
+    processing_duration_seconds: float = Field(..., ge=0.0)
+    limitations: list[str] = Field(default_factory=list)
+
+
+class SmartShedBehaviorsResponse(BaseModel):
+    """Paginated per-observation behaviour records for a completed job."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    job_id: str
+    video_id: str
+    total_observations: int = Field(..., ge=0)
+    returned_observations: int = Field(..., ge=0)
+    track_id_filter: int | None = None
+    observations: list[BehaviorObservation] = Field(default_factory=list)
+
+
 class ProcessVideoRequest(BaseModel):
     """Optional runtime overrides when queueing a video processing job."""
 
@@ -103,6 +268,8 @@ class ProcessVideoRequest(BaseModel):
     confidence_threshold: float | None = Field(default=None, gt=0.0, le=1.0)
     iou_threshold: float | None = Field(default=None, gt=0.0, le=1.0)
     image_size: int | None = Field(default=None, ge=160, le=1920)
+    behavior_enabled: bool | None = None
+    show_behavior_overlay: bool | None = None
 
 
 class ProcessingSummary(BaseModel):
@@ -145,11 +312,16 @@ class ProcessingSummary(BaseModel):
         le=1.0,
         description="Mean confidence across all detections, or null when zero detections occur.",
     )
+    behavior_enabled: bool = False
+    behavior_observations_count: int = 0
+    behavior_transitions_count: int = 0
+    unknown_behavior_percentage: float | None = None
+    behavior_classification_methods: list[ClassificationMethod] = Field(default_factory=list)
     processing_time_seconds: float = Field(..., ge=0.0)
     model_name: str
     device_used: str
     video_codec: str = Field(default="mp4v")
-    pipeline_version: str = Field(default="0.2.0")
+    pipeline_version: str = Field(default="0.3.0")
     warnings: list[str] = Field(default_factory=list)
     limitations: list[str] = Field(default_factory=list)
 
@@ -167,6 +339,7 @@ class SmartShedJobResponse(BaseModel):
     completed_at: datetime | None = None
     error_message: str | None = None
     output_available: bool = False
+    behavior_available: bool = False
     summary: ProcessingSummary | None = None
     storage_note: str = (
         "Prototype local JSON job storage. Jobs execute sequentially in an "

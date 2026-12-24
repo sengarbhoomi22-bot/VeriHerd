@@ -55,3 +55,11 @@ class VideoProcessingError(SmartShedError):
 
 class StorageError(SmartShedError):
     """Raised when local filesystem storage or atomic metadata persistence fails."""
+
+
+class InvalidZoneConfigError(SmartShedError):
+    """Raised when feeding or water zone coordinates fail validation."""
+
+
+class TrackNotFoundError(SmartShedError):
+    """Raised when a requested temporary tracking ID does not exist in a job."""

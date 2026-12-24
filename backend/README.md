@@ -71,7 +71,18 @@ For CUDA-enabled GPUs, install the matching CUDA build of `torch` and `torchvisi
 | `SMART_SHED_IMAGE_SIZE` | `640` | YOLO inference image size (`imgsz`). |
 | `SMART_SHED_DEVICE` | `auto` | `auto` (uses CUDA if available, else CPU), `cpu`, or `cuda:0`. |
 | `SMART_SHED_TARGET_CLASSES` | `19` | Allowed class IDs (`19` = COCO `cow`). |
-| `SMART_SHED_PIPELINE_VERSION` | `0.2.0` | Version tag included in job summaries. |
+| `SMART_SHED_PIPELINE_VERSION` | `0.3.0` | Version tag included in job summaries. |
+| `SMART_SHED_BEHAVIOR_ENABLED` | `true` | Enables Task 5 behaviour recognition and timeline outputs. |
+| `SMART_SHED_BEHAVIOR_CONFIDENCE_THRESHOLD` | `0.45` | Minimum confidence to emit non-`UNKNOWN` behaviour labels. |
+| `SMART_SHED_BEHAVIOR_MIN_DURATION_SECONDS` | `1.0` | Minimum candidate duration before committing a transition. |
+| `SMART_SHED_BEHAVIOR_SMOOTHING_WINDOW` | `5` | Bounded observation window for majority-vote smoothing. |
+| `SMART_SHED_BEHAVIOR_MOVEMENT_THRESHOLD` | `0.05` | Normalized displacement speed threshold (frame-width/s) for `WALKING`. |
+| `SMART_SHED_BEHAVIOR_INACTIVE_SECONDS` | `15.0` | Continuous low-motion visibility duration for `INACTIVE`. |
+| `SMART_SHED_BEHAVIOR_MAX_GAP_SECONDS` | `2.0` | Max gap before closing a segment on occlusion/missing frames. |
+| `SMART_SHED_BEHAVIOR_OVERLAY_ENABLED` | `true` | Renders behaviour labels onto annotated MP4 frames. |
+| `SMART_SHED_BEHAVIOR_MODEL_PATH` | `""` | Optional trained Ultralytics classifier checkpoint path. |
+| `SMART_SHED_FEEDING_ZONES` | `[]` | JSON list of normalized feeding zones (`0.0..1.0` coords). |
+| `SMART_SHED_WATER_ZONES` | `[]` | JSON list of normalized water zones (`0.0..1.0` coords). |
 
 ## Running the API
 
@@ -96,6 +107,9 @@ uvicorn app.main:app --reload
 | `GET /api/v1/smart-shed/jobs/{job_id}` | `200` | Poll job status (`pending`, `processing`, `completed`, `failed`) and structured summary. |
 | `GET /api/v1/smart-shed/jobs/{job_id}/detections` | `200` | Paginated per-frame detections and temporary tracking IDs (`offset`, `limit`). |
 | `GET /api/v1/smart-shed/jobs/{job_id}/output` | `200` | Stream/download the annotated MP4 output (`409` if not yet completed). |
+| `GET /api/v1/smart-shed/jobs/{job_id}/behaviors` | `200` | Paginated behaviour observations (`offset`, `limit`, optional `track_id`). |
+| `GET /api/v1/smart-shed/jobs/{job_id}/animals/{track_id}/timeline` | `200` | Ordered behaviour segments, transitions, and duration breakdown for one temporary track ID. |
+| `GET /api/v1/smart-shed/jobs/{job_id}/analytics` | `200` | Video-level behaviour distribution, observed animal-time, transitions, and unknown %. |
 
 ### Example Workflow
 
@@ -139,6 +153,52 @@ Example completed job summary snippet:
   }
 }
 ```
+
+## Behaviour Recognition & Temporal Activity Monitoring (Task 5)
+
+> **Non-diagnostic notice:** Behaviour observations are activity-monitoring indicators only. They are **not** veterinary diagnoses, disease detections, reproductive predictions, or welfare scores.
+
+### Architecture (`backend/app/services/smart_shed/`)
+- **`behavior_zones.py`** — Resolution-independent normalized (`0.0..1.0`) feeding and water zone configuration, validation, and overlap scoring.
+- **`behavior_features.py`** — Bounded per-`track_id` `MotionFeatureExtractor` computing normalized bbox center/size/pixel aspect ratio, step & window displacement, FPS/stride-normalized speed (`units/s`), heading angle, relative area change rate, continuous visibility, and occlusion gap resets.
+- **`behavior_classifier.py`** — Replaceable `VisualBehaviorClassifier` protocol with a transparent `HeuristicBehaviorClassifier` baseline (`classification_method="heuristic"`) and `OptionalModelBehaviorClassifier` adapter (`classification_method="model"`) for future fine-tuned posture/behaviour weights.
+- **`behavior_tracker.py`** — Per-track `TemporalBehaviorTracker` applying majority-vote smoothing, timestamp-based `min_duration_seconds` hysteresis, occlusion-gap segment closure, contiguous transition boundaries, and cross-job resets.
+- **`behavior_timeline.py`** — Aggregates per-track `AnimalBehaviorTimeline` and video-level `VideoBehaviorAnalytics` (distinguishing `total_observed_animal_time_seconds` from wall-clock `video_duration_seconds`).
+
+### Supported Behaviour Categories
+`STANDING`, `LYING`, `WALKING`, `FEEDING`, `DRINKING`, `INACTIVE`, and `UNKNOWN`.
+
+- In **heuristic baseline mode** (when `SMART_SHED_BEHAVIOR_MODEL_PATH` is unset), proximity to a feeding or water zone **never** confirms `FEEDING` or `DRINKING` by itself — overlap is logged in `supporting_features` and noted honestly.
+- Low detection confidence, small boxes, or ambiguous geometry return `UNKNOWN` instead of forcing a prediction.
+- Every prediction keeps `confidence` separate from `evidence_quality` (`insufficient`, `low`, `moderate`, `high`).
+
+### Zone Configuration Example
+```dotenv
+SMART_SHED_FEEDING_ZONES='[{"zone_id":"feed-1","name":"Main Manger","zone_type":"feeding","x1":0.0,"y1":0.4,"x2":0.45,"y2":1.0}]'
+SMART_SHED_WATER_ZONES='[{"zone_id":"water-1","name":"East Trough","zone_type":"water","x1":0.7,"y1":0.5,"x2":0.95,"y2":0.9}]'
+```
+
+### Example Behaviour Timeline (`GET /api/v1/smart-shed/jobs/{job_id}/animals/1/timeline`)
+Measured output from 40-frame CC BY 4.0 `BarnCam-01-06` verification (heuristic baseline — illustrative of API schema, **not** production accuracy):
+```json
+{
+  "track_id": 1,
+  "total_observed_duration_seconds": 7.8,
+  "transition_count": 3,
+  "classification_methods_used": ["heuristic"],
+  "segments": [
+    { "start_time_seconds": 0.0, "end_time_seconds": 3.6, "behavior": "LYING", "average_confidence": 0.585, "evidence_quality": "low" },
+    { "start_time_seconds": 3.6, "end_time_seconds": 5.2, "behavior": "WALKING", "average_confidence": 0.445, "evidence_quality": "moderate" },
+    { "start_time_seconds": 5.2, "end_time_seconds": 6.6, "behavior": "UNKNOWN", "average_confidence": 0.446, "evidence_quality": "insufficient" },
+    { "start_time_seconds": 6.6, "end_time_seconds": 7.8, "behavior": "LYING", "average_confidence": 0.448, "evidence_quality": "insufficient" }
+  ]
+}
+```
+
+### Future Learned Classifier Training & Attribution
+- **Reference dataset:** Nilmini Pusweli, *Dataset for "A Computer Vision - based system for dairy cow behaviour monitoring in a barn environment"*, Zenodo (`https://doi.org/10.5281/zenodo.20426189`), **CC BY 4.0**.
+- That dataset provides `lying` (`class 0`) and `standing` (`class 1`) boxes only — it does **not** label `WALKING`, `FEEDING`, `DRINKING`, or `INACTIVE`.
+- To plug in a trained Ultralytics image classifier later, export cropped training images into `STANDING/`, `LYING/`, `FEEDING/`, `DRINKING/` folders, train a lightweight classifier (e.g., `yolo11n-cls.pt`), and set `SMART_SHED_BEHAVIOR_MODEL_PATH="models/cow_behavior_cls.pt"`.
 
 ## Current Limitations (Prototype Stage)
 

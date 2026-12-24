@@ -1,0 +1,239 @@
+"""Temporal smoothing and per-track behaviour state machine.
+
+Guarantees:
+- Independent state per temporary `track_id`; never mixes two animals.
+- Smoothing uses recent majority votes AND requires a candidate behaviour to
+  persist for `min_duration_seconds` (real video timestamps) before committing
+  a state transition — eliminating rapid frame-to-frame flickering.
+- Occlusion gaps exceeding `max_gap_seconds` close the previous segment at its
+  last actually observed timestamp; missing time is never counted as confirmed.
+- `reset()` clears all state between videos to prevent cross-job leakage.
+"""
+
+from __future__ import annotations
+
+from collections import Counter, deque
+from dataclasses import dataclass
+
+from app.schemas.smart_shed import (
+    BehaviorLabel,
+    BehaviorObservation,
+    BehaviorSegment,
+    BehaviorTransition,
+    ClassificationMethod,
+    EvidenceQuality,
+)
+from app.services.smart_shed.behavior_classifier import BehaviorPrediction
+
+
+@dataclass(slots=True)
+class _OpenSegment:
+    track_id: int
+    behavior: BehaviorLabel
+    start_time: float
+    end_time: float
+    obs_count: int
+    conf_sum: float
+    evidence_quality: EvidenceQuality
+    classification_method: ClassificationMethod
+
+    def to_schema(self) -> BehaviorSegment:
+        avg_conf = self.conf_sum / max(self.obs_count, 1)
+        return BehaviorSegment(
+            track_id=self.track_id,
+            behavior=self.behavior,
+            start_time_seconds=round(self.start_time, 4),
+            end_time_seconds=round(self.end_time, 4),
+            duration_seconds=round(max(0.0, self.end_time - self.start_time), 4),
+            observation_count=self.obs_count,
+            average_confidence=round(avg_conf, 4),
+            evidence_quality=self.evidence_quality,
+            classification_method=self.classification_method,
+        )
+
+
+@dataclass(slots=True)
+class _TrackState:
+    window: deque[BehaviorLabel]
+    active_segment: _OpenSegment | None = None
+    last_seen_time: float | None = None
+    first_seen_time: float | None = None
+    candidate_label: BehaviorLabel | None = None
+    candidate_since: float | None = None
+    observation_count: int = 0
+
+
+class TemporalBehaviorTracker:
+    """Stateful temporal smoother producing stable behaviour segments and transitions."""
+
+    def __init__(
+        self,
+        *,
+        smoothing_window: int = 5,
+        min_duration_seconds: float = 1.0,
+        max_gap_seconds: float = 2.0,
+    ) -> None:
+        if smoothing_window < 1:
+            raise ValueError("smoothing_window must be >= 1.")
+        if min_duration_seconds < 0:
+            raise ValueError("min_duration_seconds must be >= 0.")
+        if max_gap_seconds <= 0:
+            raise ValueError("max_gap_seconds must be > 0.")
+
+        self.smoothing_window = smoothing_window
+        self.min_duration_seconds = min_duration_seconds
+        self.max_gap_seconds = max_gap_seconds
+
+        self._states: dict[int, _TrackState] = {}
+        self._closed_segments: dict[int, list[BehaviorSegment]] = {}
+        self._transitions: dict[int, list[BehaviorTransition]] = {}
+        self._observations: list[BehaviorObservation] = []
+
+    def reset(self) -> None:
+        """Clear all temporal tracking memory between video jobs."""
+        self._states.clear()
+        self._closed_segments.clear()
+        self._transitions.clear()
+        self._observations.clear()
+
+    def _close_active_segment(self, track_id: int, state: _TrackState) -> None:
+        if state.active_segment is not None:
+            self._closed_segments.setdefault(track_id, []).append(
+                state.active_segment.to_schema()
+            )
+            state.active_segment = None
+
+    def update(
+        self,
+        *,
+        track_id: int,
+        frame_number: int,
+        timestamp_seconds: float,
+        prediction: BehaviorPrediction,
+    ) -> BehaviorObservation:
+        """Ingest one raw prediction and return the temporally smoothed observation."""
+        state = self._states.get(track_id)
+        if state is None:
+            state = _TrackState(window=deque(maxlen=self.smoothing_window))
+            self._states[track_id] = state
+            state.first_seen_time = timestamp_seconds
+
+        # Close segment across prolonged occlusion/missing-frame gap without counting gap time.
+        if (
+            state.last_seen_time is not None
+            and (timestamp_seconds - state.last_seen_time) > self.max_gap_seconds
+        ):
+            self._close_active_segment(track_id, state)
+            state.window.clear()
+            state.candidate_label = None
+            state.candidate_since = None
+
+        state.window.append(prediction.behavior)
+        state.last_seen_time = timestamp_seconds
+        state.observation_count += 1
+
+        # Majority vote inside bounded smoothing window (ties keep raw or active label).
+        counts = Counter(state.window)
+        majority_label, majority_count = counts.most_common(1)[0]
+
+        if state.active_segment is None:
+            # Start first segment for this track (or after an occlusion gap).
+            state.active_segment = _OpenSegment(
+                track_id=track_id,
+                behavior=majority_label,
+                start_time=timestamp_seconds,
+                end_time=timestamp_seconds,
+                obs_count=1,
+                conf_sum=prediction.confidence,
+                evidence_quality=prediction.evidence_quality,
+                classification_method=prediction.classification_method,
+            )
+            state.candidate_label = None
+            state.candidate_since = None
+        else:
+            current_label = state.active_segment.behavior
+            if majority_label == current_label:
+                # Reinforce current segment and clear any pending candidate.
+                state.active_segment.end_time = timestamp_seconds
+                state.active_segment.obs_count += 1
+                state.active_segment.conf_sum += prediction.confidence
+                state.candidate_label = None
+                state.candidate_since = None
+            else:
+                # Require majority dominance + minimum persistence duration before switching.
+                strict_majority = majority_count > (len(state.window) / 2.0)
+                if state.candidate_label != majority_label:
+                    state.candidate_label = majority_label
+                    state.candidate_since = timestamp_seconds
+
+                elapsed_candidate = (
+                    timestamp_seconds - (state.candidate_since or timestamp_seconds)
+                )
+                if (
+                    strict_majority
+                    and elapsed_candidate >= self.min_duration_seconds
+                ):
+                    # End outgoing segment at the transition boundary so timelines
+                    # are contiguous (0.0→1.4 STANDING, 1.4→… WALKING) with zero
+                    # lost interval or double-counting.
+                    state.active_segment.end_time = timestamp_seconds
+                    self._close_active_segment(track_id, state)
+                    self._transitions.setdefault(track_id, []).append(
+                        BehaviorTransition(
+                            track_id=track_id,
+                            from_behavior=current_label,
+                            to_behavior=majority_label,
+                            timestamp_seconds=round(timestamp_seconds, 4),
+                            frame_number=frame_number,
+                        )
+                    )
+                    state.active_segment = _OpenSegment(
+                        track_id=track_id,
+                        behavior=majority_label,
+                        start_time=timestamp_seconds,
+                        end_time=timestamp_seconds,
+                        obs_count=1,
+                        conf_sum=prediction.confidence,
+                        evidence_quality=prediction.evidence_quality,
+                        classification_method=prediction.classification_method,
+                    )
+                    state.candidate_label = None
+                    state.candidate_since = None
+                else:
+                    # Hold current label until hysteresis criteria are satisfied.
+                    state.active_segment.end_time = timestamp_seconds
+                    state.active_segment.obs_count += 1
+                    state.active_segment.conf_sum += prediction.confidence
+
+        smoothed_label = state.active_segment.behavior
+        observation = BehaviorObservation(
+            track_id=track_id,
+            frame_number=frame_number,
+            timestamp_seconds=round(timestamp_seconds, 4),
+            behavior=smoothed_label,
+            raw_behavior=prediction.behavior,
+            confidence=prediction.confidence,
+            evidence_quality=prediction.evidence_quality,
+            classification_method=prediction.classification_method,
+            evidence_source=prediction.evidence_source,
+            supporting_features=prediction.supporting_features,
+            notes=prediction.notes,
+        )
+        self._observations.append(observation)
+        return observation
+
+    def finalize(
+        self,
+    ) -> tuple[
+        dict[int, list[BehaviorSegment]],
+        dict[int, list[BehaviorTransition]],
+        list[BehaviorObservation],
+    ]:
+        """Close all remaining open segments at their last observed timestamp."""
+        for tid, state in self._states.items():
+            self._close_active_segment(tid, state)
+        return (
+            dict(self._closed_segments),
+            dict(self._transitions),
+            list(self._observations),
+        )

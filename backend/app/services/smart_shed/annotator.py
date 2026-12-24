@@ -15,9 +15,9 @@ from pathlib import Path
 import shutil
 import subprocess
 from types import TracebackType
-from typing import Any, Sequence
+from typing import Any, Mapping, Sequence
 
-from app.schemas.smart_shed import AnimalDetection
+from app.schemas.smart_shed import AnimalDetection, BehaviorObservation
 from app.services.smart_shed.exceptions import VideoProcessingError
 
 logger = logging.getLogger(__name__)
@@ -58,8 +58,9 @@ def annotate_frame(
     *,
     frame_number: int,
     timestamp_seconds: float,
+    behavior_by_track: Mapping[int, BehaviorObservation] | None = None,
 ) -> Any:
-    """Draw bounding boxes, temporary IDs, confidence, and frame HUD onto a frame copy."""
+    """Draw bounding boxes, temporary IDs, optional behaviour labels, confidence, and HUD."""
     cv2 = _import_cv2()
     canvas = frame.copy()
     height, width = canvas.shape[:2]
@@ -77,8 +78,20 @@ def annotate_frame(
         color = get_track_color(det.track_id)
         cv2.rectangle(canvas, (x1, y1), (x2, y2), color, 2)
 
-        conf_pct = int(round(det.confidence * 100))
-        label = f"{det.display_label} | {conf_pct}%"
+        behavior_obs = (
+            behavior_by_track.get(det.track_id)
+            if behavior_by_track is not None and det.track_id is not None
+            else None
+        )
+        if behavior_obs is not None:
+            if behavior_obs.behavior == "UNKNOWN":
+                label = f"{det.display_label} | UNKNOWN"
+            else:
+                beh_pct = int(round(behavior_obs.confidence * 100))
+                label = f"{det.display_label} | {behavior_obs.behavior} | {beh_pct}%"
+        else:
+            conf_pct = int(round(det.confidence * 100))
+            label = f"{det.display_label} | {conf_pct}%"
         (text_w, text_h), baseline = cv2.getTextSize(label, font, scale, thickness)
 
         pad_x, pad_y = 6, 4

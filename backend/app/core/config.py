@@ -42,6 +42,17 @@ class Settings(BaseSettings):
         SMART_SHED_DEVICE: Inference device ('auto', 'cpu', 'cuda', 'cuda:0', etc.).
         SMART_SHED_TARGET_CLASSES: Allowed model class IDs (COCO 19 = cow by default).
         SMART_SHED_PIPELINE_VERSION: Pipeline version tag recorded in processing summaries.
+        SMART_SHED_BEHAVIOR_ENABLED: Enables Task 5 behaviour recognition and timelines.
+        SMART_SHED_BEHAVIOR_CONFIDENCE_THRESHOLD: Minimum confidence to emit non-UNKNOWN behaviour.
+        SMART_SHED_BEHAVIOR_MIN_DURATION_SECONDS: Minimum duration before committing a transition.
+        SMART_SHED_BEHAVIOR_SMOOTHING_WINDOW: Observation count for temporal smoothing.
+        SMART_SHED_BEHAVIOR_MOVEMENT_THRESHOLD: Normalized speed threshold (diag/sec) for WALKING.
+        SMART_SHED_BEHAVIOR_INACTIVE_SECONDS: Continuous low-motion seconds for INACTIVE descriptor.
+        SMART_SHED_BEHAVIOR_MAX_GAP_SECONDS: Maximum gap before closing segment on occlusion.
+        SMART_SHED_BEHAVIOR_OVERLAY_ENABLED: Renders behaviour labels onto annotated video frames.
+        SMART_SHED_BEHAVIOR_MODEL_PATH: Optional path to a trained posture/behaviour classifier.
+        SMART_SHED_FEEDING_ZONES: JSON array of normalized feeding zones (camera-optional).
+        SMART_SHED_WATER_ZONES: JSON array of normalized water zones (camera-optional).
     """
 
     model_config = SettingsConfigDict(
@@ -94,7 +105,20 @@ class Settings(BaseSettings):
     SMART_SHED_TARGET_CLASSES: Annotated[list[int], NoDecode] = Field(
         default_factory=lambda: [19]
     )
-    SMART_SHED_PIPELINE_VERSION: str = "0.2.0"
+    SMART_SHED_PIPELINE_VERSION: str = "0.3.0"
+
+    # Phase 2 Task 5: Animal behaviour recognition & temporal monitoring
+    SMART_SHED_BEHAVIOR_ENABLED: bool = True
+    SMART_SHED_BEHAVIOR_CONFIDENCE_THRESHOLD: float = Field(default=0.45, gt=0.0, le=1.0)
+    SMART_SHED_BEHAVIOR_MIN_DURATION_SECONDS: float = Field(default=1.0, ge=0.0)
+    SMART_SHED_BEHAVIOR_SMOOTHING_WINDOW: int = Field(default=5, ge=1, le=60)
+    SMART_SHED_BEHAVIOR_MOVEMENT_THRESHOLD: float = Field(default=0.05, gt=0.0)
+    SMART_SHED_BEHAVIOR_INACTIVE_SECONDS: float = Field(default=15.0, ge=1.0)
+    SMART_SHED_BEHAVIOR_MAX_GAP_SECONDS: float = Field(default=2.0, gt=0.0)
+    SMART_SHED_BEHAVIOR_OVERLAY_ENABLED: bool = True
+    SMART_SHED_BEHAVIOR_MODEL_PATH: str = ""
+    SMART_SHED_FEEDING_ZONES: str = "[]"
+    SMART_SHED_WATER_ZONES: str = "[]"
 
     @field_validator("ALLOWED_ORIGINS", mode="before")
     @classmethod

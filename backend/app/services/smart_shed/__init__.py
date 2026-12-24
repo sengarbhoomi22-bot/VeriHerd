@@ -1,10 +1,28 @@
-"""Phase 2 Smart Shed package: storage, validation, detection, tracking, and jobs."""
+"""Phase 2 Smart Shed package: storage, validation, detection, tracking, behaviour, and jobs."""
 
 from app.services.smart_shed.annotator import (
     AnnotatedVideoWriter,
     annotate_frame,
     get_track_color,
     maybe_transcode_h264,
+)
+from app.services.smart_shed.behavior_classifier import (
+    BehaviorPrediction,
+    HeuristicBehaviorClassifier,
+    OptionalModelBehaviorClassifier,
+    VisualBehaviorClassifier,
+)
+from app.services.smart_shed.behavior_features import MotionFeatureExtractor
+from app.services.smart_shed.behavior_timeline import (
+    ALL_BEHAVIORS,
+    build_behavior_timelines_and_analytics,
+)
+from app.services.smart_shed.behavior_tracker import TemporalBehaviorTracker
+from app.services.smart_shed.behavior_zones import (
+    compute_zone_overlap,
+    find_best_zone_match,
+    parse_zones_json,
+    validate_zones,
 )
 from app.services.smart_shed.detector import (
     AnimalDetectionEngine,
@@ -19,11 +37,13 @@ from app.services.smart_shed.exceptions import (
     InvalidJobIdError,
     InvalidVideoIdError,
     InvalidVideoMetadataError,
+    InvalidZoneConfigError,
     JobNotFoundError,
     ModelLoadError,
     OutputNotReadyError,
     SmartShedError,
     StorageError,
+    TrackNotFoundError,
     UnsupportedVideoFormatError,
     UploadTooLargeError,
     VideoDurationExceededError,
@@ -48,21 +68,29 @@ from app.services.smart_shed.video_io import (
 )
 
 __all__ = [
+    "ALL_BEHAVIORS",
     "AnimalDetectionEngine",
     "AnnotatedVideoWriter",
+    "BehaviorPrediction",
     "COCO_COW_CLASS_ID",
     "CorruptedVideoError",
     "ExtractedFrame",
+    "HeuristicBehaviorClassifier",
     "InvalidJobIdError",
     "InvalidVideoIdError",
     "InvalidVideoMetadataError",
+    "InvalidZoneConfigError",
     "JobNotFoundError",
     "LocalVideoStorage",
     "ModelLoadError",
+    "MotionFeatureExtractor",
+    "OptionalModelBehaviorClassifier",
     "OutputNotReadyError",
     "SmartShedError",
     "SmartShedJobManager",
     "StorageError",
+    "TemporalBehaviorTracker",
+    "TrackNotFoundError",
     "UltralyticsYoloByteTrackEngine",
     "UnsupportedVideoFormatError",
     "UploadTooLargeError",
@@ -70,7 +98,11 @@ __all__ = [
     "VideoFrameReader",
     "VideoNotFoundError",
     "VideoProcessingError",
+    "VisualBehaviorClassifier",
     "annotate_frame",
+    "build_behavior_timelines_and_analytics",
+    "compute_zone_overlap",
+    "find_best_zone_match",
     "format_display_label",
     "generate_video_id",
     "get_track_color",
@@ -79,9 +111,11 @@ __all__ = [
     "iter_video_frames",
     "maybe_transcode_h264",
     "parse_ultralytics_result",
+    "parse_zones_json",
     "resolve_device",
     "run_video_processing_pipeline",
     "sanitize_original_filename",
     "validate_video_extension",
     "validate_video_id",
+    "validate_zones",
 ]

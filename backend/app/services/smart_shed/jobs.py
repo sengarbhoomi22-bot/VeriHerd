@@ -11,6 +11,7 @@ Limitations (prototype stage — no Redis/Celery or PostgreSQL tables yet):
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import json
 import logging
 from pathlib import Path
 import threading
@@ -19,10 +20,13 @@ from pydantic import ValidationError
 
 from app.core.config import Settings
 from app.schemas.smart_shed import (
+    AnimalBehaviorTimeline,
     ProcessVideoRequest,
+    SmartShedBehaviorsResponse,
     SmartShedDetectionsResponse,
     SmartShedJobResponse,
     SmartShedVideoMetadata,
+    VideoBehaviorAnalytics,
 )
 from app.services.smart_shed.detector import AnimalDetectionEngine
 from app.services.smart_shed.exceptions import (
@@ -31,6 +35,7 @@ from app.services.smart_shed.exceptions import (
     JobNotFoundError,
     OutputNotReadyError,
     StorageError,
+    TrackNotFoundError,
     VideoNotFoundError,
 )
 from app.services.smart_shed.pipeline import run_video_processing_pipeline
@@ -127,12 +132,17 @@ class SmartShedJobManager:
                     ),
                     iou_threshold=options.iou_threshold if options else None,
                     image_size=options.image_size if options else None,
+                    behavior_enabled=options.behavior_enabled if options else None,
+                    show_behavior_overlay=(
+                        options.show_behavior_overlay if options else None
+                    ),
                 )
                 completed = job.model_copy(
                     update={
                         "status": "completed",
                         "completed_at": datetime.now(timezone.utc),
                         "output_available": True,
+                        "behavior_available": summary.behavior_enabled,
                         "summary": summary,
                         "error_message": None,
                     }
@@ -215,3 +225,107 @@ class SmartShedJobManager:
             returned_frames=len(sliced),
             frames=sliced,
         )
+
+    def get_behaviors(
+        self,
+        job_id: str,
+        *,
+        offset: int = 0,
+        limit: int = 100,
+        track_id: int | None = None,
+    ) -> SmartShedBehaviorsResponse:
+        """Load paginated behaviour observations, optionally filtered by `track_id`."""
+        job = self.get_job(job_id)
+        if job.status != "completed" or not job.behavior_available:
+            raise OutputNotReadyError(
+                f"Behaviour results are not available for job {job.job_id} "
+                f"(status: {job.status}, behavior_available: {job.behavior_available})."
+            )
+        json_path = self.storage.build_output_dir(job.job_id) / "behaviors.json"
+        if not json_path.is_file():
+            raise OutputNotReadyError(
+                f"Behaviour results file is missing for job {job.job_id}."
+            )
+        try:
+            parsed = SmartShedBehaviorsResponse.model_validate_json(
+                json_path.read_text(encoding="utf-8")
+            )
+        except (OSError, ValidationError) as exc:
+            raise StorageError(
+                f"Failed to read behaviour records for job {job.job_id}: {exc}"
+            ) from exc
+
+        filtered = (
+            [obs for obs in parsed.observations if obs.track_id == track_id]
+            if track_id is not None
+            else parsed.observations
+        )
+        sliced = filtered[offset : offset + limit]
+        return SmartShedBehaviorsResponse(
+            job_id=parsed.job_id,
+            video_id=parsed.video_id,
+            total_observations=len(filtered),
+            returned_observations=len(sliced),
+            track_id_filter=track_id,
+            observations=sliced,
+        )
+
+    def get_animal_timeline(
+        self,
+        job_id: str,
+        track_id: int,
+    ) -> AnimalBehaviorTimeline:
+        """Load the complete behaviour timeline for one temporary `track_id`."""
+        if track_id < 0:
+            raise TrackNotFoundError("Tracking ID must be a non-negative integer.")
+        job = self.get_job(job_id)
+        if job.status != "completed" or not job.behavior_available:
+            raise OutputNotReadyError(
+                f"Behaviour timelines are not available for job {job.job_id} "
+                f"(status: {job.status})."
+            )
+        json_path = self.storage.build_output_dir(job.job_id) / "timelines.json"
+        if not json_path.is_file():
+            raise OutputNotReadyError(
+                f"Timelines file is missing for job {job.job_id}."
+            )
+        try:
+            raw_map = json.loads(json_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            raise StorageError(
+                f"Failed to read timelines for job {job.job_id}: {exc}"
+            ) from exc
+
+        entry = raw_map.get(str(track_id))
+        if entry is None:
+            raise TrackNotFoundError(
+                f"Temporary tracking ID {track_id} was not found in job {job.job_id}."
+            )
+        try:
+            return AnimalBehaviorTimeline.model_validate(entry)
+        except ValidationError as exc:
+            raise StorageError(
+                f"Corrupt timeline record for track {track_id} in job {job.job_id}: {exc}"
+            ) from exc
+
+    def get_analytics(self, job_id: str) -> VideoBehaviorAnalytics:
+        """Load video-level behaviour analytics for a completed job."""
+        job = self.get_job(job_id)
+        if job.status != "completed" or not job.behavior_available:
+            raise OutputNotReadyError(
+                f"Behaviour analytics are not available for job {job.job_id} "
+                f"(status: {job.status})."
+            )
+        json_path = self.storage.build_output_dir(job.job_id) / "analytics.json"
+        if not json_path.is_file():
+            raise OutputNotReadyError(
+                f"Analytics file is missing for job {job.job_id}."
+            )
+        try:
+            return VideoBehaviorAnalytics.model_validate_json(
+                json_path.read_text(encoding="utf-8")
+            )
+        except (OSError, ValidationError) as exc:
+            raise StorageError(
+                f"Failed to read analytics for job {job.job_id}: {exc}"
+            ) from exc

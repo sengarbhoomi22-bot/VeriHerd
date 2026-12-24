@@ -23,21 +23,26 @@ from fastapi.responses import FileResponse
 
 from app.core.config import Settings, get_settings
 from app.schemas.smart_shed import (
+    AnimalBehaviorTimeline,
     ProcessVideoRequest,
+    SmartShedBehaviorsResponse,
     SmartShedDetectionsResponse,
     SmartShedJobResponse,
     SmartShedVideoMetadata,
+    VideoBehaviorAnalytics,
 )
 from app.services.smart_shed import (
     CorruptedVideoError,
     InvalidJobIdError,
     InvalidVideoIdError,
     InvalidVideoMetadataError,
+    InvalidZoneConfigError,
     JobNotFoundError,
     LocalVideoStorage,
     OutputNotReadyError,
     SmartShedJobManager,
     StorageError,
+    TrackNotFoundError,
     UltralyticsYoloByteTrackEngine,
     UnsupportedVideoFormatError,
     UploadTooLargeError,
@@ -252,3 +257,82 @@ def get_job_output_video(
         media_type="video/mp4",
         filename=f"veriherd-smart-shed-{job_id}.mp4",
     )
+
+
+@router.get(
+    "/jobs/{job_id}/behaviors",
+    response_model=SmartShedBehaviorsResponse,
+    summary="Retrieve paginated behaviour observations for a completed job",
+)
+def get_job_behaviors(
+    job_id: str,
+    offset: int = Query(default=0, ge=0),
+    limit: int = Query(default=100, ge=1, le=500),
+    track_id: int | None = Query(default=None, ge=0),
+    manager: SmartShedJobManager = Depends(get_job_manager),
+) -> SmartShedBehaviorsResponse:
+    """Return structured per-observation behaviour labels, confidence, and evidence."""
+    try:
+        return manager.get_behaviors(job_id, offset=offset, limit=limit, track_id=track_id)
+    except InvalidJobIdError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    except JobNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except OutputNotReadyError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    except StorageError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to load behaviour observations.",
+        ) from exc
+
+
+@router.get(
+    "/jobs/{job_id}/animals/{track_id}/timeline",
+    response_model=AnimalBehaviorTimeline,
+    summary="Retrieve behaviour timeline for one temporary tracking ID",
+)
+def get_animal_behavior_timeline(
+    job_id: str,
+    track_id: int,
+    manager: SmartShedJobManager = Depends(get_job_manager),
+) -> AnimalBehaviorTimeline:
+    """Return ordered behaviour segments, transitions, and duration breakdown for one track."""
+    try:
+        return manager.get_animal_timeline(job_id, track_id)
+    except InvalidJobIdError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    except (JobNotFoundError, TrackNotFoundError) as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except OutputNotReadyError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    except StorageError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to load animal behaviour timeline.",
+        ) from exc
+
+
+@router.get(
+    "/jobs/{job_id}/analytics",
+    response_model=VideoBehaviorAnalytics,
+    summary="Retrieve video-level behaviour analytics summary",
+)
+def get_job_behavior_analytics(
+    job_id: str,
+    manager: SmartShedJobManager = Depends(get_job_manager),
+) -> VideoBehaviorAnalytics:
+    """Return aggregate behaviour distributions, animal-time, and transition counts."""
+    try:
+        return manager.get_analytics(job_id)
+    except InvalidJobIdError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    except JobNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except OutputNotReadyError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    except (InvalidZoneConfigError, StorageError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to load behaviour analytics.",
+        ) from exc
