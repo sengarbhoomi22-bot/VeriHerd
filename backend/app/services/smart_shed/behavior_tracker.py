@@ -34,11 +34,18 @@ class _OpenSegment:
     end_time: float
     obs_count: int
     conf_sum: float
+    matching_obs_count: int
+    matching_conf_sum: float
     evidence_quality: EvidenceQuality
     classification_method: ClassificationMethod
 
+    @property
+    def avg_matching_confidence(self) -> float:
+        if self.matching_obs_count > 0:
+            return self.matching_conf_sum / self.matching_obs_count
+        return self.conf_sum / max(self.obs_count, 1)
+
     def to_schema(self) -> BehaviorSegment:
-        avg_conf = self.conf_sum / max(self.obs_count, 1)
         return BehaviorSegment(
             track_id=self.track_id,
             behavior=self.behavior,
@@ -46,7 +53,7 @@ class _OpenSegment:
             end_time_seconds=round(self.end_time, 4),
             duration_seconds=round(max(0.0, self.end_time - self.start_time), 4),
             observation_count=self.obs_count,
-            average_confidence=round(avg_conf, 4),
+            average_confidence=round(self.avg_matching_confidence, 4),
             evidence_quality=self.evidence_quality,
             classification_method=self.classification_method,
         )
@@ -151,6 +158,8 @@ class TemporalBehaviorTracker:
         majority_label, majority_count = counts.most_common(1)[0]
 
         if state.active_segment is None:
+            match_cnt = 1 if prediction.behavior == majority_label else 0
+            match_sum = prediction.confidence if match_cnt else 0.0
             state.active_segment = _OpenSegment(
                 track_id=track_id,
                 behavior=majority_label,
@@ -158,6 +167,8 @@ class TemporalBehaviorTracker:
                 end_time=timestamp_seconds,
                 obs_count=1,
                 conf_sum=prediction.confidence,
+                matching_obs_count=match_cnt,
+                matching_conf_sum=match_sum,
                 evidence_quality=prediction.evidence_quality,
                 classification_method=prediction.classification_method,
             )
@@ -182,6 +193,9 @@ class TemporalBehaviorTracker:
                 state.active_segment.end_time = timestamp_seconds
                 state.active_segment.obs_count += 1
                 state.active_segment.conf_sum += prediction.confidence
+                if prediction.behavior == current_label:
+                    state.active_segment.matching_obs_count += 1
+                    state.active_segment.matching_conf_sum += prediction.confidence
                 state.candidate_label = None
                 state.candidate_since = None
             elif stale_release:
@@ -199,6 +213,8 @@ class TemporalBehaviorTracker:
                         frame_number=frame_number,
                     )
                 )
+                match_cnt = 1 if prediction.behavior == next_label else 0
+                match_sum = prediction.confidence if match_cnt else 0.0
                 state.active_segment = _OpenSegment(
                     track_id=track_id,
                     behavior=next_label,
@@ -206,6 +222,8 @@ class TemporalBehaviorTracker:
                     end_time=timestamp_seconds,
                     obs_count=1,
                     conf_sum=prediction.confidence,
+                    matching_obs_count=match_cnt,
+                    matching_conf_sum=match_sum,
                     evidence_quality=prediction.evidence_quality,
                     classification_method=prediction.classification_method,
                 )
@@ -237,6 +255,8 @@ class TemporalBehaviorTracker:
                             frame_number=frame_number,
                         )
                     )
+                    match_cnt = 1 if prediction.behavior == majority_label else 0
+                    match_sum = prediction.confidence if match_cnt else 0.0
                     state.active_segment = _OpenSegment(
                         track_id=track_id,
                         behavior=majority_label,
@@ -244,6 +264,8 @@ class TemporalBehaviorTracker:
                         end_time=timestamp_seconds,
                         obs_count=1,
                         conf_sum=prediction.confidence,
+                        matching_obs_count=match_cnt,
+                        matching_conf_sum=match_sum,
                         evidence_quality=prediction.evidence_quality,
                         classification_method=prediction.classification_method,
                     )
@@ -254,16 +276,34 @@ class TemporalBehaviorTracker:
                     state.active_segment.end_time = timestamp_seconds
                     state.active_segment.obs_count += 1
                     state.active_segment.conf_sum += prediction.confidence
+                    if prediction.behavior == current_label:
+                        state.active_segment.matching_obs_count += 1
+                        state.active_segment.matching_conf_sum += prediction.confidence
 
         smoothed_label = state.active_segment.behavior
+        smoothed_held = smoothed_label != prediction.behavior
+        if smoothed_held:
+            # Never attribute a disagreeing raw prediction's confidence or quality
+            # (e.g., high-conf LYING or low-conf UNKNOWN) to the held smoothed label.
+            obs_confidence = round(state.active_segment.avg_matching_confidence, 4)
+            obs_quality: EvidenceQuality = (
+                "insufficient" if smoothed_label == "UNKNOWN" else "low"
+            )
+        else:
+            obs_confidence = prediction.confidence
+            obs_quality = prediction.evidence_quality
+
         observation = BehaviorObservation(
             track_id=track_id,
             frame_number=frame_number,
             timestamp_seconds=round(timestamp_seconds, 4),
             behavior=smoothed_label,
             raw_behavior=prediction.behavior,
-            confidence=prediction.confidence,
-            evidence_quality=prediction.evidence_quality,
+            confidence=obs_confidence,
+            raw_confidence=prediction.confidence,
+            evidence_quality=obs_quality,
+            raw_evidence_quality=prediction.evidence_quality,
+            smoothed_held=smoothed_held,
             classification_method=prediction.classification_method,
             evidence_source=prediction.evidence_source,
             supporting_features=prediction.supporting_features,

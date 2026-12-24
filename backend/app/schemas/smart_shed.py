@@ -161,7 +161,21 @@ class BehaviorObservation(BaseModel):
     behavior: BehaviorLabel
     raw_behavior: BehaviorLabel
     confidence: float = Field(..., ge=0.0, le=1.0)
+    raw_confidence: float | None = Field(
+        default=None,
+        ge=0.0,
+        le=1.0,
+        description="Unmodified classifier confidence for `raw_behavior` before temporal holding.",
+    )
     evidence_quality: EvidenceQuality
+    raw_evidence_quality: EvidenceQuality | None = Field(
+        default=None,
+        description="Unmodified evidence quality for `raw_behavior` before temporal holding.",
+    )
+    smoothed_held: bool = Field(
+        default=False,
+        description="True when temporal smoothing held the prior segment label against a disagreeing raw prediction.",
+    )
     classification_method: ClassificationMethod
     evidence_source: str = Field(
         ..., description="Explicit source descriptor, e.g., 'geometry_motion_zone_heuristic'."

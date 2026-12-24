@@ -265,6 +265,21 @@ SMART_SHED_BEHAVIOR_CROP_PADDING=0.10
 - **Not real-time / CPU-only:** Tested on Intel Core i5-8250U CPU (no CUDA GPU), ~`2.8–3.0 FPS` end-to-end on the 40-frame clip.
 - **Not a diagnostic tool:** Posture predictions are monitoring indicators only and never diagnose disease, stress, or cruelty.
 
+## Task 7: Welfare Validation & Evidence Reliability Audit
+
+Run the reproducible reliability audit (writes `backend/models/task7_reliability_audit_report.json`, gitignored):
+```cmd
+.venv\Scripts\python.exe scripts\audit_welfare_reliability.py
+```
+
+### Reliability Guarantees Verified & Hardened
+- **Held-frame confidence & welfare evidence integrity:** When `TemporalBehaviorTracker` holds a prior label against a disagreeing raw prediction, `BehaviorObservation` sets `smoothed_held=True`, preserves `raw_confidence`/`raw_evidence_quality` separately, attributes segment-matching average confidence instead of the disagreeing frame's confidence, and caps `evidence_quality` at `low` (or `insufficient` for `UNKNOWN`). Inside `welfare_features.py`, **every** `smoothed_held=True` observation is treated strictly as `UNKNOWN` so held frames can never inflate known counts, `known_behavior_percent`, posture/inactivity durations, sustained bout lengths, `known_average_confidence`, `evidence.completeness_ratio`, or `ATTENTION_REQUIRED` eligibility (while keeping display smoothing intact in `behaviors.json`/`timelines.json`).
+- **Default-config local smoke test (`BarnCam-01-06`, 40 frames, `thr=0.85`, `abstain_on_edge_clipped=true` — local smoke test only, not independent welfare validation):** `110` observations, `50.91%` smoothed `UNKNOWN` (`41.82%` raw `UNKNOWN`), `24` `smoothed_held`, `0` `LYING↔STANDING` transitions, `8/8 INSUFFICIENT_EVIDENCE`, `provisional_score=null`, `10.18s` (`3.93 FPS` standalone CPU — not real-time).
+- **Per-observation alert confidence gate:** `welfare_assessment.py` now requires `alert_reliable_observation_count >= SMART_SHED_WELFARE_ALERT_MIN_RELIABLE_OBSERVATIONS` (default `3`, each meeting `alert_min_confidence`), closing the loophole where a single high-confidence observation could pull the mean above threshold over weaker frames.
+- **Consistent heuristic-only alert guard:** Both prolonged `LYING` and sustained `INACTIVE` alerts now require non-heuristic (`model`-based) evidence before triggering `ATTENTION_REQUIRED`.
+- **Softmax overconfidence finding:** Read-only confidence audit on the held-out test split (`n=2,444`) showed `52` errors with `p10=0.6617`, **`p50=0.8662`**, **`p90=0.9969`**, `max=1.0000` (vs `2,392` correct: `p10=0.9768`, `p50=0.9999`). A single confidence threshold alone cannot eliminate overconfident errors, so edge-clipping abstention, temporal smoothing, and multi-observation alert gates remain essential.
+- **Scope boundary:** The Zenodo posture dataset provides `LYING`/`STANDING` labels only — it does **not** validate overall animal welfare, health, distress, feeding, drinking, unseen farms, or Indian cattle/buffalo breeds.
+
 ## Evidence-Based Welfare Assessment Engine (Task 6)
 
 > **Critical design principle:** VeriHerd never confuses **absence of evidence** with **evidence of poor welfare**. Animals with short, low-confidence, or mostly unknown observations always receive `INSUFFICIENT_EVIDENCE` with `provisional_score: null` — never an artificially low score. This is a monitoring and decision-support service, **not** a veterinary diagnostic tool.

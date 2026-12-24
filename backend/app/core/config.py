@@ -65,6 +65,7 @@ class Settings(BaseSettings):
         SMART_SHED_WELFARE_ATTENTION_LYING_BOUT_SECONDS: Prolonged reliable lying bout threshold.
         SMART_SHED_WELFARE_ATTENTION_INACTIVE_SECONDS: Sustained reliable inactivity threshold.
         SMART_SHED_WELFARE_ALERT_MIN_CONFIDENCE: Minimum confidence required to trigger alerts.
+        SMART_SHED_WELFARE_ALERT_MIN_RELIABLE_OBSERVATIONS: Minimum reliable observations above alert confidence required to trigger alerts.
         SMART_SHED_WELFARE_SCORING_ENABLED: Optional numerical scoring flag (default False).
         SMART_SHED_WELFARE_SCORE_WEIGHTS: JSON object of configurable indicator weights.
     """
@@ -147,6 +148,7 @@ class Settings(BaseSettings):
     SMART_SHED_WELFARE_ATTENTION_LYING_BOUT_SECONDS: float = Field(default=300.0, ge=5.0)
     SMART_SHED_WELFARE_ATTENTION_INACTIVE_SECONDS: float = Field(default=180.0, ge=5.0)
     SMART_SHED_WELFARE_ALERT_MIN_CONFIDENCE: float = Field(default=0.65, gt=0.0, le=1.0)
+    SMART_SHED_WELFARE_ALERT_MIN_RELIABLE_OBSERVATIONS: int = Field(default=3, ge=1)
     SMART_SHED_WELFARE_SCORING_ENABLED: bool = False
     SMART_SHED_WELFARE_SCORE_WEIGHTS: str = (
         '{"resting_pattern":0.25,"movement_pattern":0.20,'

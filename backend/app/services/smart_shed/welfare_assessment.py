@@ -71,6 +71,7 @@ def build_welfare_config_from_settings(
         attention_lying_bout_seconds=settings.SMART_SHED_WELFARE_ATTENTION_LYING_BOUT_SECONDS,
         attention_inactive_seconds=settings.SMART_SHED_WELFARE_ATTENTION_INACTIVE_SECONDS,
         alert_min_confidence=settings.SMART_SHED_WELFARE_ALERT_MIN_CONFIDENCE,
+        alert_min_reliable_observations=settings.SMART_SHED_WELFARE_ALERT_MIN_RELIABLE_OBSERVATIONS,
         scoring_enabled=(
             enable_scoring
             if enable_scoring is not None
@@ -112,7 +113,7 @@ def _evaluate_indicators(
     else:
         lying_reliable_alert = (
             can_alert
-            and lying.reliable_observation_count >= config.alert_min_reliable_observations
+            and lying.alert_reliable_observation_count >= config.alert_min_reliable_observations
             and (lying.average_confidence or 0.0) >= config.alert_min_confidence
             and lying.longest_bout_seconds >= config.attention_lying_bout_seconds
             and not heuristic_only
@@ -306,9 +307,10 @@ def _evaluate_indicators(
     else:
         inactivity_alert = (
             can_alert
-            and inactive.reliable_observation_count >= config.alert_min_reliable_observations
+            and inactive.alert_reliable_observation_count >= config.alert_min_reliable_observations
             and (inactive.average_confidence or 0.0) >= config.alert_min_confidence
             and inactive.longest_bout_seconds >= config.attention_inactive_seconds
+            and not heuristic_only
         )
         if inactivity_alert:
             status_i = "attention_required"

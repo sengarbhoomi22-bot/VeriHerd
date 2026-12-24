@@ -71,6 +71,11 @@ def evaluate_welfare_evidence(
         warnings.append(
             f"Deduplicated {features.duplicate_observations_removed} overlapping/duplicate observation(s)."
         )
+    if features.smoothed_held_observations > 0:
+        warnings.append(
+            f"Treated {features.smoothed_held_observations} temporally held observation(s) "
+            "as UNKNOWN for welfare durations, bouts, known percentage, and reliability counts."
+        )
 
     heuristic_only = (
         features.heuristic_observations > 0 and features.model_based_observations == 0

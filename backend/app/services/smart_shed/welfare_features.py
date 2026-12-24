@@ -40,10 +40,11 @@ def _pick_better_observation(
     candidate: BehaviorObservation,
 ) -> BehaviorObservation:
     """Resolve duplicate timestamps deterministically (prefer model > reliable > higher conf)."""
-    def _rank(o: BehaviorObservation) -> tuple[int, int, float]:
+    def _rank(o: BehaviorObservation) -> tuple[int, int, int, float]:
+        is_not_held = 0 if bool(getattr(o, "smoothed_held", False)) else 1
         is_model = 1 if o.classification_method == "model" else 0
         is_known = 1 if o.behavior != "UNKNOWN" else 0
-        return (is_model, is_known, o.confidence)
+        return (is_not_held, is_model, is_known, o.confidence)
 
     return candidate if _rank(candidate) > _rank(existing) else existing
 
@@ -108,6 +109,7 @@ def aggregate_welfare_features(
                 percent_of_observed_time=0.0,
                 observation_count=0,
                 reliable_observation_count=0,
+                alert_reliable_observation_count=0,
                 average_confidence=None,
                 longest_bout_seconds=0.0,
                 bout_count=0,
@@ -134,6 +136,7 @@ def aggregate_welfare_features(
             duplicate_observations_removed=duplicates_removed,
             invalid_observations_skipped=invalid_skipped,
             overlapping_intervals_collapsed=overlapping_collapsed,
+            smoothed_held_observations=0,
             model_based_observations=0,
             heuristic_observations=0,
             classification_methods_used=[],
@@ -144,13 +147,19 @@ def aggregate_welfare_features(
     dur_by_b: dict[BehaviorLabel, float] = {b: 0.0 for b in ALL_BEHAVIORS}
     count_by_b: dict[BehaviorLabel, int] = {b: 0 for b in ALL_BEHAVIORS}
     reliable_by_b: dict[BehaviorLabel, int] = {b: 0 for b in ALL_BEHAVIORS}
+    alert_reliable_by_b: dict[BehaviorLabel, int] = {b: 0 for b in ALL_BEHAVIORS}
     conf_sum_by_b: dict[BehaviorLabel, float] = {b: 0.0 for b in ALL_BEHAVIORS}
     bout_count_by_b: dict[BehaviorLabel, int] = {b: 0 for b in ALL_BEHAVIORS}
     longest_bout_by_b: dict[BehaviorLabel, float] = {b: 0.0 for b in ALL_BEHAVIORS}
 
+    def _welfare_label(o: BehaviorObservation) -> BehaviorLabel:
+        """Never let a temporally held smoothed label count as confirmed welfare evidence."""
+        return "UNKNOWN" if bool(getattr(o, "smoothed_held", False)) else o.behavior
+
     methods_used: set[ClassificationMethod] = set()
     model_obs_count = 0
     heuristic_obs_count = 0
+    smoothed_held_count = 0
     total_conf_sum = 0.0
     known_conf_sum = 0.0
     known_obs_count = 0
@@ -158,12 +167,18 @@ def aggregate_welfare_features(
     transition_count = 0
     distinct_intervals = 1
 
-    active_bout_label: BehaviorLabel = clean_obs[0].behavior
+    active_bout_label: BehaviorLabel = _welfare_label(clean_obs[0])
     active_bout_duration = 0.0
     bout_count_by_b[active_bout_label] += 1
 
     for idx, obs in enumerate(clean_obs):
-        b = obs.behavior
+        is_held = bool(getattr(obs, "smoothed_held", False))
+        if is_held:
+            smoothed_held_count += 1
+        # Held frames preserve display continuity in BehaviorTimeline/overlay,
+        # but count strictly as UNKNOWN for welfare evidence, durations, bouts,
+        # known percentage, confidence, and alert eligibility.
+        b: BehaviorLabel = _welfare_label(obs)
         count_by_b[b] += 1
         conf_sum_by_b[b] += obs.confidence
         total_conf_sum += obs.confidence
@@ -180,17 +195,24 @@ def aggregate_welfare_features(
             and obs.confidence >= config.min_average_confidence
             and obs.evidence_quality != "insufficient"
         )
+        is_alert_reliable = (
+            is_reliable
+            and obs.confidence >= config.alert_min_confidence
+        )
         if is_known:
             known_obs_count += 1
             known_conf_sum += obs.confidence
         if is_reliable:
             reliable_obs_count += 1
             reliable_by_b[b] += 1
+        if is_alert_reliable:
+            alert_reliable_by_b[b] += 1
 
         if idx == 0:
             continue
 
         prev = clean_obs[idx - 1]
+        prev_b = _welfare_label(prev)
         dt = obs.timestamp_seconds - prev.timestamp_seconds
         if dt <= 0.0:
             overlapping_collapsed += 1
@@ -207,18 +229,18 @@ def aggregate_welfare_features(
             bout_count_by_b[b] += 1
             continue
 
-        # Attribute elapsed interval strictly to the outgoing observed state (no double-count)
-        dur_by_b[prev.behavior] += dt
+        # Attribute elapsed interval strictly to the outgoing welfare-eligible state
+        dur_by_b[prev_b] += dt
 
         if b == active_bout_label:
             active_bout_duration += dt
         else:
-            if prev.behavior == active_bout_label:
+            if prev_b == active_bout_label:
                 active_bout_duration += dt
             longest_bout_by_b[active_bout_label] = max(
                 longest_bout_by_b[active_bout_label], active_bout_duration
             )
-            if prev.behavior != "UNKNOWN" and b != "UNKNOWN":
+            if prev_b != "UNKNOWN" and b != "UNKNOWN":
                 transition_count += 1
             active_bout_label = b
             active_bout_duration = 0.0
@@ -249,6 +271,7 @@ def aggregate_welfare_features(
             percent_of_observed_time=pct,
             observation_count=cnt,
             reliable_observation_count=reliable_by_b[b],
+            alert_reliable_observation_count=alert_reliable_by_b[b],
             average_confidence=round(conf_sum_by_b[b] / cnt, 4) if cnt > 0 else None,
             longest_bout_seconds=round(longest_bout_by_b[b], 4),
             bout_count=bout_count_by_b[b],
@@ -282,6 +305,7 @@ def aggregate_welfare_features(
         duplicate_observations_removed=duplicates_removed,
         invalid_observations_skipped=invalid_skipped,
         overlapping_intervals_collapsed=overlapping_collapsed,
+        smoothed_held_observations=smoothed_held_count,
         model_based_observations=model_obs_count,
         heuristic_observations=heuristic_obs_count,
         classification_methods_used=sorted(methods_used),

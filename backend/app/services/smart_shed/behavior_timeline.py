@@ -76,8 +76,11 @@ def build_behavior_timelines_and_analytics(
             methods_global.add(seg.classification_method)
 
         for obs in track_obs:
-            conf_sums[obs.behavior] += obs.confidence
-            conf_counts[obs.behavior] += 1
+            # Exclude temporally held frames whose raw label disagreed with `obs.behavior`
+            # so per-behaviour confidence averages reflect matching predictions only.
+            if not getattr(obs, "smoothed_held", False):
+                conf_sums[obs.behavior] += obs.confidence
+                conf_counts[obs.behavior] += 1
             track_methods.add(obs.classification_method)
             methods_global.add(obs.classification_method)
 

@@ -80,6 +80,11 @@ class BehaviorAggregate(BaseModel):
     percent_of_observed_time: float = Field(..., ge=0.0, le=100.0)
     observation_count: int = Field(..., ge=0)
     reliable_observation_count: int = Field(..., ge=0)
+    alert_reliable_observation_count: int = Field(
+        default=0,
+        ge=0,
+        description="Non-held, non-insufficient observations meeting `alert_min_confidence`.",
+    )
     average_confidence: float | None = Field(default=None, ge=0.0, le=1.0)
     longest_bout_seconds: float = Field(..., ge=0.0)
     bout_count: int = Field(..., ge=0)
@@ -106,6 +111,11 @@ class WelfareFeatureSummary(BaseModel):
     duplicate_observations_removed: int = Field(..., ge=0)
     invalid_observations_skipped: int = Field(..., ge=0)
     overlapping_intervals_collapsed: int = Field(..., ge=0)
+    smoothed_held_observations: int = Field(
+        default=0,
+        ge=0,
+        description="Temporally held observations treated as UNKNOWN for welfare evidence integrity.",
+    )
     model_based_observations: int = Field(..., ge=0)
     heuristic_observations: int = Field(..., ge=0)
     classification_methods_used: list[ClassificationMethod] = Field(default_factory=list)
