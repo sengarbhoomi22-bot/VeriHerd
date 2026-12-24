@@ -21,7 +21,7 @@ from app.schemas.smart_shed import (
     SmartShedBehaviorsResponse,
     SmartShedJobResponse,
 )
-from app.schemas.welfare import WelfareAssessmentConfig
+from app.schemas.smart_shed_welfare import WelfareAssessmentConfig
 from app.services.smart_shed import (
     LocalVideoStorage,
     SmartShedJobManager,

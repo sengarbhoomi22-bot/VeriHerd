@@ -16,7 +16,7 @@ from app.schemas.smart_shed import (
     SmartShedBehaviorsResponse,
     SmartShedJobResponse,
 )
-from app.schemas.welfare import WelfareAssessmentConfig
+from app.schemas.smart_shed_welfare import WelfareAssessmentConfig
 from app.services.smart_shed.behavior_classifier import BehaviorPrediction
 from app.services.smart_shed.behavior_timeline import build_behavior_timelines_and_analytics
 from app.services.smart_shed.behavior_tracker import TemporalBehaviorTracker

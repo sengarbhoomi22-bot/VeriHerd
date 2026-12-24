@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from app.schemas.smart_shed import EvidenceQuality
-from app.schemas.welfare import (
+from app.schemas.smart_shed_welfare import (
     WelfareAssessmentConfig,
     WelfareEvidenceEvaluation,
     WelfareFeatureSummary,

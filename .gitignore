@@ -47,6 +47,8 @@ pnpm-debug.log*
 
 # Generated reports / temporary artifacts
 *.pdf
+!docs/master_blueprint.pdf
+!docs/phase_1_backend_implementation_plan.pdf
 tmp/
 temp/
 

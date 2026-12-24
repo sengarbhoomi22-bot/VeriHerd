@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from app.schemas.welfare import (
+from app.schemas.smart_shed_welfare import (
     WelfareAssessmentStatus,
     WelfareEvidenceEvaluation,
     WelfareFeatureSummary,

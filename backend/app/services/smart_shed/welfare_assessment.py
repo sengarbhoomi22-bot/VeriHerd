@@ -18,7 +18,7 @@ from typing import Sequence
 
 from app.core.config import Settings
 from app.schemas.smart_shed import BehaviorObservation, EvidenceQuality
-from app.schemas.welfare import (
+from app.schemas.smart_shed_welfare import (
     AnimalWelfareAssessment,
     JobWelfareAssessmentResponse,
     WelfareAnalyticsResponse,

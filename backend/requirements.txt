@@ -14,8 +14,5 @@ alembic>=1.13.0,<2.0.0
 
 # Planned authentication, storage, and PDF generation stack
 supabase>=2.5.0,<3.0.0
+PyJWT[crypto]>=2.9.0,<3.0.0
 reportlab>=4.2.0,<5.0.0
-
-# Testing
-pytest>=8.2.0,<9.0.0
-httpx>=0.27.0,<1.0.0

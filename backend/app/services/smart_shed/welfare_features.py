@@ -6,7 +6,7 @@ import math
 from typing import Any, Sequence
 
 from app.schemas.smart_shed import BehaviorLabel, BehaviorObservation, ClassificationMethod
-from app.schemas.welfare import (
+from app.schemas.smart_shed_welfare import (
     BehaviorAggregate,
     ObservationWindow,
     WelfareAssessmentConfig,

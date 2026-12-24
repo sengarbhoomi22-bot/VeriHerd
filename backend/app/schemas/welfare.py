@@ -1,235 +1,134 @@
-"""Pydantic v2 schemas for Phase 2 Task 6: Evidence-Based Welfare Assessment Engine."""
+"""Pydantic schemas for configurable welfare rule versions and farm tier snapshots."""
 
-from __future__ import annotations
+from datetime import date, datetime
+from decimal import Decimal
+from typing import Any, Literal
+import uuid
 
-from datetime import datetime
-from typing import Literal
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from pydantic import BaseModel, ConfigDict, Field
-
-from app.schemas.smart_shed import BehaviorLabel, ClassificationMethod, EvidenceQuality
-
-WelfareAssessmentStatus = Literal[
-    "INSUFFICIENT_EVIDENCE",
-    "OBSERVATIONS_AVAILABLE",
-    "ATTENTION_REQUIRED",
-]
-
-IndicatorStatus = Literal[
-    "within_observed_norm",
-    "monitor",
-    "attention_required",
-    "unavailable",
-]
-
-WelfareIndicatorName = Literal[
-    "resting_pattern",
-    "movement_pattern",
-    "feeding_activity",
-    "drinking_activity",
-    "inactivity",
-    "observation_reliability",
+WelfareRuleStatus = Literal["draft", "approved", "retired"]
+WelfareTierLabel = Literal[
+    "gold",
+    "silver",
+    "bronze",
+    "needs_support",
+    "not_verified",
 ]
 
 
-class WelfareAssessmentConfig(BaseModel):
-    """Explicit, configurable thresholds driving deterministic welfare evaluation."""
+def _strip_required(value: str) -> str:
+    cleaned = value.strip()
+    if not cleaned:
+        raise ValueError("Value must not be empty or whitespace.")
+    return cleaned
+
+
+class WelfareRuleVersionCreate(BaseModel):
+    """Draft welfare rule specification (no hardcoded weights or cutoffs)."""
 
     model_config = ConfigDict(extra="forbid")
 
-    min_observation_duration_seconds: float = Field(default=15.0, ge=1.0)
-    min_known_behavior_percent: float = Field(default=60.0, ge=10.0, le=100.0)
-    min_average_confidence: float = Field(default=0.50, gt=0.0, le=1.0)
-    min_observation_count: int = Field(default=10, ge=1)
-    max_gap_seconds: float = Field(default=2.0, gt=0.0)
-    attention_lying_bout_seconds: float = Field(default=300.0, ge=5.0)
-    attention_inactive_seconds: float = Field(default=180.0, ge=5.0)
-    alert_min_confidence: float = Field(default=0.65, gt=0.0, le=1.0)
-    alert_min_reliable_observations: int = Field(default=3, ge=1)
-    scoring_enabled: bool = False
-    score_weights: dict[str, float] = Field(
-        default_factory=lambda: {
-            "resting_pattern": 0.25,
-            "movement_pattern": 0.20,
-            "feeding_activity": 0.25,
-            "drinking_activity": 0.15,
-            "inactivity": 0.15,
-        }
-    )
+    version_code: str = Field(min_length=1, max_length=64)
+    name: str = Field(min_length=1, max_length=160)
+    active_principles: list[str] = Field(min_length=1)
+    deferred_principles: list[str] = Field(default_factory=list)
+    rule_config: dict[str, Any] = Field(default_factory=dict)
+    effective_from: date | None = None
+    effective_to: date | None = None
+
+    _v_code = field_validator("version_code")(_strip_required)
+    _v_name = field_validator("name")(_strip_required)
+
+    @model_validator(mode="after")
+    def validate_dates(self) -> "WelfareRuleVersionCreate":
+        if (
+            self.effective_from is not None
+            and self.effective_to is not None
+            and self.effective_to < self.effective_from
+        ):
+            raise ValueError("effective_to cannot precede effective_from.")
+        return self
 
 
-class ObservationWindow(BaseModel):
-    """Start/end bounds of the evaluated video-time observation window."""
+class WelfareRuleVersionResponse(BaseModel):
+    """Welfare rule version response payload."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(from_attributes=True)
 
-    requested_start_seconds: float | None = Field(default=None, ge=0.0)
-    requested_end_seconds: float | None = Field(default=None, ge=0.0)
-    actual_first_timestamp_seconds: float | None = Field(default=None, ge=0.0)
-    actual_last_timestamp_seconds: float | None = Field(default=None, ge=0.0)
-    span_seconds: float = Field(default=0.0, ge=0.0)
-
-
-class BehaviorAggregate(BaseModel):
-    """Aggregated non-overlapping duration and confidence for one behaviour label."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    behavior: BehaviorLabel
-    duration_seconds: float = Field(..., ge=0.0)
-    percent_of_observed_time: float = Field(..., ge=0.0, le=100.0)
-    observation_count: int = Field(..., ge=0)
-    reliable_observation_count: int = Field(..., ge=0)
-    alert_reliable_observation_count: int = Field(
-        default=0,
-        ge=0,
-        description="Non-held, non-insufficient observations meeting `alert_min_confidence`.",
-    )
-    average_confidence: float | None = Field(default=None, ge=0.0, le=1.0)
-    longest_bout_seconds: float = Field(..., ge=0.0)
-    bout_count: int = Field(..., ge=0)
+    id: uuid.UUID
+    version_code: str
+    name: str
+    status: WelfareRuleStatus
+    active_principles: list[str]
+    deferred_principles: list[str]
+    rule_config: dict[str, Any]
+    approved_by_user_id: uuid.UUID | None
+    approved_at: datetime | None
+    effective_from: date | None
+    effective_to: date | None
+    created_at: datetime
+    updated_at: datetime
 
 
-class WelfareFeatureSummary(BaseModel):
-    """Clean, deduplicated, non-overlapping feature summary for one temporary track ID."""
+class WelfareRuleVersionListResponse(BaseModel):
+    """Paginated list of welfare rule versions."""
+
+    items: list[WelfareRuleVersionResponse]
+    total: int
+    limit: int
+    offset: int
+
+
+class WelfareTierCalculateRequest(BaseModel):
+    """Request to compute an immutable welfare snapshot for a farm."""
 
     model_config = ConfigDict(extra="forbid")
 
-    track_id: int = Field(..., ge=0)
-    window: ObservationWindow
-    total_observed_duration_seconds: float = Field(..., ge=0.0)
-    known_behavior_duration_seconds: float = Field(..., ge=0.0)
-    unknown_duration_seconds: float = Field(..., ge=0.0)
-    known_behavior_percent: float = Field(..., ge=0.0, le=100.0)
-    unknown_observation_count: int = Field(..., ge=0)
-    total_observations: int = Field(..., ge=0)
-    reliable_observations: int = Field(..., ge=0)
-    average_confidence: float | None = Field(default=None, ge=0.0, le=1.0)
-    known_average_confidence: float | None = Field(default=None, ge=0.0, le=1.0)
-    transition_count: int = Field(..., ge=0)
-    distinct_observation_intervals: int = Field(..., ge=0)
-    duplicate_observations_removed: int = Field(..., ge=0)
-    invalid_observations_skipped: int = Field(..., ge=0)
-    overlapping_intervals_collapsed: int = Field(..., ge=0)
-    smoothed_held_observations: int = Field(
-        default=0,
-        ge=0,
-        description="Temporally held observations treated as UNKNOWN for welfare evidence integrity.",
-    )
-    model_based_observations: int = Field(..., ge=0)
-    heuristic_observations: int = Field(..., ge=0)
-    classification_methods_used: list[ClassificationMethod] = Field(default_factory=list)
-    by_behavior: dict[BehaviorLabel, BehaviorAggregate]
+    rule_version_id: uuid.UUID
+    period_start: date
+    period_end: date
+    reproductive_health_score: Decimal | None = Field(default=None, ge=0, le=100)
+    indicator_inputs: dict[str, Any] = Field(default_factory=dict)
+    confidence_score: Decimal | None = Field(default=None, ge=0, le=1)
+    confidence_breakdown: dict[str, Any] | None = None
+    critical_floor_breached: bool = False
+    reasons: list[str] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def validate_period(self) -> "WelfareTierCalculateRequest":
+        if self.period_end < self.period_start:
+            raise ValueError("period_end cannot precede period_start.")
+        return self
 
 
-class WelfareEvidenceEvaluation(BaseModel):
-    """Explicit evaluation of evidence completeness, reliability, and alert eligibility."""
+class WelfareTierResponse(BaseModel):
+    """Immutable periodic welfare snapshot response payload."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(from_attributes=True)
 
-    evidence_quality: EvidenceQuality
-    is_sufficient_for_assessment: bool
-    is_sufficient_for_alert: bool
-    completeness_ratio: float = Field(..., ge=0.0, le=1.0)
-    insufficiency_reasons: list[str] = Field(default_factory=list)
-    quality_warnings: list[str] = Field(default_factory=list)
-    classification_methods_used: list[ClassificationMethod] = Field(default_factory=list)
-
-
-class WelfareIndicatorResult(BaseModel):
-    """One explainable welfare monitoring indicator (kept distinct from overall status)."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    indicator: WelfareIndicatorName
-    display_name: str
-    status: IndicatorStatus
-    available: bool
-    score: float | None = Field(
-        default=None,
-        ge=0.0,
-        le=100.0,
-        description="Null whenever scoring is disabled or evidence is insufficient.",
-    )
-    weight: float | None = Field(default=None, ge=0.0, le=1.0)
-    observed_duration_seconds: float | None = Field(default=None, ge=0.0)
-    observed_percent: float | None = Field(default=None, ge=0.0, le=100.0)
-    longest_bout_seconds: float | None = Field(default=None, ge=0.0)
-    evidence_summary: str
-    explanation: str
+    id: uuid.UUID
+    farm_id: uuid.UUID
+    rule_version_id: uuid.UUID
+    period_start: date
+    period_end: date
+    tier: WelfareTierLabel
+    principle_scores: dict[str, Any]
+    indicator_inputs: dict[str, Any]
+    confidence_score: Decimal | None
+    confidence_breakdown: dict[str, Any] | None
+    reasons: list[str]
+    critical_floor_breached: bool
+    calculated_at: datetime
+    calculated_by_user_id: uuid.UUID | None
+    verified_by_user_id: uuid.UUID | None
+    verified_at: datetime | None
 
 
-class AnimalWelfareAssessment(BaseModel):
-    """Complete explainable welfare assessment for one temporary animal track ID."""
+class WelfareTierListResponse(BaseModel):
+    """Paginated list of farm welfare tier snapshots."""
 
-    model_config = ConfigDict(extra="forbid")
-
-    job_id: str
-    video_id: str
-    track_id: int = Field(..., ge=0)
-    assessed_at: datetime
-    status: WelfareAssessmentStatus
-    scoring_enabled: bool = False
-    provisional_score: float | None = Field(
-        default=None,
-        ge=0.0,
-        le=100.0,
-        description=(
-            "Disabled (null) by default and ALWAYS null when status is "
-            "INSUFFICIENT_EVIDENCE. Not a scientifically validated welfare score."
-        ),
-    )
-    scoring_note: str
-    window: ObservationWindow
-    total_observed_duration_seconds: float = Field(..., ge=0.0)
-    known_behavior_percent: float = Field(..., ge=0.0, le=100.0)
-    behavior_breakdown: dict[BehaviorLabel, BehaviorAggregate]
-    evidence: WelfareEvidenceEvaluation
-    indicators: list[WelfareIndicatorResult]
-    potential_concerns: list[str] = Field(default_factory=list)
-    insufficiency_reasons: list[str] = Field(default_factory=list)
-    explanation: str
-    recommended_action: str
-    limitations: list[str] = Field(default_factory=list)
-    identity_note: str = (
-        "Temporary video-specific tracking ID only — not a permanent animal identity. "
-        "Monitoring and decision-support output, not a veterinary diagnosis."
-    )
-
-
-class JobWelfareAssessmentResponse(BaseModel):
-    """Welfare assessments for all temporary animal tracks within one processing job."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    job_id: str
-    video_id: str
-    assessed_at: datetime
-    total_tracks_assessed: int = Field(..., ge=0)
-    status_counts: dict[WelfareAssessmentStatus, int]
-    scoring_enabled: bool = False
-    assessments: list[AnimalWelfareAssessment] = Field(default_factory=list)
-    note: str = (
-        "Task 5 behaviour classifications are not yet fully validated against labeled "
-        "cattle ground truth. Absence of evidence is always reported as INSUFFICIENT_EVIDENCE."
-    )
-
-
-class WelfareAnalyticsResponse(BaseModel):
-    """Aggregate welfare assessment analytics across completed jobs (or a single job)."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    generated_at: datetime
-    scope_job_id: str | None = None
-    total_jobs_evaluated: int = Field(..., ge=0)
-    total_tracks_assessed: int = Field(..., ge=0)
-    status_counts: dict[WelfareAssessmentStatus, int]
-    evidence_quality_counts: dict[EvidenceQuality, int]
-    average_known_behavior_percent: float | None = Field(default=None, ge=0.0, le=100.0)
-    scoring_enabled: bool = False
-    top_insufficiency_reasons: list[str] = Field(default_factory=list)
-    disclaimer: str = (
-        "Aggregate monitoring summary across temporary video-specific tracks. "
-        "Not a veterinary diagnosis or farm cruelty finding."
-    )
+    items: list[WelfareTierResponse]
+    total: int
+    limit: int
+    offset: int
