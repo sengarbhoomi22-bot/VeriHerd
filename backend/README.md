@@ -300,6 +300,100 @@ Run the reproducible reliability audit (writes `backend/models/task7_reliability
 ### Future Requirement to Enable `FEEDING` / `DRINKING`
 Collect shed CCTV clips across **multiple Indian dairy barns, cameras, and cattle/buffalo breeds** with: (1) camera, cow, and recording-session IDs for leak-free grouped splits, (2) explicit **hard negatives** (`standing-at-feed-bunk-not-feeding`, `standing-at-water-trough-not-drinking`), (3) head/muzzle visibility and interaction annotations (plus feed-bunk/trough polygons), and (4) minimum temporal bout evaluation with `UNKNOWN` abstention when heads are occluded.
 
+## Reproductive Health Monitoring: Feasibility Assessment
+
+> **Core conclusion `[Proposed design decision]`:** **Do NOT enable CCTV-only reproductive or estrus alerts on VeriHerd.** Existing Smart Shed code supports short-clip `LYING`/`STANDING` posture monitoring with temporary tracking IDs only. CCTV cannot confirm pregnancy, infertility, conception, abortion, uterine infection, or reproductive disorders, and must never trigger automated breeding or hormonal-treatment recommendations.
+
+### 1. Problem and Potential Value
+- Timely detection of estrus (heat) and accurate lifetime reproductive records reduce missed breeding windows, delayed calving intervals, and unnecessary interventions. `[Established evidence]`
+- In high-producing dairy cattle, traditional visual observation misses a substantial share of ovulations (e.g., only `56%` of ovulating lactating Holsteins observed standing during four 30-min/day checks; Mayo et al., 2019). `[Established evidence]`
+- In water buffaloes (*Bubalus bubalis*), field estrus detection is severely limited by weak or nocturnal expression, seasonal effects, and silent estrus (Ravinder et al., 2016; Shashikumar et al., 2018). `[Established evidence]`
+
+### 2. Observable Behaviour Evidence
+- **Standing-to-be-mounted (primary visual sign in cattle):** Requires an unobstructed side or diagonal-overhead view showing both animals' spines and weight-bearing stance. Single events are insufficient; social dominance, crowding, or slippery footing can cause false positives. `[Established evidence]`
+- **Active mounting attempts:** Lower specificity than standing-to-be-mounted; frequently reflects dominance or crowding. `[Established evidence]`
+- **Elevated walking / restlessness & altered lying time:** Nonspecific secondary indicators that require a **multi-day baseline for the exact same animal**. Even across commercial leg sensors on the same cows, Mayo et al. (2019) observed opposite daily lying-time shifts on estrus day (`−24.6%` IceQube vs `+15.5%` AfiAct Pedometer Plus vs `+33.1%` Track a Cow). `[Established evidence]`
+- **Chin-resting / trailing / sniffing:** Supportive secondary social cues only; low standalone specificity. `[Limited research evidence]`
+- **Cervical mucus, vulvar swelling, vocalization:** Not reliably observable via standard shed CCTV; dark skin pigmentation in buffaloes further reduces visual visibility. `[Established evidence]`
+- **Tethered housing & buffalo silent heat:** Tethering physically prevents mounting, walking, and social interactions. Homosexual mounting is uncommon in buffaloes without a teaser bull. `[Established evidence]`
+
+### 3. Verified Research Findings
+- **Mayo et al. (2019), *J. Dairy Sci.* 102(3):2645–2656** (`n=109` synchronized lactating Holstein cows; reference standard: blood plasma progesterone): Only **`56%`** of ovulating cows were observed standing visually (4×30 min/day). Commercial precision dairy monitoring technologies showed **`+69%` to `+170%`** activity/motion increases and **`−2%` to `−16%`** rumination-time decreases on estrus day; reticulorumen, vaginal, and ear-skin temperatures did not differ significantly. Four of six alert-reporting systems detected **`15%–35%` more cows** than 4×/day visual checks. `[Established evidence]`
+- **Chanvallon et al. (2014), *Theriogenology* 82(5):734–741** (`n=63` lactating Holstein cows, `179` estrus periods; reference standard: twice-weekly milk progesterone): **Sensitivity / PPV** were **`71% / 71%`** (Afitag pedometer), **`62% / 84%`** (Heatime-RuminAct), **`61% / 67%`** (HeatPhone algo 1), and **`62% / 87%`** (HeatPhone algo 2). Performance was significantly poorer at first postpartum ovulation than subsequent ovulations (`P < 0.05`). Note: **sensitivity** and **PPV** are distinct from overall accuracy or vendor headline rates. `[Established evidence]`
+- **Bretzinger et al. (2024), *Animals* 14(21):3145** (`n=852` lactating Holstein cows across 4 commercial herds; reference standard: blood progesterone `> 1.0 ng/mL`): Evaluated four wearable systems for **identifying anovulatory cows in early lactation (7–60 DIM)** via absence of estrus alerts (distinct from single-cycle estrus-event detection). Performance varied widely across systems — Smartbow (`acc=77.6%`, `Se=26.8%`, `Sp=89.3%`, `PPV=36.7%`), Heatime (`acc=79.2%`, `Se=63.6%`, `Sp=83.6%`, `PPV=52.8%`), DelPro (`acc=47.2%`, `Se=78.8%`, `Sp=41.5%`, `PPV=19.5%`), CowManager (`acc=80.5%`, `Se=23.7%`, `Sp=92.7%`, `PPV=39.1%`). `[Established evidence]`
+- **Iqbal et al. (2021), *Animals* 11(9):2724** (`n=48` grazing dairy cows, 36 days): Validated **AfiCollar** accelerometer collar *behaviour time budgets* (not estrus alerts) against visual observation: grazing `r = 0.91`, `CCC = 0.71`, `R² = 0.83`; rumination `r = 0.89`, `CCC = 0.80`, `R² = 0.78`. `[Established evidence]`
+- **Roelofs et al. (2017), *Theriogenology* 93:12–15** (`56` pasture cows / `95` estrus periods; `65` indoor cows / `138` estrus periods vs milk progesterone): Found no overall sensitivity, PPV, or specificity difference between pasture and indoor periods for Nedap Smarttag Leg and Neck. `[Established evidence]`
+- **Arıkan et al. (2023), *Sensors* 23(24):9795** (cascade YOLOv5 mounting + ROI + cow ID study): Measured **frame-level mounting detection** (not physiological estrus detection), reporting `99%` mounting-behaviour detection accuracy, `98%` ROI accuracy, and `94%` mounting-couple detection accuracy. **Caveat:** Mounting detection ≠ estrus detection; controlled vision setup, **not** sensitivity/specificity against progesterone or multi-farm Indian shed CCTV. `[Limited research evidence]`
+- **Bruinjé et al. (2025), *JDS Communications* 6(2):267–271** (`158,961` in-line milk progesterone records from DeLaval Herd Navigator, `4,353` AI events): Among nonpregnant cows, `85%` returned to estrus before day 30 post-AI (`5%` by d 17, `64%` d 18–24, `16%` d 25–30, `15%` d 31–55). Demonstrates biological confirmation power beyond CCTV. `[Established evidence]`
+- **Ravinder et al. (2016), *Theriogenology* 86(5):1147–1155** (`n=8` Murrah buffaloes, 450 saliva samples; saliva-ferning study) & **Shashikumar et al. (2018), *Theriogenology* 110:52–60** (`n=19` buffaloes, 38 cycles; salivary-proteomics study): Background sections of these abstracts cite `~50%` undetected field estrus events and `29%` silent-estrus incidence in buffaloes (background literature figures, not measured outcomes of those small biochemical trials). *(A broader unverified `15%–73%` secondary range from earlier drafts remains excluded pending a primary pooled DOI.)* `[Limited research evidence]`
+
+### 4. Dataset Availability and Licences
+No verified, publicly downloadable **multi-farm Indian cattle/buffalo estrus video dataset** with permanent IDs, camera/session splits, and non-estrus dominance hard negatives currently exists.
+- **`MOUNT-Cattle`** (Hugging Face: `eelianafang/MOUNT-Cattle`, *FSMC-Pose*, `arXiv:2603.16596`, CVPR 2026 Findings) — Hugging Face YAML metadata lists **`mit`**, **but** the dataset README still contains the unfilled placeholder *"Please specify the dataset license here"*, the `FSMC-Pose` code repo carries `Apache-2.0`, and the Hugging Face archive bundles `NWAFU-Cattle` images without verified upstream image-redistribution permissions. **Commercial use is therefore UNVERIFIED.** Verified contents via HF API: `4,292` files, `1,176` mounting instances, COCO bounding boxes + 16 skeletal keypoints, train/val/test JSONL splits. **Limitations:** Still-image mounting-pose dataset (not estrus-event video); permanent cow IDs, farm/camera/session metadata, non-estrus crowding hard negatives, nighttime IR coverage, and Indian breeds/buffaloes are **not verified**. **Suitability:** Reference for future mounting-*posture* research prototyping only, **not** commercial training or estrus validation. `[Limited research evidence]`
+- **`Cow-YOLO` dataset** (cited in Li et al., 2024, `10.25165/j.ijabe.20241703.8153`) — public download and licence **not verified** during this audit.
+- **Local `CowAnalysis_Dataset.zip`** (`10.5281/zenodo.20426189`, CC BY 4.0) — `LYING`/`STANDING` only (`0` mounting/estrus labels).
+- **Local `CattleBehaviours6.zip`** (`10.5281/zenodo.23064957`, CC BY 4.0) — 6 indoor classes (`feeding`, `drinking`, grooming, ruminating); `0` mounting/estrus labels.
+- **Public buffalo mounting/estrus CCTV dataset:** None verified as publicly downloadable with clear commercial licence.
+
+### 5. Comparison of Monitoring Approaches
+| Approach | Sensing Technology | What It Measures | Evidence / Caveat |
+|---|---|---|---|
+| **Manual visual observation** | Human eyes | Standing heat, mounting, mucus, restlessness | `[Established evidence]` High specificity when standing heat is directly seen, but low detection rate (`56%` of ovulating Holsteins in Mayo et al., 2019); labour-heavy; misses nocturnal heats. |
+| **CCTV / computer vision** | Fixed RGB/IR cameras | Mounting-like overlap, posture, group alley movement | `[Limited research evidence]` Vulnerable to occlusion, crowding, IR night degradation, dominance false positives, tethered housing, and missing permanent cow ID. |
+| **Activity collars / pedometers** | Wearable 3-axis accelerometers (*e.g., Nedap SmartTag, AfiAct, SenseHub/SCR*) | 24/7 motion/step counts & lying shifts | `[Established evidence]` **Wearable sensors — NOT CCTV.** Real-world sensitivity `~61–71%` (Chanvallon et al., 2014) up to `15–35%` more cows than 4×/day visual checks (Mayo et al., 2019). |
+| **Rumination monitoring** | Neck/ear accelerometers or microphones | Daily chewing/rumination minutes | `[Established evidence]` Correlates well with VO (`r=0.89`, Iqbal et al., 2021); drops `−2%` to `−16%` on estrus day (Mayo et al., 2019). |
+| **Combined sensor systems** | Activity + rumination ± in-line milk P4 (*e.g., SenseHub, Afimilk, DeLaval DelPro / Herd Navigator*) | Multi-signal estrus/cyclicity alerts | `[Established evidence]` Strongest automated alert evidence — *vendor brochures often quote best-case herds `[Vendor-reported claims]`*; independent trials still show variation across herds (Bretzinger et al., 2024). |
+| **Veterinary exam & records** | Palpation, ultrasound, blood/milk progesterone (P4) | Actual ovulation, pregnancy, cysts, infection | `[Established evidence]` Clinical reference standard. Required to confirm pregnancy, infertility, abortion, or prescribe treatment. |
+
+### 6. Current Architecture Capabilities and Gaps
+Verified directly against `backend/app/`:
+- **Implemented (currently active):** `detector.py` (COCO `yolo11n.pt` class `cow` + temporary ByteTrack IDs), `behavior_classifier.py` (`LYING`/`STANDING` via `cattle_posture_best.pt` on 2 fixed UK viewpoints, heuristic fallback), `behavior_tracker.py` & `behavior_timeline.py` (per-track smoothing, `smoothed_held` isolation), `welfare_assessment.py` (evidence-quality gates, `INSUFFICIENT_EVIDENCE`, scoring disabled), `jobs.py` & `storage.py` (local JSON job store, `SMART_SHED_MAX_DURATION_SECONDS=300`), 12 `/api/v1/smart-shed/*` routes. **Zero reproductive/estrus features are implemented or enabled.**
+- **Not implemented (verified empty scaffolding / proposed only):** `backend/app/models/__init__.py`, `backend/app/repositories/__init__.py`, and `backend/app/db/base.py` contain **no ORM tables or animal-identity models**; Sections 7, 9, and 10 below describe **proposed future design**, not existing code.
+- **Gaps blocking reproductive monitoring:**
+  1. No permanent animal identity anywhere in the backend (ByteTrack IDs reset per video job).
+  2. No multi-day per-animal baseline storage (max 300s local JSON clips).
+  3. No mounting, chin-resting, or cow-to-cow interaction model/labels (`LYING`/`STANDING` only).
+  4. No night/IR validation or buffalo detection class (`cow` only).
+  5. CPU-only prototype (`~2.8–3.9 FPS` standalone — not 24/7 real-time).
+
+### 7. Proposed Responsible Feature Scope `[Proposed design decision]`
+**Future-only descriptive reproductive-behaviour observation log** (not enabled today):
+- Records *observed events only* (timestamps, video/frame reference, visibility quality, confidence, temporary vs verified-permanent ID link).
+- Explicitly distinguishes `UNKNOWN` / occluded / missing footage from *"no event observed"*.
+- Requires **verified permanent animal identity** before any longitudinal comparison across sessions.
+- Requires human or veterinary review before any action; **never** recommends AI timing, hormonal protocols, or diagnoses.
+
+### 8. Ethical, Technical, and Operational Risks
+- False positives could lead to mistimed AI, unnecessary hormonal treatments, or animal stress/injury.
+- Treating temporary ByteTrack IDs as permanent identities corrupts lifetime reproductive histories.
+- Misinterpreting tethered animals or silent-heat buffaloes as "not cycling" risks improper culling or treatment.
+- Crowding/night/IR occlusions silently produce missing detections unless explicitly surfaced as `UNKNOWN`.
+
+### 9. Recommendation and Prerequisites `[Proposed design decision]`
+Keep **all CCTV reproductive/estrus alerts disabled**. Mandatory prerequisites before implementing even a descriptive observation log:
+1. Persistent database schema with **verified permanent animal ID** (RFID/ear-tag/collar or audited re-ID).
+2. Continuous multi-day time-series storage with per-animal baseline tracking (≥ 14–21 days).
+3. Multi-farm Indian cattle and buffalo CCTV validation dataset (day + IR night, free-stall vs tethered) with farm/camera/animal-grouped splits and non-estrus crowding/dominance hard negatives.
+4. Veterinary-reviewed UI copy prohibiting diagnostic or hormone-prescribing language.
+
+### 10. Data Collection and Validation Plan `[Proposed design decision]`
+- Capture continuous multi-view clips (incl. IR night) across ≥ 3–5 Indian dairy farms covering Gir/Sahiwal/HF-cross cattle and Murrah/Mehsana buffaloes.
+- Annotate `standing_to_be_mounted`, `mounting_attempt`, `chin_resting`, `non_estrus_social_crowding` (hard negative), `tethered_unobservable`, and `UNKNOWN` (occluded/low-light) with `farm_id`, `camera_id`, `session_id`, and verified `animal_id`.
+- Evaluate strictly with **farm/animal-grouped splits** against veterinary/progesterone reference standards, reporting **sensitivity, specificity, PPV, NPV, `UNKNOWN` coverage, and per-farm results separately**.
+
+### 11. Complete References
+1. Mayo, L. M., Silvia, W. J., Ray, D. L., Jones, B. W., Stone, A. E., Tsai, I. C., Clark, J. D., Bewley, J. M., & Heersche, G. Jr. (2019). *Automated estrous detection using multiple commercial precision dairy monitoring technologies in synchronized dairy cows.* Journal of Dairy Science, 102(3), 2645–2656. https://doi.org/10.3168/jds.2018-14738
+2. Chanvallon, A., Coyral-Castel, S., Gatien, J., Lamy, J.-M., Ribaud, D., et al. (2014). *Comparison of three devices for the automated detection of estrus in dairy cows.* Theriogenology, 82(5), 734–741. https://doi.org/10.1016/j.theriogenology.2014.06.010
+3. Bretzinger, L. F., Hölper, M., Tippenhauer, C. M., Plenio, J.-L., Madureira, A., et al. (2024). *Evaluation of Four Different Automated Activity Monitoring Systems to Identify Anovulatory Cows in Early Lactation.* Animals, 14(21), 3145. https://doi.org/10.3390/ani14213145
+4. Iqbal, M. W., Draganova, I., Morel, P. C. H., & Morris, S. T. (2021). *Validation of an Accelerometer Sensor-Based Collar for Monitoring Grazing and Rumination Behaviours in Grazing Dairy Cows.* Animals, 11(9), 2724. https://doi.org/10.3390/ani11092724
+5. Roelofs, J. B., Krijnen, C., & van Erp-van der Kooij, E. (2017). *The effect of housing condition on the performance of two types of activity meters to detect estrus in dairy cows.* Theriogenology, 93, 12–15. https://doi.org/10.1016/j.theriogenology.2017.01.037
+6. Bruinjé, T. C., Ambrose, D. J., & LeBlanc, S. J. (2025). *In-line milk progesterone monitoring as a tool for precision reproductive management.* JDS Communications, 6(2), 267–271. https://doi.org/10.3168/jdsc.2024-0649
+7. Arıkan, İ., Ayav, T., Seçkin, A. Ç., & Soygazi, F. (2023). *Estrus Detection and Dairy Cow Identification with Cascade Deep Learning for Augmented Reality-Ready Livestock Farming.* Sensors, 23(24), 9795. https://doi.org/10.3390/s23249795
+8. Li, D., Wang, J., Zhang, Z., Dai, B., Zhao, K., et al. (2024). *Cow-YOLO: Automatic cow mounting detection based on non-local CSPDarknet53 and multiscale neck.* Int. J. Agric. & Biol. Eng., 17(3), 193–202. https://doi.org/10.25165/j.ijabe.20241703.8153
+9. Ravinder, R., Kaipa, O., Baddela, V. S., Singhal Sinha, E., Singh, P., et al. (2016). *Saliva ferning, an unorthodox estrus detection method in water buffaloes (Bubalus bubalis).* Theriogenology, 86(5), 1147–1155. https://doi.org/10.1016/j.theriogenology.2016.04.004
+10. Shashikumar, N. G., Baithalu, R. K., Bathla, S., Ali, S. A., Rawat, P., et al. (2018). *Global proteomic analysis of water buffalo (Bubalus bubalis) saliva at different stages of estrous cycle using high throughput mass spectrometry.* Theriogenology, 110, 52–60. https://doi.org/10.1016/j.theriogenology.2017.12.046
+11. `MOUNT-Cattle` dataset / *FSMC-Pose* (2026, CVPR 2026 Findings; HF tag `mit`, README license placeholder, commercial use **unverified**). https://huggingface.co/datasets/eelianafang/MOUNT-Cattle | https://arxiv.org/abs/2603.16596
+
 ## Evidence-Based Welfare Assessment Engine (Task 6)
 
 > **Critical design principle:** VeriHerd never confuses **absence of evidence** with **evidence of poor welfare**. Animals with short, low-confidence, or mostly unknown observations always receive `INSUFFICIENT_EVIDENCE` with `provisional_score: null` — never an artificially low score. This is a monitoring and decision-support service, **not** a veterinary diagnostic tool.
