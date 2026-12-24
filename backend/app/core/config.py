@@ -28,6 +28,20 @@ class Settings(BaseSettings):
         SUPABASE_SERVICE_ROLE_KEY: Supabase privileged server key (backend-only).
         SUPABASE_JWT_SECRET: Secret used to verify Supabase-issued JWTs.
         SUPABASE_STORAGE_BUCKET: Default Supabase Storage bucket name for documents/media.
+        SMART_SHED_ENABLED: Feature flag enabling the Phase 2 Smart Shed video pipeline.
+        SMART_SHED_STORAGE_DIR: Local filesystem directory for uploaded videos and artifacts.
+        SMART_SHED_MAX_UPLOAD_MB: Maximum allowed uploaded video size in megabytes.
+        SMART_SHED_MAX_DURATION_SECONDS: Maximum allowed video duration in seconds.
+        SMART_SHED_ALLOWED_EXTENSIONS: Allowed video file extensions (JSON array or CSV).
+        SMART_SHED_MODEL_WEIGHTS: Path or model identifier for YOLO detection weights.
+        SMART_SHED_CONFIDENCE_THRESHOLD: Minimum detection confidence score (0.0–1.0].
+        SMART_SHED_IOU_THRESHOLD: IoU threshold for non-maximum suppression (0.0–1.0].
+        SMART_SHED_FRAME_STRIDE: Frame sampling interval (1 processes every frame).
+        SMART_SHED_TRACKER_CONFIG: ByteTrack tracker configuration file or preset name.
+        SMART_SHED_IMAGE_SIZE: Inference image size passed to YOLO (pixels).
+        SMART_SHED_DEVICE: Inference device ('auto', 'cpu', 'cuda', 'cuda:0', etc.).
+        SMART_SHED_TARGET_CLASSES: Allowed model class IDs (COCO 19 = cow by default).
+        SMART_SHED_PIPELINE_VERSION: Pipeline version tag recorded in processing summaries.
     """
 
     model_config = SettingsConfigDict(
@@ -62,6 +76,26 @@ class Settings(BaseSettings):
     SUPABASE_JWT_SECRET: str = ""
     SUPABASE_STORAGE_BUCKET: str = ""
 
+    # Phase 2 Smart Shed (recorded-video detection & tracking) configuration
+    SMART_SHED_ENABLED: bool = False
+    SMART_SHED_STORAGE_DIR: str = "data/smart_shed"
+    SMART_SHED_MAX_UPLOAD_MB: int = Field(default=100, ge=1)
+    SMART_SHED_MAX_DURATION_SECONDS: int = Field(default=300, ge=1)
+    SMART_SHED_ALLOWED_EXTENSIONS: Annotated[list[str], NoDecode] = Field(
+        default_factory=lambda: [".mp4", ".avi", ".mov", ".mkv"]
+    )
+    SMART_SHED_MODEL_WEIGHTS: str = "yolo11n.pt"
+    SMART_SHED_CONFIDENCE_THRESHOLD: float = Field(default=0.25, gt=0.0, le=1.0)
+    SMART_SHED_IOU_THRESHOLD: float = Field(default=0.45, gt=0.0, le=1.0)
+    SMART_SHED_FRAME_STRIDE: int = Field(default=1, ge=1)
+    SMART_SHED_TRACKER_CONFIG: str = "bytetrack.yaml"
+    SMART_SHED_IMAGE_SIZE: int = Field(default=640, ge=160)
+    SMART_SHED_DEVICE: str = "auto"
+    SMART_SHED_TARGET_CLASSES: Annotated[list[int], NoDecode] = Field(
+        default_factory=lambda: [19]
+    )
+    SMART_SHED_PIPELINE_VERSION: str = "0.2.0"
+
     @field_validator("ALLOWED_ORIGINS", mode="before")
     @classmethod
     def parse_allowed_origins(cls, value: object) -> list[str]:
@@ -80,6 +114,68 @@ class Settings(BaseSettings):
             return [origin.strip() for origin in raw.split(",") if origin.strip()]
 
         raise ValueError("ALLOWED_ORIGINS must be a list of URLs or a comma-separated string.")
+
+    @field_validator("SMART_SHED_ALLOWED_EXTENSIONS", mode="before")
+    @classmethod
+    def parse_smart_shed_allowed_extensions(cls, value: object) -> list[str]:
+        """Parse and normalize allowed video extensions from a list, JSON array, or CSV."""
+        if isinstance(value, list):
+            raw_items = [str(ext).strip() for ext in value if str(ext).strip()]
+        elif isinstance(value, str):
+            raw = value.strip()
+            if not raw:
+                return []
+            if raw.startswith("["):
+                parsed = json.loads(raw)
+                if not isinstance(parsed, list):
+                    raise ValueError(
+                        "SMART_SHED_ALLOWED_EXTENSIONS JSON value must be a list."
+                    )
+                raw_items = [str(ext).strip() for ext in parsed if str(ext).strip()]
+            else:
+                raw_items = [ext.strip() for ext in raw.split(",") if ext.strip()]
+        else:
+            raise ValueError(
+                "SMART_SHED_ALLOWED_EXTENSIONS must be a list or comma-separated string."
+            )
+
+        normalized: list[str] = []
+        for ext in raw_items:
+            lower = ext.lower()
+            normalized.append(lower if lower.startswith(".") else f".{lower}")
+        return normalized
+
+    @field_validator("SMART_SHED_TARGET_CLASSES", mode="before")
+    @classmethod
+    def parse_smart_shed_target_classes(cls, value: object) -> list[int]:
+        """Parse target model class IDs from a list, JSON array, or CSV string."""
+        if isinstance(value, list):
+            raw_items = value
+        elif isinstance(value, str):
+            raw = value.strip()
+            if not raw:
+                return []
+            if raw.startswith("["):
+                parsed = json.loads(raw)
+                if not isinstance(parsed, list):
+                    raise ValueError(
+                        "SMART_SHED_TARGET_CLASSES JSON value must be a list of integers."
+                    )
+                raw_items = parsed
+            else:
+                raw_items = [item.strip() for item in raw.split(",") if item.strip()]
+        else:
+            raise ValueError(
+                "SMART_SHED_TARGET_CLASSES must be a list or comma-separated integers."
+            )
+
+        classes: list[int] = []
+        for item in raw_items:
+            class_id = int(item)
+            if class_id < 0:
+                raise ValueError("Target class IDs must be non-negative integers.")
+            classes.append(class_id)
+        return classes
 
     @property
     def is_database_configured(self) -> bool:

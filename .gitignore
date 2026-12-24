@@ -12,6 +12,7 @@ pip-wheel-metadata/
 
 # Virtual environments
 .venv/
+backend/.venv/
 venv/
 env/
 ENV/
@@ -48,6 +49,15 @@ pnpm-debug.log*
 *.pdf
 tmp/
 temp/
+
+# Smart Shed local video storage, model weights, and generated artifacts
+backend/data/
+*.pt
+backend/**/*.mp4
+backend/**/*.avi
+backend/**/*.mov
+backend/**/*.mkv
+backend/**/*.webm
 
 # IDEs and editors
 .vscode/

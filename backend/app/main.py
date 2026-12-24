@@ -12,6 +12,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
+from app.api.v1.endpoints.smart_shed import router as smart_shed_router
 from app.core.config import get_settings
 
 
@@ -73,8 +74,8 @@ def create_application() -> FastAPI:
             supabase_configured=settings.is_supabase_configured,
         )
 
-    # Future Phase 1 domain routers will be included here using:
-    # application.include_router(..., prefix=settings.API_V1_PREFIX)
+    # Phase 2 Smart Shed recorded-video detection & tracking endpoints
+    application.include_router(smart_shed_router, prefix=settings.API_V1_PREFIX)
 
     return application
 
