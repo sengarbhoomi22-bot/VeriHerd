@@ -76,13 +76,15 @@ def create_application() -> FastAPI:
     )
     def health_check() -> HealthResponse:
         """Return basic runtime health status without exposing secrets."""
+        # Fetch settings fresh on each request for testability
+        current_settings = get_settings()
         return HealthResponse(
             status="ok",
-            service=settings.APP_NAME,
-            version=settings.APP_VERSION,
-            environment=settings.ENVIRONMENT,
-            database_configured=settings.is_database_configured,
-            supabase_configured=settings.is_supabase_configured,
+            service=current_settings.APP_NAME,
+            version=current_settings.APP_VERSION,
+            environment=current_settings.ENVIRONMENT,
+            database_configured=current_settings.is_database_configured,
+            supabase_configured=current_settings.is_supabase_configured,
         )
 
     @application.get(

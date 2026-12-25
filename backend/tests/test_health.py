@@ -111,6 +111,9 @@ def test_liveness_does_not_require_database(client: TestClient) -> None:
     # This tests that health endpoint works without DATABASE_URL
     # by mocking the settings to report database not configured
     with patch("app.main.get_settings") as mock_settings:
+        mock_settings.return_value.APP_NAME = "VeriHerd API"
+        mock_settings.return_value.APP_VERSION = "1.0.0"
+        mock_settings.return_value.ENVIRONMENT = "test"
         mock_settings.return_value.is_database_configured = False
         mock_settings.return_value.is_supabase_configured = False
 
