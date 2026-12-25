@@ -144,6 +144,10 @@ export default function SmartShedPage() {
     setSelectedTrackId(null);
     setTimeline(null);
     setTrackWelfare(null);
+    setVideoUrl((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return null;
+    });
     setError(null);
     setDisabledMessage(null);
     if (!selectedFarmId || typeof window === "undefined") return;
@@ -157,10 +161,12 @@ export default function SmartShedPage() {
 
   useEffect(() => {
     if (!job || (job.status !== "pending" && job.status !== "processing")) return;
+    let active = true;
     const timer = setInterval(() => {
       void veriherdApi.smartShed
         .getJobStatus(job.job_id)
         .then((updated) => {
+          if (!active) return;
           setJob(updated);
           if (updated.status === "completed") {
             void loadCompletedResults(updated.job_id);
@@ -169,9 +175,22 @@ export default function SmartShedPage() {
             setError(updated.error_message || "Smart Shed job failed.");
           }
         })
-        .catch(() => undefined);
+        .catch((err) => {
+          if (!active) return;
+          if (
+            err instanceof ApiError &&
+            (err.status === 401 || err.status === 403 || err.status === 404)
+          ) {
+            clearInterval(timer);
+            setJob(null);
+            setError(err.detail);
+          }
+        });
     }, 2500);
-    return () => clearInterval(timer);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
   }, [job, loadCompletedResults, loadFarmAnalytics]);
 
   useEffect(() => {
@@ -187,7 +206,12 @@ export default function SmartShedPage() {
           setTrackWelfare(tw);
         }
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (!ac.signal.aborted) {
+          setTimeline(null);
+          setTrackWelfare(null);
+        }
+      });
     return () => ac.abort();
   }, [job, selectedTrackId]);
 

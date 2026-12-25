@@ -19,16 +19,20 @@ export class ApiError extends Error {
 }
 
 type TokenProvider = () => string | null;
+type RefreshTokenHandler = () => Promise<string | null>;
 type UnauthorizedHandler = () => void;
 
 let _getToken: TokenProvider = () => null;
+let _onRefreshToken: RefreshTokenHandler | null = null;
 let _onUnauthorized: UnauthorizedHandler | null = null;
 
 export function configureApiClient(opts: {
   getToken: TokenProvider;
+  onRefreshToken?: RefreshTokenHandler;
   onUnauthorized?: UnauthorizedHandler;
 }): void {
   _getToken = opts.getToken;
+  _onRefreshToken = opts.onRefreshToken ?? null;
   _onUnauthorized = opts.onUnauthorized ?? null;
 }
 
@@ -95,6 +99,7 @@ export interface RequestOptions {
   idempotencyKey?: string;
   signal?: AbortSignal;
   skipAuth?: boolean;
+  skipRefresh?: boolean;
   responseType?: "json" | "blob";
 }
 
@@ -118,6 +123,16 @@ export async function apiRequest<T>(
   path: string,
   options: RequestOptions = {}
 ): Promise<T> {
+  return executeApiRequest<T>(path, options, false);
+}
+
+async function executeApiRequest<T>(
+  path: string,
+  options: RequestOptions,
+  retried: boolean,
+  overrideToken?: string,
+  existingRequestId?: string
+): Promise<T> {
   const {
     method = "GET",
     query,
@@ -127,14 +142,16 @@ export async function apiRequest<T>(
     idempotencyKey,
     signal,
     skipAuth = false,
+    skipRefresh = false,
     responseType = "json",
   } = options;
 
   const reqHeaders = new Headers(headers);
-  reqHeaders.set("X-Request-ID", makeRequestId());
+  const requestId = existingRequestId ?? makeRequestId();
+  reqHeaders.set("X-Request-ID", requestId);
 
   if (!skipAuth) {
-    const token = _getToken();
+    const token = overrideToken ?? _getToken();
     if (token) {
       reqHeaders.set("Authorization", `Bearer ${token}`);
     }
@@ -174,8 +191,22 @@ export async function apiRequest<T>(
     } catch {
       payload = null;
     }
-    if (res.status === 401 && !skipAuth && _onUnauthorized) {
-      _onUnauthorized();
+    if (res.status === 401 && !skipAuth && !skipRefresh) {
+      if (!retried && _onRefreshToken) {
+        const refreshedToken = await _onRefreshToken();
+        if (refreshedToken) {
+          return executeApiRequest<T>(
+            path,
+            options,
+            true,
+            refreshedToken,
+            requestId
+          );
+        }
+      }
+      if (_onUnauthorized) {
+        _onUnauthorized();
+      }
     }
     const normalized = normalizeErrorDetail(res.status, payload);
     throw new ApiError(res.status, normalized.detail, normalized.fieldErrors);

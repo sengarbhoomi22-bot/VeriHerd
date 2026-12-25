@@ -103,6 +103,8 @@ function RecoveryWorkspaceInner() {
     setReminders([]);
     setDeclarations([]);
     setUploadedMedia([]);
+    setLookupMediaId("");
+    setEditCase(null);
     setDueAt("");
     setFuNotes("");
     setDrugName("");
