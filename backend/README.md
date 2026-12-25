@@ -87,7 +87,7 @@ cp .env.example .env
 | `SUPABASE_JWT_ALGORITHMS` | Strictly `ES256` — any other value fails configuration validation. |
 | `JWT_LEEWAY_SECONDS` | Clock-skew tolerance (default 10). |
 | `JWT_JWKS_CACHE_SECONDS` / `JWT_JWKS_TIMEOUT_SECONDS` | JWKS cache TTL (default 300) and fetch timeout (default 5s). |
-| `SUPABASE_ANON_KEY` / `SUPABASE_SERVICE_ROLE_KEY` / `SUPABASE_STORAGE_BUCKET` | Declared for planned storage features; **unused by Phase 1 code paths**. |
+| `SUPABASE_ANON_KEY` / `SUPABASE_SERVICE_ROLE_KEY` / `SUPABASE_STORAGE_BUCKET` | `SUPABASE_ANON_KEY` is reported by `/api/v1/health`. `SUPABASE_SERVICE_ROLE_KEY` (server-side only) and `SUPABASE_STORAGE_BUCKET` power private media signed URLs in `app/services/media.py` (`503` if unset). |
 | `ALLOWED_ORIGINS` | CORS allowlist (JSON array or comma-separated). Never use `*` with credentials in production. |
 | `ENVIRONMENT` | Deployment environment label (`development`, `staging`, `production`). |
 | `DEBUG` | FastAPI debug mode. **Defaults to `false`** — set `true` only for local development. |
@@ -509,9 +509,9 @@ No verified, publicly downloadable **multi-farm Indian cattle/buffalo estrus vid
 #### 6. Current Architecture Capabilities and Gaps
 Verified directly against `backend/app/`:
 - **Implemented (currently active):** `detector.py` (COCO `yolo11n.pt` class `cow` + temporary ByteTrack IDs), `behavior_classifier.py` (`LYING`/`STANDING` via `cattle_posture_best.pt` on 2 fixed UK viewpoints, heuristic fallback), `behavior_tracker.py` & `behavior_timeline.py` (per-track smoothing, `smoothed_held` isolation), `welfare_assessment.py` (evidence-quality gates, `INSUFFICIENT_EVIDENCE`, scoring disabled), `jobs.py` & `storage.py` (local JSON job store, `SMART_SHED_MAX_DURATION_SECONDS=300`), 12 `/api/v1/smart-shed/*` routes. **Zero reproductive/estrus features are implemented or enabled.**
-- **Not implemented (verified empty scaffolding / proposed only):** `backend/app/models/__init__.py`, `backend/app/repositories/__init__.py`, and `backend/app/db/base.py` contain **no ORM tables or animal-identity models**; Sections 7, 9, and 10 below describe **proposed future design**, not existing code.
-- **Gaps blocking reproductive monitoring:**
-  1. No permanent animal identity anywhere in the backend (ByteTrack IDs reset per video job).
+- **Phase 1 integration note:** Persistent PostgreSQL ORM models (`32` tables, Alembic `0001`–`0012`) **are** implemented in `app/models/` and `app/repositories/`, including permanent `Animal.id` records for Phase 1 clinical tracking. However, **Smart Shed CCTV still does not link** temporary ByteTrack `track_id`s to permanent `Animal.id` rows, and Sections 7, 9, and 10 below describe **proposed future CCTV design**, not active CV features.
+- **Gap blocking CCTV reproductive monitoring:**
+  1. Temporary ByteTrack IDs are not linked to permanent `Animal.id` records (they reset per video job).
   2. No multi-day per-animal baseline storage (max 300s local JSON clips).
   3. No mounting, chin-resting, or cow-to-cow interaction model/labels (`LYING`/`STANDING` only).
   4. No night/IR validation or buffalo detection class (`cow` only).
