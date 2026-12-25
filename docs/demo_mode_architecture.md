@@ -1,4 +1,4 @@
-# VeriHerd Demo Mode Architecture
+# Vatasara Demo Mode Architecture
 
 > **Design goal:** Exercise the **real** FastAPI backend, PostgreSQL schema, Supabase ES256 authentication, and RBAC pipeline using a dedicated read-only demo viewer identity and an isolated illustrative demo farm. **Zero mock frontend data, zero auth bypasses, zero database migrations.**
 
@@ -25,7 +25,7 @@ Enforcement layers (defense-in-depth):
 4. **Admin & Membership Bypass Prevention:** `require_platform_admin()` and `list_farm_memberships_for_actor()` explicitly reject demo identities with `403`, even if a DB row were misconfigured.
 5. **Cross-Farm / Cross-Coop Pinning Everywhere:** `DEMO_FARM_ID` and `DEMO_COOPERATIVE_ID` are enforced in `require_farm_membership`, `require_cooperative_membership`, `require_active_farm_member`, `GET /auth/me`, `GET /farms`, `GET /cooperatives`, `GET /calf-adoptions` (with `verified_ngo_ids` forced empty), and `GET /smart-shed/analytics/welfare`.
 6. **Public Credential Risk & Rate Limiting:** `NEXT_PUBLIC_DEMO_EMAIL` / `NEXT_PUBLIC_DEMO_PASSWORD` are intentionally embedded in the browser JS bundle when configured. Enable Supabase Auth rate limiting / CAPTCHA in production-facing demos, never reuse real or privileged credentials, and keep the demo account strictly read-only and isolated.
-7. **Session Isolation on Sign Out:** `signOut()` clears `access_token`, `refresh_token`, `selected_farm_id`, and `veriherd.smart_shed.last_job.*` from browser storage so demo state never leaks to a subsequent user.
+7. **Session Isolation on Sign Out:** `signOut()` clears `access_token`, `refresh_token`, `selected_farm_id`, and `vatasara.smart_shed.last_job.*` from browser storage so demo state never leaks to a subsequent user.
 
 ## 3. Idempotent Seed Dataset (`backend/scripts/seed_demo.py`)
 - Requires explicit `--confirm` (supports `--dry-run`) so it cannot accidentally run against production.

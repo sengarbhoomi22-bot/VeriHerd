@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/contexts/auth-context";
+import { BRAND } from "@/lib/brand";
 import { FarmIdentityPlaceholder } from "@/components/shared/farm-identity-placeholder";
 import {
   Tooltip,
@@ -105,10 +106,10 @@ export function Sidebar({
         {(!collapsed || isMobile) && (
           <div className="flex flex-col min-w-0">
             <span className="font-display text-lg font-extrabold tracking-tight text-surface leading-none truncate">
-              VeriHerd
+              {BRAND.name}
             </span>
             <span className="text-[10px] font-bold uppercase tracking-wider text-[#DCE8D2] leading-tight mt-0.5 truncate">
-              ReproCare 360
+              {BRAND.subtitle}
             </span>
           </div>
         )}

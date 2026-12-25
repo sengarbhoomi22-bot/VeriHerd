@@ -1,8 +1,8 @@
-# VeriHerd – ReproCare 360 Frontend
+# Vatasara – ReproCare 360 Frontend
 
 Ethical dairy animal welfare, lifetime reproductive care, and milk batch traceability platform built with Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS v4, Radix/shadcn UI primitives, Lucide React, Recharts, and `qrcode.react`.
 
-> **Backend Integration Status:** All active routes under `src/app/` are connected directly to the FastAPI backend (`/api/v1`) via `src/services/veriherd-api.ts` and authenticate via Supabase Auth (**ES256 JWT**). Zero mock data is used in active routes. Smart Shed CCTV remains gated by `SMART_SHED_ENABLED=false` on the backend by default.
+> **Backend Integration Status:** All active routes under `src/app/` are connected directly to the FastAPI backend (`/api/v1`) via `src/services/vatasara-api.ts` and authenticate via Supabase Auth (**ES256 JWT**). Zero mock data is used in active routes. Smart Shed CCTV remains gated by `SMART_SHED_ENABLED=false` on the backend by default.
 
 ## Implemented Routes
 
@@ -56,5 +56,5 @@ npm run build
 ```
 
 ## Notes
-- Active API client & typed OpenAPI contracts live in `src/lib/api-client.ts`, `src/services/veriherd-api.ts`, and `src/types/api.ts`.
+- Active API client & typed OpenAPI contracts live in `src/lib/api-client.ts`, `src/services/vatasara-api.ts`, and `src/types/api.ts`.
 - Legacy mock-foundation files (`src/data/mock-data.ts`, `src/hooks/use-veriherd-store.tsx`, `src/lib/services/api.ts`, `src/types/index.ts`, and several unused component files) remain in the repository untouched and are not imported by any active route.

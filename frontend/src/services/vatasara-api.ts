@@ -6,7 +6,7 @@ export type PaginationParams = {
   offset?: number;
 };
 
-export const veriherdApi = {
+export const vatasaraApi = {
   system: {
     health: (signal?: AbortSignal) =>
       apiRequest<T.HealthResponse>("/health", { skipAuth: true, signal }),

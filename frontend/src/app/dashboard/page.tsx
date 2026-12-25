@@ -15,9 +15,10 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { toast } from "sonner";
+import { BRAND } from "@/lib/brand";
 import { useAuth } from "@/contexts/auth-context";
 import { ApiError } from "@/lib/api-client";
-import { veriherdApi } from "@/services/veriherd-api";
+import { vatasaraApi } from "@/services/vatasara-api";
 import type {
   AnimalListResponse,
   CalfListResponse,
@@ -56,12 +57,12 @@ export default function DashboardPage() {
     if (!selectedFarmId) return;
     setLoading(true);
     const results = await Promise.allSettled([
-      veriherdApi.farms.get(selectedFarmId, signal),
-      veriherdApi.animals.listForFarm(selectedFarmId, { limit: 100, offset: 0 }, signal),
-      veriherdApi.recovery.listFarmCases(selectedFarmId, { limit: 50, offset: 0 }, signal),
-      veriherdApi.recovery.listReminders(selectedFarmId, { limit: 50, offset: 0 }, signal),
-      veriherdApi.welfare.listFarmTiers(selectedFarmId, { limit: 10, offset: 0 }, signal),
-      veriherdApi.calfcare.listFarmCalves(selectedFarmId, { limit: 50, offset: 0 }, signal),
+      vatasaraApi.farms.get(selectedFarmId, signal),
+      vatasaraApi.animals.listForFarm(selectedFarmId, { limit: 100, offset: 0 }, signal),
+      vatasaraApi.recovery.listFarmCases(selectedFarmId, { limit: 50, offset: 0 }, signal),
+      vatasaraApi.recovery.listReminders(selectedFarmId, { limit: 50, offset: 0 }, signal),
+      vatasaraApi.welfare.listFarmTiers(selectedFarmId, { limit: 10, offset: 0 }, signal),
+      vatasaraApi.calfcare.listFarmCalves(selectedFarmId, { limit: 50, offset: 0 }, signal),
     ]);
 
     if (signal?.aborted) return;
@@ -103,7 +104,7 @@ export default function DashboardPage() {
     if (!selectedFarmId) return;
     setSyncing(true);
     try {
-      const res = await veriherdApi.recovery.syncOverdueReminders(selectedFarmId);
+      const res = await vatasaraApi.recovery.syncOverdueReminders(selectedFarmId);
       toast.success(
         `Overdue sync complete: ${res.overdue_cases_marked} cases, ${res.reminders_created} reminders`
       );
@@ -117,7 +118,7 @@ export default function DashboardPage() {
 
   const handleAcknowledge = async (reminderId: string) => {
     try {
-      await veriherdApi.recovery.acknowledgeReminder(reminderId);
+      await vatasaraApi.recovery.acknowledgeReminder(reminderId);
       toast.success("Reminder acknowledged");
       await loadDashboard();
     } catch (err) {
@@ -129,7 +130,7 @@ export default function DashboardPage() {
     const hasNoFarms = farmMemberships.length === 0;
     return (
       <EmptyFarmState
-        title={hasNoFarms ? "Welcome to VeriHerd — no farm linked yet" : "No active farm selected"}
+        title={hasNoFarms ? `Welcome to ${BRAND.name} — no farm linked yet` : "No active farm selected"}
         description={
           hasNoFarms
             ? "Your account starts with zero automatic farm or admin roles. Register your first independent farm explicitly in Settings, or share your User ID with an existing farm owner (or platform administrator for vet/inspector roles) to be granted access."

@@ -7,7 +7,7 @@ import { ArrowLeft, FileCheck2, Sparkles, Plus, Send, AlertTriangle } from "luci
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/auth-context";
 import { ApiError } from "@/lib/api-client";
-import { veriherdApi } from "@/services/veriherd-api";
+import { vatasaraApi } from "@/services/vatasara-api";
 import type {
   AiSummaryResponse,
   AnimalResponse,
@@ -71,12 +71,12 @@ export default function AnimalDetailPage() {
     setError(null);
     try {
       const [a, tl, ev, itv, tr, ai] = await Promise.all([
-        veriherdApi.animals.get(animalId, signal),
-        veriherdApi.animals.timeline(animalId, { limit: 50, offset: 0 }, signal),
-        veriherdApi.reproduction.listEvents(animalId, { limit: 50, offset: 0 }, signal),
-        veriherdApi.interventions.listForAnimal(animalId, { limit: 50, offset: 0 }, signal),
-        veriherdApi.animals.listTransfers(animalId, { limit: 50, offset: 0 }, signal),
-        veriherdApi.ai.listSummaries(animalId, { limit: 20, offset: 0 }, signal),
+        vatasaraApi.animals.get(animalId, signal),
+        vatasaraApi.animals.timeline(animalId, { limit: 50, offset: 0 }, signal),
+        vatasaraApi.reproduction.listEvents(animalId, { limit: 50, offset: 0 }, signal),
+        vatasaraApi.interventions.listForAnimal(animalId, { limit: 50, offset: 0 }, signal),
+        vatasaraApi.animals.listTransfers(animalId, { limit: 50, offset: 0 }, signal),
+        vatasaraApi.ai.listSummaries(animalId, { limit: 20, offset: 0 }, signal),
       ]);
       if (signal?.aborted) return;
       setAnimal(a);
@@ -113,7 +113,7 @@ export default function AnimalDetailPage() {
     e.preventDefault();
     if (!animal) return;
     try {
-      await veriherdApi.animals.update(animal.id, {
+      await vatasaraApi.animals.update(animal.id, {
         version: animal.version,
         display_name: editName.trim() || null,
         breed: editBreed.trim() || null,
@@ -130,7 +130,7 @@ export default function AnimalDetailPage() {
     e.preventDefault();
     if (!animal) return;
     try {
-      await veriherdApi.interventions.create(animal.id, {
+      await vatasaraApi.interventions.create(animal.id, {
         intervention_type: itvType.trim(),
         clinical_reason: itvReason.trim(),
         outcome: itvOutcome.trim() || null,
@@ -151,7 +151,7 @@ export default function AnimalDetailPage() {
     e.preventDefault();
     if (!animal) return;
     try {
-      await veriherdApi.animals.initiateTransfer(animal.id, {
+      await vatasaraApi.animals.initiateTransfer(animal.id, {
         to_farm_id: toFarmId.trim(),
         notes: transferNotes.trim() || null,
       });
@@ -169,7 +169,7 @@ export default function AnimalDetailPage() {
     e.preventDefault();
     if (!animal) return;
     try {
-      await veriherdApi.animals.reportDeath(animal.id, {
+      await vatasaraApi.animals.reportDeath(animal.id, {
         version: animal.version,
         deceased_at: new Date(deathDate).toISOString(),
         note: deathNote.trim() || null,
@@ -185,7 +185,7 @@ export default function AnimalDetailPage() {
   const handleVerifyDeath = async (status: "verified" | "flagged") => {
     if (!animal) return;
     try {
-      await veriherdApi.animals.verifyDeath(animal.id, {
+      await vatasaraApi.animals.verifyDeath(animal.id, {
         version: animal.version,
         death_verification_status: status,
       });
@@ -199,7 +199,7 @@ export default function AnimalDetailPage() {
   const handleGeneratePassport = async () => {
     if (!animal) return;
     try {
-      const p = await veriherdApi.passports.generatePassport(animal.id, {});
+      const p = await vatasaraApi.passports.generatePassport(animal.id, {});
       toast.success(`Digital Welfare Passport generated (${p.id.slice(0, 8)})`);
     } catch (err) {
       toast.error(err instanceof ApiError ? err.detail : "Unable to generate passport.");
@@ -211,7 +211,7 @@ export default function AnimalDetailPage() {
     if (!animal || !aiQuestion.trim()) return;
     setAiBusy(true);
     try {
-      await veriherdApi.ai.generateSummary(animal.id, {
+      await vatasaraApi.ai.generateSummary(animal.id, {
         question_text: aiQuestion.trim(),
       });
       toast.success("Grounded summary generated from DB records");
@@ -229,7 +229,7 @@ export default function AnimalDetailPage() {
     status: "verified" | "flagged"
   ) => {
     try {
-      await veriherdApi.interventions.verify(itv.id, {
+      await vatasaraApi.interventions.verify(itv.id, {
         version: itv.version,
         vet_verification_status: status,
       });
@@ -253,13 +253,13 @@ export default function AnimalDetailPage() {
     if (typeof window !== "undefined" && !window.confirm(label)) return;
     try {
       if (action === "accept") {
-        await veriherdApi.animals.acceptTransfer(transferId, {});
+        await vatasaraApi.animals.acceptTransfer(transferId, {});
         toast.success("Animal transfer accepted");
       } else if (action === "reject") {
-        await veriherdApi.animals.rejectTransfer(transferId, {});
+        await vatasaraApi.animals.rejectTransfer(transferId, {});
         toast.success("Animal transfer rejected");
       } else {
-        await veriherdApi.animals.cancelTransfer(transferId, {});
+        await vatasaraApi.animals.cancelTransfer(transferId, {});
         toast.success("Animal transfer cancelled");
       }
       await loadProfile();

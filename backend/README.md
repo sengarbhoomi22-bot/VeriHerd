@@ -1,6 +1,6 @@
-# VeriHerd Backend
+# Vatasara Backend
 
-FastAPI backend for **VeriHerd – ReproCare 360** — ethical dairy welfare tracking,
+FastAPI backend for **Vatasara – ReproCare 360** — ethical dairy welfare tracking,
 reproductive records, recovery management, welfare intelligence, digital
 passports, cooperative traceability, calf adoption and grounded AI summaries.
 
@@ -463,7 +463,7 @@ Collect shed CCTV clips across **multiple Indian dairy barns, cameras, and cattl
 
 ### Reproductive Health Monitoring: Feasibility Assessment
 
-> **Core conclusion `[Proposed design decision]`:** **Do NOT enable CCTV-only reproductive or estrus alerts on VeriHerd.** Existing Smart Shed code supports short-clip `LYING`/`STANDING` posture monitoring with temporary tracking IDs only. CCTV cannot confirm pregnancy, infertility, conception, abortion, uterine infection, or reproductive disorders, and must never trigger automated breeding or hormonal-treatment recommendations.
+> **Core conclusion `[Proposed design decision]`:** **Do NOT enable CCTV-only reproductive or estrus alerts on Vatasara.** Existing Smart Shed code supports short-clip `LYING`/`STANDING` posture monitoring with temporary tracking IDs only. CCTV cannot confirm pregnancy, infertility, conception, abortion, uterine infection, or reproductive disorders, and must never trigger automated breeding or hormonal-treatment recommendations.
 
 #### 1. Problem and Potential Value
 - Timely detection of estrus (heat) and accurate lifetime reproductive records reduce missed breeding windows, delayed calving intervals, and unnecessary interventions. `[Established evidence]`
@@ -557,7 +557,7 @@ Keep **all CCTV reproductive/estrus alerts disabled**. Mandatory prerequisites b
 
 ### Evidence-Based Welfare Assessment Engine (Task 6)
 
-> **Critical design principle:** VeriHerd never confuses **absence of evidence** with **evidence of poor welfare**. Animals with short, low-confidence, or mostly unknown observations always receive `INSUFFICIENT_EVIDENCE` with `provisional_score: null` — never an artificially low score. This is a monitoring and decision-support service, **not** a veterinary diagnostic tool.
+> **Critical design principle:** Vatasara never confuses **absence of evidence** with **evidence of poor welfare**. Animals with short, low-confidence, or mostly unknown observations always receive `INSUFFICIENT_EVIDENCE` with `provisional_score: null` — never an artificially low score. This is a monitoring and decision-support service, **not** a veterinary diagnostic tool.
 
 #### Architecture (`backend/app/services/smart_shed/`)
 Completely independent of OpenCV/YOLO video processing:

@@ -1,13 +1,13 @@
-# VeriHerd Authoritative Backend-to-Frontend API Contract
+# Vatasara Authoritative Backend-to-Frontend API Contract
 
 > **Source-Verified Reference:** Extracted directly from `VeriHerd` (`integration/phase-1-backend` / `main`), updated to include `POST /api/v1/auth/provision` (`86` unique paths, `111` unique `(method, path)` operations, `144` OpenAPI component schemas/enums, `12` Alembic migrations ending at `0012_m10_idempotency_keys (head)`).
-> **Integration Status:** All active Next.js routes under `frontend/src/app/` are wired directly to the FastAPI backend via `frontend/src/services/veriherd-api.ts` and `frontend/src/types/api.ts` (`0` mock data in active routes). Legacy files under `src/data/mock-data.ts` and `src/lib/services/api.ts` are unused.
+> **Integration Status:** All active Next.js routes under `frontend/src/app/` are wired directly to the FastAPI backend via `frontend/src/services/vatasara-api.ts` and `frontend/src/types/api.ts` (`0` mock data in active routes). Legacy files under `src/data/mock-data.ts` and `src/lib/services/api.ts` are unused.
 
 ---
 
 ## 1. Backend Architecture Overview
 
-The VeriHerd backend (`backend/app/`) is a **FastAPI** application combining two integrated subsystems mounted in `backend/app/main.py` (`create_application()`):
+The Vatasara backend (`backend/app/`) is a **FastAPI** application combining two integrated subsystems mounted in `backend/app/main.py` (`create_application()`):
 
 1. **Phase 1 Core Platform (`app/api/v1/router.py`, 12 routers, 93 operations + 2 health/readiness probes):**
    - **Persistence:** PostgreSQL via SQLAlchemy 2.x (`app/db/session.py`, `app/models/*`, `app/repositories/*`), managed by 12 Alembic migrations (`backend/alembic/versions/0001` through `0012`).
@@ -113,7 +113,7 @@ Every operation is listed individually below with its exact source-verified cont
 #### `POST /api/v1/auth/provision` (`provision_current_user`)
 | Property | Details |
 |---|---|
-| **Purpose** | Idempotently provision a `standard` VeriHerd `User` row from a verified ES256 Supabase identity (`app.api.v1.endpoints.auth`) |
+| **Purpose** | Idempotently provision a `standard` Vatasara `User` row from a verified ES256 Supabase identity (`app.api.v1.endpoints.auth`) |
 | **Path Parameters** | None |
 | **Query Parameters** | None |
 | **Header Parameters** | `Authorization` (`string`, required); `X-Request-ID` (`string` \| `null`, default=`None`) |

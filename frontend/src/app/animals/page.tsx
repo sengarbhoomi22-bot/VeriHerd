@@ -6,7 +6,7 @@ import { Plus, Search, ArrowUpDown, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/auth-context";
 import { ApiError } from "@/lib/api-client";
-import { veriherdApi } from "@/services/veriherd-api";
+import { vatasaraApi } from "@/services/vatasara-api";
 import type { AnimalResponse } from "@/types/api";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -75,7 +75,7 @@ export default function AnimalsPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await veriherdApi.animals.listForFarm(
+      const res = await vatasaraApi.animals.listForFarm(
         selectedFarmId,
         {
           limit,
@@ -130,7 +130,7 @@ export default function AnimalsPage() {
     if (!selectedFarmId) return;
     setSubmitting(true);
     try {
-      await veriherdApi.animals.register(selectedFarmId, {
+      await vatasaraApi.animals.register(selectedFarmId, {
         pashu_aadhaar_tag: tag.trim() || null,
         display_name: displayName.trim() || null,
         species,

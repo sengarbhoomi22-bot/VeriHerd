@@ -7,7 +7,7 @@ import { describe, it, before, after } from "node:test";
 import { pathToFileURL } from "node:url";
 
 const frontendDir = path.resolve(import.meta.dirname, "..");
-const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "veriherd-api-test-"));
+const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "vatasara-api-test-"));
 const require = createRequire(import.meta.url);
 const ts = require(path.join(frontendDir, "node_modules", "typescript"));
 
@@ -21,16 +21,15 @@ before(async () => {
     target: ts.ScriptTarget.ES2022,
   };
 
-  for (const name of ["config", "api-client"]) {
+  for (const name of ["brand", "config", "api-client"]) {
     const src = fs.readFileSync(
       path.join(frontendDir, "src", "lib", `${name}.ts`),
       "utf8"
     );
     const { outputText } = ts.transpileModule(src, { compilerOptions });
-    const rewritten =
-      name === "api-client"
-        ? outputText.replace('from "@/lib/config"', 'from "./config.js"')
-        : outputText;
+    const rewritten = outputText
+      .replace('from "@/lib/brand"', 'from "./brand.js"')
+      .replace('from "@/lib/config"', 'from "./config.js"');
     fs.writeFileSync(path.join(outDir, `${name}.js`), rewritten, "utf8");
   }
 

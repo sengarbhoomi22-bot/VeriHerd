@@ -14,7 +14,7 @@ import {
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/auth-context";
 import { ApiError } from "@/lib/api-client";
-import { veriherdApi } from "@/services/veriherd-api";
+import { vatasaraApi } from "@/services/vatasara-api";
 import type {
   DrugDeclarationResponse,
   FollowupResponse,
@@ -119,9 +119,9 @@ function RecoveryWorkspaceInner() {
     setError(null);
     try {
       const [cRes, rRes, dRes] = await Promise.all([
-        veriherdApi.recovery.listFarmCases(selectedFarmId, { limit: 50, offset: 0 }, signal),
-        veriherdApi.recovery.listReminders(selectedFarmId, { limit: 50, offset: 0 }, signal),
-        veriherdApi.interventions.listDrugDeclarations(selectedFarmId, { limit: 50, offset: 0 }, signal),
+        vatasaraApi.recovery.listFarmCases(selectedFarmId, { limit: 50, offset: 0 }, signal),
+        vatasaraApi.recovery.listReminders(selectedFarmId, { limit: 50, offset: 0 }, signal),
+        vatasaraApi.interventions.listDrugDeclarations(selectedFarmId, { limit: 50, offset: 0 }, signal),
       ]);
       if (signal?.aborted) return;
       setCases(cRes.items);
@@ -143,7 +143,7 @@ function RecoveryWorkspaceInner() {
   const loadFollowups = useCallback(async (caseId: string, signal?: AbortSignal) => {
     if (!caseId) return;
     try {
-      const res = await veriherdApi.recovery.listFollowups(caseId, { limit: 50, offset: 0 }, signal);
+      const res = await vatasaraApi.recovery.listFollowups(caseId, { limit: 50, offset: 0 }, signal);
       if (!signal?.aborted) setFollowups(res.items);
     } catch (err) {
       if (err instanceof DOMException && err.name === "AbortError") return;
@@ -166,7 +166,7 @@ function RecoveryWorkspaceInner() {
 
   const handleCloseCase = async (c: RecoveryCaseResponse) => {
     try {
-      await veriherdApi.recovery.closeCase(c.id, { version: c.version });
+      await vatasaraApi.recovery.closeCase(c.id, { version: c.version });
       toast.success("Recovery case closed by veterinarian");
       await loadRecovery();
     } catch (err) {
@@ -178,7 +178,7 @@ function RecoveryWorkspaceInner() {
     e.preventDefault();
     if (!selectedCaseId || !dueAt) return;
     try {
-      await veriherdApi.recovery.scheduleFollowup(selectedCaseId, {
+      await vatasaraApi.recovery.scheduleFollowup(selectedCaseId, {
         due_at: new Date(dueAt).toISOString(),
         notes: fuNotes.trim() || null,
       });
@@ -192,7 +192,7 @@ function RecoveryWorkspaceInner() {
 
   const handleCompleteFollowup = async (f: FollowupResponse) => {
     try {
-      await veriherdApi.recovery.completeFollowup(f.id, {
+      await vatasaraApi.recovery.completeFollowup(f.id, {
         version: f.version,
         completed_at: new Date().toISOString(),
       });
@@ -205,7 +205,7 @@ function RecoveryWorkspaceInner() {
 
   const handleVerifyFollowup = async (f: FollowupResponse) => {
     try {
-      await veriherdApi.recovery.verifyFollowup(f.id, {
+      await vatasaraApi.recovery.verifyFollowup(f.id, {
         version: f.version,
       });
       toast.success("Follow-up verified by veterinarian");
@@ -220,7 +220,7 @@ function RecoveryWorkspaceInner() {
       return;
     }
     try {
-      await veriherdApi.recovery.cancelFollowup(f.id, {
+      await vatasaraApi.recovery.cancelFollowup(f.id, {
         version: f.version,
         reason: "Cancelled by farm user",
       });
@@ -235,7 +235,7 @@ function RecoveryWorkspaceInner() {
     e.preventDefault();
     if (!editCase) return;
     try {
-      await veriherdApi.recovery.updateCase(editCase.id, {
+      await vatasaraApi.recovery.updateCase(editCase.id, {
         version: editCase.version,
         due_date: editDueDate || null,
         status: editCaseStatus,
@@ -252,7 +252,7 @@ function RecoveryWorkspaceInner() {
     e.preventDefault();
     if (!lookupMediaId.trim()) return;
     try {
-      const meta = await veriherdApi.media.getMetadata(lookupMediaId.trim());
+      const meta = await vatasaraApi.media.getMetadata(lookupMediaId.trim());
       setUploadedMedia((prev) =>
         prev.some((m) => m.id === meta.id) ? prev : [meta, ...prev]
       );
@@ -267,7 +267,7 @@ function RecoveryWorkspaceInner() {
     e.preventDefault();
     if (!selectedFarmId) return;
     try {
-      await veriherdApi.interventions.createDrugDeclaration(selectedFarmId, {
+      await vatasaraApi.interventions.createDrugDeclaration(selectedFarmId, {
         declaration_type: declType,
         drug_name: drugName.trim() || null,
         statement_text: statementText.trim() || null,
@@ -283,7 +283,7 @@ function RecoveryWorkspaceInner() {
 
   const handleVerifyDeclaration = async (id: string, status: "verified" | "flagged") => {
     try {
-      await veriherdApi.interventions.verifyDrugDeclaration(id, {
+      await vatasaraApi.interventions.verifyDrugDeclaration(id, {
         verification_status: status,
       });
       toast.success(`Declaration marked ${status}`);
@@ -298,14 +298,14 @@ function RecoveryWorkspaceInner() {
     if (!selectedFarmId || !mediaFile) return;
     setUploadingMedia(true);
     try {
-      const meta = await veriherdApi.media.registerMetadata(selectedFarmId, {
+      const meta = await vatasaraApi.media.registerMetadata(selectedFarmId, {
         purpose: mediaPurpose,
         original_filename: mediaFile.name,
         mime_type: mediaFile.type || "application/octet-stream",
         size_bytes: mediaFile.size,
       });
-      const signed = await veriherdApi.media.createUploadUrl(meta.id);
-      await veriherdApi.media.uploadBinaryToSignedUrl(
+      const signed = await vatasaraApi.media.createUploadUrl(meta.id);
+      await vatasaraApi.media.uploadBinaryToSignedUrl(
         signed.signed_url,
         signed.http_method,
         mediaFile
@@ -328,7 +328,7 @@ function RecoveryWorkspaceInner() {
 
   const handleDownloadMedia = async (mediaId: string) => {
     try {
-      const signed = await veriherdApi.media.getDownloadUrl(mediaId, 300);
+      const signed = await vatasaraApi.media.getDownloadUrl(mediaId, 300);
       window.open(signed.signed_url, "_blank", "noopener,noreferrer");
     } catch (err) {
       toast.error(err instanceof ApiError ? err.detail : "Unable to issue download URL.");
@@ -337,7 +337,7 @@ function RecoveryWorkspaceInner() {
 
   const handleDeleteMedia = async (mediaId: string) => {
     try {
-      await veriherdApi.media.delete(mediaId);
+      await vatasaraApi.media.delete(mediaId);
       setUploadedMedia((prev) => prev.filter((m) => m.id !== mediaId));
       toast.success("Private media deleted");
     } catch (err) {
@@ -490,7 +490,7 @@ function RecoveryWorkspaceInner() {
                 <Button
                   size="sm"
                   variant="outline"
-                  onClick={() => void veriherdApi.recovery.syncOverdueReminders(selectedFarmId).then(() => loadRecovery())}
+                  onClick={() => void vatasaraApi.recovery.syncOverdueReminders(selectedFarmId).then(() => loadRecovery())}
                 >
                   <RefreshCw className="h-3.5 w-3.5 mr-1.5" />
                   Sync Overdue
@@ -514,7 +514,7 @@ function RecoveryWorkspaceInner() {
                         size="sm"
                         variant="outline"
                         className="h-7 text-xs"
-                        onClick={() => void veriherdApi.recovery.acknowledgeReminder(r.id).then(() => loadRecovery())}
+                        onClick={() => void vatasaraApi.recovery.acknowledgeReminder(r.id).then(() => loadRecovery())}
                       >
                         <CheckCircle2 className="h-3.5 w-3.5 mr-1 text-forest" />
                         Acknowledge

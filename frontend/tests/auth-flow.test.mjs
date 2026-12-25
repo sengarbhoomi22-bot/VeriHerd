@@ -7,7 +7,7 @@ import { describe, it, before, after } from "node:test";
 import { pathToFileURL } from "node:url";
 
 const frontendDir = path.resolve(import.meta.dirname, "..");
-const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "veriherd-auth-test-"));
+const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "vatasara-auth-test-"));
 const require = createRequire(import.meta.url);
 const ts = require(path.join(frontendDir, "node_modules", "typescript"));
 

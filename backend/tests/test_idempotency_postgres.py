@@ -8,7 +8,7 @@ count business-mutation executions; it only writes ``users`` fixture rows
 
 Run::
 
-    TEST_DATABASE_URL=postgresql+psycopg://user:pass@127.0.0.1:5432/veriherd_test \
+    TEST_DATABASE_URL=postgresql+psycopg://user:pass@127.0.0.1:5432/vatasara_test \
         pytest tests/test_idempotency_postgres.py -m postgres
 """
 

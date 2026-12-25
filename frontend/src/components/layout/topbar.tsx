@@ -12,6 +12,7 @@ import {
   Building2,
 } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
+import { BRAND } from "@/lib/brand";
 import { getRouteMeta } from "@/components/layout/route-meta";
 import {
   Select,
@@ -53,7 +54,7 @@ export function Topbar({
     signOut,
   } = useAuth();
 
-  const headerTitle = selectedFarmMembership?.farm_name || "VeriHerd";
+  const headerTitle = selectedFarmMembership?.farm_name || BRAND.name;
 
   return (
     <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center justify-between gap-3 border-b-2 border-ink bg-header px-3 sm:px-5 text-surface no-print">
@@ -153,7 +154,7 @@ export function Topbar({
           <DropdownMenuContent align="end" className="w-64">
             <DropdownMenuLabel className="font-normal">
               <div className="font-display text-sm font-bold text-ink truncate">
-                {user?.full_name || "VeriHerd User"}
+                {user?.full_name || `${BRAND.name} User`}
               </div>
               <div className="text-[11px] text-muted-foreground truncate mt-0.5">
                 {user?.email || user?.id}

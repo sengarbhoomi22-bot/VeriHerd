@@ -6,6 +6,7 @@ import { Eye } from "lucide-react";
 import { Sidebar } from "@/components/layout/sidebar";
 import { Topbar } from "@/components/layout/topbar";
 import { useAuth } from "@/contexts/auth-context";
+import { BRAND } from "@/lib/brand";
 import { cn } from "@/lib/utils";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { LoadingState } from "@/components/shared/state-views";
@@ -43,7 +44,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return (
       <div className="min-h-screen bg-canvas flex items-center justify-center p-6">
         <div className="w-full max-w-md">
-          <LoadingState label="Verifying session with VeriHerd backend..." />
+          <LoadingState label={`Verifying session with ${BRAND.name} backend...`} />
         </div>
       </div>
     );
@@ -107,7 +108,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <footer className="border-t-2 border-rule bg-surface px-4 py-3 sm:px-6 lg:px-8 text-[11px] text-muted-foreground no-print">
             <div className="max-w-[1440px] mx-auto flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
               <span className="font-semibold text-ink/80">
-                VeriHerd – ReproCare 360 · Dairy Welfare &amp; Traceability Operations
+                {BRAND.fullName} · Dairy Welfare &amp; Traceability Operations
               </span>
               <span>
                 Displayed data reflects live backend API records and verified farm memberships.

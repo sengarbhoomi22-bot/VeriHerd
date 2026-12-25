@@ -7,7 +7,7 @@ This module tests idempotency at the FastAPI HTTP/ASGI layer using:
 - Actual HTTP requests through FastAPI's TestClient
 
 Run:
-    TEST_DATABASE_URL=postgresql+psycopg://user:pass@127.0.0.1:5432/veriherd_test \
+    TEST_DATABASE_URL=postgresql+psycopg://user:pass@127.0.0.1:5432/vatasara_test \
         pytest tests/test_idempotency_http_postgres.py -m postgres -v
 """
 

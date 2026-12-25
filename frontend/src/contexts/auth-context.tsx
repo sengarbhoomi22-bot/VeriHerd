@@ -10,6 +10,7 @@ import React, {
   useState,
 } from "react";
 import { ApiError, configureApiClient } from "@/lib/api-client";
+import { BRAND } from "@/lib/brand";
 import { APP_CONFIG } from "@/lib/config";
 import {
   supabaseRefreshToken,
@@ -20,7 +21,7 @@ import {
   supabaseUpdatePassword,
   type SupabaseAuthConfig,
 } from "@/lib/supabase-auth";
-import { veriherdApi } from "@/services/veriherd-api";
+import { vatasaraApi } from "@/services/vatasara-api";
 import type {
   CooperativeMembershipSummary,
   CurrentUserResponse,
@@ -29,9 +30,17 @@ import type {
 
 type FarmRole = FarmMembershipSummary["membership_role"];
 
-const TOKEN_STORAGE_KEY = "veriherd.access_token";
-const REFRESH_STORAGE_KEY = "veriherd.refresh_token";
-const FARM_STORAGE_KEY = "veriherd.selected_farm_id";
+const TOKEN_STORAGE_KEY = `${BRAND.storagePrefix}.access_token`;
+const REFRESH_STORAGE_KEY = `${BRAND.storagePrefix}.refresh_token`;
+const FARM_STORAGE_KEY = `${BRAND.storagePrefix}.selected_farm_id`;
+const LEGACY_TOKEN_STORAGE_KEY = `${BRAND.legacyStoragePrefix}.access_token`;
+const LEGACY_REFRESH_STORAGE_KEY = `${BRAND.legacyStoragePrefix}.refresh_token`;
+const LEGACY_FARM_STORAGE_KEY = `${BRAND.legacyStoragePrefix}.selected_farm_id`;
+
+function readStorageWithLegacyFallback(key: string, legacyKey: string): string | null {
+  if (typeof window === "undefined") return null;
+  return window.localStorage.getItem(key) ?? window.localStorage.getItem(legacyKey);
+}
 
 export interface SignUpResult {
   status: "authenticated" | "confirmation_required";
@@ -109,6 +118,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (typeof window !== "undefined") {
       window.localStorage.removeItem(TOKEN_STORAGE_KEY);
       window.localStorage.removeItem(REFRESH_STORAGE_KEY);
+      window.localStorage.removeItem(LEGACY_TOKEN_STORAGE_KEY);
+      window.localStorage.removeItem(LEGACY_REFRESH_STORAGE_KEY);
     }
   }, []);
 
@@ -136,14 +147,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setAuthError(null);
       let profile: CurrentUserResponse;
       try {
-        profile = await veriherdApi.auth.me(undefined, { skipRefresh: true });
+        profile = await vatasaraApi.auth.me(undefined, { skipRefresh: true });
       } catch (err) {
         if (
           options?.allowProvision &&
           err instanceof ApiError &&
           err.status === 401
         ) {
-          profile = await veriherdApi.auth.provision(
+          profile = await vatasaraApi.auth.provision(
             options.fullName ? { full_name: options.fullName } : undefined
           );
         } else {
@@ -152,10 +163,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       setMe(profile);
 
-      const savedFarmId =
-        typeof window !== "undefined"
-          ? window.localStorage.getItem(FARM_STORAGE_KEY)
-          : null;
+      const savedFarmId = readStorageWithLegacyFallback(
+        FARM_STORAGE_KEY,
+        LEGACY_FARM_STORAGE_KEY
+      );
       const memberships = profile.farm_memberships;
       if (savedFarmId && memberships.some((m) => m.farm_id === savedFarmId)) {
         setSelectedFarmId(savedFarmId);
@@ -179,7 +190,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const startGen = sessionGenerationRef.current;
     const run = (async (): Promise<string | null> => {
       if (typeof window === "undefined") return null;
-      const refreshToken = window.localStorage.getItem(REFRESH_STORAGE_KEY);
+      const refreshToken = readStorageWithLegacyFallback(
+        REFRESH_STORAGE_KEY,
+        LEGACY_REFRESH_STORAGE_KEY
+      );
       if (!refreshToken) return null;
       const refreshed = await supabaseRefreshToken(SUPABASE_CONFIG, refreshToken);
       if (!refreshed) return null;
@@ -222,7 +236,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (active) setIsHydrating(false);
         return;
       }
-      const savedToken = window.localStorage.getItem(TOKEN_STORAGE_KEY);
+      const savedToken = readStorageWithLegacyFallback(
+        TOKEN_STORAGE_KEY,
+        LEGACY_TOKEN_STORAGE_KEY
+      );
       if (!savedToken) {
         if (active) setIsHydrating(false);
         return;
@@ -408,8 +425,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (typeof window !== "undefined") {
       // Clear cached farm/Smart Shed selections so demo state never leaks to the next user.
       window.localStorage.removeItem(FARM_STORAGE_KEY);
+      window.localStorage.removeItem(LEGACY_FARM_STORAGE_KEY);
       for (const key of Object.keys(window.sessionStorage)) {
-        if (key.startsWith("veriherd.smart_shed.last_job.")) {
+        if (
+          key.startsWith(`${BRAND.storagePrefix}.smart_shed.last_job.`) ||
+          key.startsWith(`${BRAND.legacyStoragePrefix}.smart_shed.last_job.`)
+        ) {
           window.sessionStorage.removeItem(key);
         }
       }

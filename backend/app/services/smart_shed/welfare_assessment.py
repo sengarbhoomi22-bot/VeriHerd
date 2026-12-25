@@ -405,7 +405,7 @@ def _compute_optional_score(
     if status == "INSUFFICIENT_EVIDENCE":
         return (
             None,
-            "Numerical score suppressed (null) because evidence is insufficient — VeriHerd "
+            "Numerical score suppressed (null) because evidence is insufficient — Vatasara "
             "never assigns a low score to disguise missing or low-quality observations.",
         )
 

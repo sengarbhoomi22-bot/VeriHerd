@@ -1,4 +1,4 @@
-# VeriHerd Final Handover Checklist
+# Vatasara Final Handover Checklist
 
 > **Prepared:** 2026-12-25 | **Scope:** Post-merge inspection, idempotent provisioning, onboarding UX, auth/RBAC audit, Smart Shed recovery, and documentation sync.
 

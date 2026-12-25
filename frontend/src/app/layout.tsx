@@ -2,13 +2,19 @@ import type { Metadata, Viewport } from "next";
 import { Toaster } from "sonner";
 import { AuthProvider } from "@/contexts/auth-context";
 import { AppShell } from "@/components/layout/app-shell";
+import { BRAND } from "@/lib/brand";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "VeriHerd – ReproCare 360 | Ethical Dairy Welfare Platform",
-  description:
-    "Connected reproductive care, recovery tracking, explainable animal welfare assessments, calf care, Smart Shed monitoring, and milk batch traceability.",
+  title: BRAND.title,
+  description: BRAND.description,
   manifest: "/manifest.json",
+  openGraph: {
+    title: BRAND.title,
+    description: BRAND.description,
+    siteName: BRAND.name,
+    type: "website",
+  },
 };
 
 export const viewport: Viewport = {

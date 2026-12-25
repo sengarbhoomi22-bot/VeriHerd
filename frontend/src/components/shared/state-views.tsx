@@ -2,6 +2,7 @@
 
 import React from "react";
 import { AlertTriangle, Lock, RefreshCw, ServerOff, Sprout } from "lucide-react";
+import { BRAND } from "@/lib/brand";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -115,7 +116,7 @@ export function OfflineNotice({ message }: { message?: string }) {
         <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-muted" aria-hidden="true" />
         <span>
           {message ??
-            "Could not reach the VeriHerd backend. Verify your connection and retry."}
+            `Could not reach the ${BRAND.name} backend. Verify your connection and retry.`}
         </span>
       </div>
     </Alert>

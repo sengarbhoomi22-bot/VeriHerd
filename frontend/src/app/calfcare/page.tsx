@@ -5,7 +5,7 @@ import { HeartHandshake, Building, CheckCircle2, Users } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/auth-context";
 import { ApiError } from "@/lib/api-client";
-import { veriherdApi } from "@/services/veriherd-api";
+import { vatasaraApi } from "@/services/vatasara-api";
 import type {
   AnimalResponse,
   CalfAdoptionResponse,
@@ -101,18 +101,18 @@ export default function CalfCarePage() {
       setError(null);
       try {
         const [cRes, aRes, adRes, nRes] = await Promise.all([
-          veriherdApi.calfcare.listFarmCalves(
+          vatasaraApi.calfcare.listFarmCalves(
             selectedFarmId,
             { limit: 50, offset: 0 },
             signal
           ),
-          veriherdApi.animals.listForFarm(
+          vatasaraApi.animals.listForFarm(
             selectedFarmId,
             { limit: 100, offset: 0 },
             signal
           ),
-          veriherdApi.calfcare.listAdoptions({ limit: 50, offset: 0 }, signal),
-          veriherdApi.calfcare.listNgos({ limit: 50, offset: 0 }, signal),
+          vatasaraApi.calfcare.listAdoptions({ limit: 50, offset: 0 }, signal),
+          vatasaraApi.calfcare.listNgos({ limit: 50, offset: 0 }, signal),
         ]);
         if (signal?.aborted) return;
         setCalves(cRes.items);
@@ -155,7 +155,7 @@ export default function CalfCarePage() {
     e.preventDefault();
     if (!selectedFarmId || !motherId || !bornAt) return;
     try {
-      await veriherdApi.calfcare.registerCalf(selectedFarmId, {
+      await vatasaraApi.calfcare.registerCalf(selectedFarmId, {
         mother_animal_id: motherId,
         sex: calfSex,
         born_at: new Date(bornAt).toISOString(),
@@ -171,7 +171,7 @@ export default function CalfCarePage() {
 
   const handleListAdoption = async (calfId: string) => {
     try {
-      await veriherdApi.calfcare.listCalfForAdoption(calfId, {});
+      await vatasaraApi.calfcare.listCalfForAdoption(calfId, {});
       toast.success("Calf listed for NGO adoption");
       await loadCalfCare();
     } catch (err) {
@@ -183,7 +183,7 @@ export default function CalfCarePage() {
     e.preventDefault();
     if (!claimTarget || !claimNgoId) return;
     try {
-      await veriherdApi.calfcare.claimAdoption(claimTarget.id, {
+      await vatasaraApi.calfcare.claimAdoption(claimTarget.id, {
         ngo_organization_id: claimNgoId,
         version: claimTarget.version,
         transport_notes: claimNotes.trim() || null,
@@ -203,7 +203,7 @@ export default function CalfCarePage() {
     e.preventDefault();
     if (!handoverTarget) return;
     try {
-      await veriherdApi.calfcare.recordHandover(handoverTarget.id, {
+      await vatasaraApi.calfcare.recordHandover(handoverTarget.id, {
         version: handoverTarget.version,
         handover_at: new Date().toISOString(),
         transport_notes: handoverNotes.trim() || null,
@@ -223,7 +223,7 @@ export default function CalfCarePage() {
     e.preventDefault();
     if (!survivalTarget) return;
     try {
-      await veriherdApi.calfcare.recordSurvivalCheck(survivalTarget.id, {
+      await vatasaraApi.calfcare.recordSurvivalCheck(survivalTarget.id, {
         version: survivalTarget.version,
         survival_check_status: survivalStatus,
         survival_checked_at: new Date().toISOString(),
@@ -244,7 +244,7 @@ export default function CalfCarePage() {
     e.preventDefault();
     if (!ngoName.trim()) return;
     try {
-      await veriherdApi.calfcare.registerNgo({
+      await vatasaraApi.calfcare.registerNgo({
         name: ngoName.trim(),
         region: ngoRegion.trim() || null,
       });
@@ -261,7 +261,7 @@ export default function CalfCarePage() {
 
   const handleVerifyNgo = async (ngoId: string) => {
     try {
-      await veriherdApi.calfcare.verifyNgo(ngoId, {
+      await vatasaraApi.calfcare.verifyNgo(ngoId, {
         verification_status: "verified",
       });
       toast.success("NGO verified");
@@ -275,7 +275,7 @@ export default function CalfCarePage() {
     setMemberNgo(ngo);
     setNgoMembers([]);
     try {
-      const res = await veriherdApi.calfcare.listNgoMemberships(ngo.id, {
+      const res = await vatasaraApi.calfcare.listNgoMemberships(ngo.id, {
         limit: 50,
         offset: 0,
       });
@@ -293,7 +293,7 @@ export default function CalfCarePage() {
     e.preventDefault();
     if (!memberNgo || !memberUserId.trim()) return;
     try {
-      await veriherdApi.calfcare.addNgoMembership(memberNgo.id, {
+      await vatasaraApi.calfcare.addNgoMembership(memberNgo.id, {
         user_id: memberUserId.trim(),
         membership_role: memberRole,
       });

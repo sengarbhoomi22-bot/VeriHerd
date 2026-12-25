@@ -1,4 +1,4 @@
-# VeriHerd Identity Provisioning & First-Farm Onboarding Policy
+# Vatasara Identity Provisioning & First-Farm Onboarding Policy
 
 > Grounded directly in `backend/app/models/identity.py`, `backend/app/core/security.py`,
 > `backend/app/services/auth.py`, `backend/app/services/farms.py`, and

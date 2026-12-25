@@ -1,5 +1,5 @@
 // ============================================================================
-// VeriHerd – ReproCare 360 Domain Types
+// Vatasara – ReproCare 360 Domain Types
 // Structured to align with future FastAPI Pydantic DTOs under /api/v1.
 // ============================================================================
 

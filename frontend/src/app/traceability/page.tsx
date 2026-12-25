@@ -15,7 +15,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/auth-context";
 import { ApiError } from "@/lib/api-client";
-import { veriherdApi } from "@/services/veriherd-api";
+import { vatasaraApi } from "@/services/vatasara-api";
 import type {
   BatchFarmShareResponse,
   BonusRunDetailResponse,
@@ -110,7 +110,7 @@ export default function TraceabilityPage() {
       setLoading(true);
       setError(null);
       try {
-        const res = await veriherdApi.cooperatives.list(
+        const res = await vatasaraApi.cooperatives.list(
           { limit: 50, offset: 0 },
           signal
         );
@@ -136,12 +136,12 @@ export default function TraceabilityPage() {
       if (!coopId) return;
       try {
         const [bRes, rRes] = await Promise.all([
-          veriherdApi.traceability.listMilkBatches(
+          vatasaraApi.traceability.listMilkBatches(
             coopId,
             { limit: 50, offset: 0 },
             signal
           ),
-          veriherdApi.traceability.listBonusRuns(
+          vatasaraApi.traceability.listBonusRuns(
             coopId,
             { limit: 50, offset: 0 },
             signal
@@ -189,7 +189,7 @@ export default function TraceabilityPage() {
     e.preventDefault();
     if (!selectedCoopId) return;
     try {
-      await veriherdApi.traceability.createMilkBatch(selectedCoopId, {
+      await vatasaraApi.traceability.createMilkBatch(selectedCoopId, {
         batch_code: batchCode.trim(),
         collection_period_start: new Date(periodStart).toISOString(),
         collection_period_end: new Date(periodEnd).toISOString(),
@@ -211,7 +211,7 @@ export default function TraceabilityPage() {
     e.preventDefault();
     if (!shareBatch || !shareFarmId.trim() || !shareValue) return;
     try {
-      const created = await veriherdApi.traceability.addBatchFarmShare(
+      const created = await vatasaraApi.traceability.addBatchFarmShare(
         shareBatch.id,
         {
           farm_id: shareFarmId.trim(),
@@ -236,7 +236,7 @@ export default function TraceabilityPage() {
 
   const handlePublishBatch = async (batchId: string) => {
     try {
-      await veriherdApi.traceability.publishMilkBatch(batchId);
+      await vatasaraApi.traceability.publishMilkBatch(batchId);
       toast.success("Milk batch published for public QR verification");
       await loadCoopData(selectedCoopId);
     } catch (err) {
@@ -250,7 +250,7 @@ export default function TraceabilityPage() {
     e.preventDefault();
     if (!selectedCoopId || !runStart || !runEnd) return;
     try {
-      await veriherdApi.traceability.createBonusRun(selectedCoopId, {
+      await vatasaraApi.traceability.createBonusRun(selectedCoopId, {
         period_start: runStart,
         period_end: runEnd,
         run_number: Number(runNumber) || 1,
@@ -276,7 +276,7 @@ export default function TraceabilityPage() {
     e.preventDefault();
     if (!calcRunTarget || !calcFarmId.trim() || !calcLitres) return;
     try {
-      const detail = await veriherdApi.traceability.calculateBonusRun(
+      const detail = await vatasaraApi.traceability.calculateBonusRun(
         calcRunTarget.id,
         {
           lines: [
@@ -302,7 +302,7 @@ export default function TraceabilityPage() {
 
   const handleApproveBonusRun = async (runId: string) => {
     try {
-      await veriherdApi.traceability.approveBonusRun(runId, {});
+      await vatasaraApi.traceability.approveBonusRun(runId, {});
       toast.success("Bonus run approved");
       await loadCoopData(selectedCoopId);
     } catch (err) {
@@ -314,7 +314,7 @@ export default function TraceabilityPage() {
 
   const handleViewBonusDetail = async (runId: string) => {
     try {
-      const detail = await veriherdApi.traceability.getBonusRunDetail(runId);
+      const detail = await vatasaraApi.traceability.getBonusRunDetail(runId);
       setRunDetail(detail);
     } catch (err) {
       toast.error(
@@ -327,7 +327,7 @@ export default function TraceabilityPage() {
     e.preventDefault();
     if (!passportIdInput.trim()) return;
     try {
-      const res = await veriherdApi.passports.getPassport(
+      const res = await vatasaraApi.passports.getPassport(
         passportIdInput.trim()
       );
       setPassport(res);
@@ -344,7 +344,7 @@ export default function TraceabilityPage() {
     e.preventDefault();
     if (!passport || !consentRecipientUserId.trim()) return;
     try {
-      const consent = await veriherdApi.passports.grantConsent(passport.id, {
+      const consent = await vatasaraApi.passports.grantConsent(passport.id, {
         recipient_user_id: consentRecipientUserId.trim(),
         recipient_label: consentLabel.trim() || null,
         shared_scope: { summary_only: true },
@@ -362,7 +362,7 @@ export default function TraceabilityPage() {
 
   const handleRevokeConsent = async (consentId: string) => {
     try {
-      const revoked = await veriherdApi.passports.revokeConsent(consentId, {
+      const revoked = await vatasaraApi.passports.revokeConsent(consentId, {
         reason: "Revoked by farm owner",
       });
       setIssuedConsents((prev) =>

@@ -91,7 +91,7 @@ class Settings(BaseSettings):
     )
 
     # Application metadata
-    APP_NAME: str = "VeriHerd – ReproCare 360"
+    APP_NAME: str = "Vatasara – ReproCare 360"
     APP_VERSION: str = "0.1.0"
     ENVIRONMENT: str = "development"
     DEBUG: bool = False
