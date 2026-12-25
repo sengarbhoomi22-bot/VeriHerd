@@ -1,3 +1,5 @@
+import { BRAND } from "@/lib/brand";
+
 export interface RouteMeta {
   title: string;
   breadcrumbs: Array<{ label: string; href?: string }>;
@@ -7,19 +9,19 @@ export function getRouteMeta(pathname: string): RouteMeta {
   if (pathname === "/login") {
     return {
       title: "Sign In",
-      breadcrumbs: [{ label: "VeriHerd" }, { label: "Sign In" }],
+      breadcrumbs: [{ label: BRAND.name }, { label: "Sign In" }],
     };
   }
   if (pathname === "/dashboard" || pathname === "/") {
     return {
       title: "Today",
-      breadcrumbs: [{ label: "VeriHerd" }, { label: "Today" }],
+      breadcrumbs: [{ label: BRAND.name }, { label: "Today" }],
     };
   }
   if (pathname === "/animals") {
     return {
       title: "Animals",
-      breadcrumbs: [{ label: "VeriHerd", href: "/dashboard" }, { label: "Animals" }],
+      breadcrumbs: [{ label: BRAND.name, href: "/dashboard" }, { label: "Animals" }],
     };
   }
   if (pathname.startsWith("/animals/")) {
@@ -27,7 +29,7 @@ export function getRouteMeta(pathname: string): RouteMeta {
     return {
       title: "Animal Profile",
       breadcrumbs: [
-        { label: "VeriHerd", href: "/dashboard" },
+        { label: BRAND.name, href: "/dashboard" },
         { label: "Animals", href: "/animals" },
         { label: id.slice(0, 8) },
       ],
@@ -36,14 +38,14 @@ export function getRouteMeta(pathname: string): RouteMeta {
   if (pathname === "/welfare") {
     return {
       title: "Welfare",
-      breadcrumbs: [{ label: "VeriHerd", href: "/dashboard" }, { label: "Welfare" }],
+      breadcrumbs: [{ label: BRAND.name, href: "/dashboard" }, { label: "Welfare" }],
     };
   }
   if (pathname === "/reproductive-care") {
     return {
       title: "Breeding & Reproductive Care",
       breadcrumbs: [
-        { label: "VeriHerd", href: "/dashboard" },
+        { label: BRAND.name, href: "/dashboard" },
         { label: "Breeding" },
       ],
     };
@@ -52,7 +54,7 @@ export function getRouteMeta(pathname: string): RouteMeta {
     return {
       title: "Recovery & Interventions",
       breadcrumbs: [
-        { label: "VeriHerd", href: "/dashboard" },
+        { label: BRAND.name, href: "/dashboard" },
         { label: "Recovery" },
       ],
     };
@@ -61,7 +63,7 @@ export function getRouteMeta(pathname: string): RouteMeta {
     return {
       title: "Calf Care",
       breadcrumbs: [
-        { label: "VeriHerd", href: "/dashboard" },
+        { label: BRAND.name, href: "/dashboard" },
         { label: "Calf Care" },
       ],
     };
@@ -70,7 +72,7 @@ export function getRouteMeta(pathname: string): RouteMeta {
     return {
       title: "Smart Shed",
       breadcrumbs: [
-        { label: "VeriHerd", href: "/dashboard" },
+        { label: BRAND.name, href: "/dashboard" },
         { label: "Smart Shed" },
       ],
     };
@@ -79,7 +81,7 @@ export function getRouteMeta(pathname: string): RouteMeta {
     return {
       title: "Traceability",
       breadcrumbs: [
-        { label: "VeriHerd", href: "/dashboard" },
+        { label: BRAND.name, href: "/dashboard" },
         { label: "Traceability" },
       ],
     };
@@ -89,7 +91,7 @@ export function getRouteMeta(pathname: string): RouteMeta {
     return {
       title: "Milk Batch Verification",
       breadcrumbs: [
-        { label: "VeriHerd", href: "/dashboard" },
+        { label: BRAND.name, href: "/dashboard" },
         { label: "Traceability", href: "/traceability" },
         { label: decodeURIComponent(code) },
       ],
@@ -98,17 +100,17 @@ export function getRouteMeta(pathname: string): RouteMeta {
   if (pathname === "/reports") {
     return {
       title: "Reports",
-      breadcrumbs: [{ label: "VeriHerd", href: "/dashboard" }, { label: "Reports" }],
+      breadcrumbs: [{ label: BRAND.name, href: "/dashboard" }, { label: "Reports" }],
     };
   }
   if (pathname === "/settings") {
     return {
       title: "Settings",
-      breadcrumbs: [{ label: "VeriHerd", href: "/dashboard" }, { label: "Settings" }],
+      breadcrumbs: [{ label: BRAND.name, href: "/dashboard" }, { label: "Settings" }],
     };
   }
   return {
-    title: "VeriHerd",
-    breadcrumbs: [{ label: "VeriHerd" }],
+    title: BRAND.name,
+    breadcrumbs: [{ label: BRAND.name }],
   };
 }

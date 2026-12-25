@@ -1,4 +1,4 @@
-# VeriHerd Frontend-to-Backend Mapping & Architecture
+# Vatasara Frontend-to-Backend Mapping & Architecture
 
 > **Source of Truth:** `docs/backend_frontend_api_contract.md` (`85` paths, `110` operations, `143` OpenAPI schemas/enums, commit `f9322d6`).
 
@@ -21,7 +21,7 @@
   - Hydrates `GET /api/v1/auth/me` (`CurrentUserResponse`: `user`, `farm_memberships`, `cooperative_memberships`).
   - Manages `selectedFarmId` (validated against active `farm_memberships`) and exposes `currentFarmRole` (`owner` | `farmer` | `veterinarian` | `inspector`) + `isPlatformAdmin` + `cooperativeMemberships`.
   - Redirects unauthenticated users on protected routes to `/login` and handles `401` session expiration cleanly.
-- **API Services (`src/services/veriherd-api.ts`):** Typed methods grouped by domain (`auth`, `farms`, `cooperatives`, `animals`, `reproduction`, `recovery`, `interventions`, `media`, `welfare`, `passports`, `calfcare`, `traceability`, `ai`, `smartShed`).
+- **API Services (`src/services/vatasara-api.ts`):** Typed methods grouped by domain (`auth`, `farms`, `cooperatives`, `animals`, `reproduction`, `recovery`, `interventions`, `media`, `welfare`, `passports`, `calfcare`, `traceability`, `ai`, `smartShed`).
 
 ---
 

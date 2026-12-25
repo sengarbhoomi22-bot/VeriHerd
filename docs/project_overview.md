@@ -1,6 +1,6 @@
 # Project Overview
 
-**VeriHerd – ReproCare 360** is a structured dairy reproductive health, recovery tracking, and verifiable animal welfare platform designed to connect farmers, veterinarians, and dairy cooperatives around transparent, auditable lifetime records.
+**Vatasara – ReproCare 360** is a structured dairy reproductive health, recovery tracking, and verifiable animal welfare platform designed to connect farmers, veterinarians, and dairy cooperatives around transparent, auditable lifetime records.
 
 ## Current Phase: Project Initialization
 

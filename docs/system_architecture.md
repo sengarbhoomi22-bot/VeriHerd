@@ -1,6 +1,6 @@
 # System Architecture
 
-VeriHerd – ReproCare 360 follows a layered, modular architecture with clear separation of concerns so each Phase 1 domain can evolve independently.
+Vatasara – ReproCare 360 follows a layered, modular architecture with clear separation of concerns so each Phase 1 domain can evolve independently.
 
 ## High-Level Architecture
 

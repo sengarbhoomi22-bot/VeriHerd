@@ -5,7 +5,7 @@ import { Building2, Plus, UserCheck, Save, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/auth-context";
 import { ApiError } from "@/lib/api-client";
-import { veriherdApi } from "@/services/veriherd-api";
+import { vatasaraApi } from "@/services/vatasara-api";
 import type { FarmMembershipResponse, FarmResponse } from "@/types/api";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -69,7 +69,7 @@ export default function SettingsPage() {
       }
       setError(null);
       try {
-        const f = await veriherdApi.farms.get(selectedFarmId, signal);
+        const f = await vatasaraApi.farms.get(selectedFarmId, signal);
         if (signal?.aborted) return;
         setFarm(f);
         setEditName(f.name);
@@ -77,7 +77,7 @@ export default function SettingsPage() {
         setEditAddress(f.address_text ?? "");
         setEditHousing(f.housing_type);
         if (canManageMemberships) {
-          const m = await veriherdApi.farms.listMemberships(
+          const m = await vatasaraApi.farms.listMemberships(
             selectedFarmId,
             { limit: 50, offset: 0 },
             signal
@@ -106,7 +106,7 @@ export default function SettingsPage() {
     e.preventDefault();
     if (!newFarmName.trim()) return;
     try {
-      const created = await veriherdApi.farms.create({
+      const created = await vatasaraApi.farms.create({
         name: newFarmName.trim(),
         region: newFarmRegion.trim() || null,
         housing_type: housingType,
@@ -127,7 +127,7 @@ export default function SettingsPage() {
     e.preventDefault();
     if (!selectedFarmId || !editName.trim()) return;
     try {
-      await veriherdApi.farms.update(selectedFarmId, {
+      await vatasaraApi.farms.update(selectedFarmId, {
         name: editName.trim(),
         region: editRegion.trim() || null,
         address_text: editAddress.trim() || null,
@@ -147,7 +147,7 @@ export default function SettingsPage() {
     e.preventDefault();
     if (!selectedFarmId || !memberUserId.trim()) return;
     try {
-      await veriherdApi.farms.createMembership(selectedFarmId, {
+      await vatasaraApi.farms.createMembership(selectedFarmId, {
         user_id: memberUserId.trim(),
         membership_role: memberRole,
         status: "active",
@@ -168,7 +168,7 @@ export default function SettingsPage() {
   ) => {
     if (!selectedFarmId) return;
     try {
-      await veriherdApi.farms.updateMembership(selectedFarmId, m.id, {
+      await vatasaraApi.farms.updateMembership(selectedFarmId, m.id, {
         status: newStatus,
       });
       toast.success(`Membership updated to ${newStatus}`);

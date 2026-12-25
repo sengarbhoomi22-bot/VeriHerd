@@ -12,6 +12,7 @@ import {
   UserPlus,
   MailCheck,
 } from "lucide-react";
+import { BRAND } from "@/lib/brand";
 import { useAuth } from "@/contexts/auth-context";
 import {
   parseAuthCallbackHash,
@@ -120,7 +121,7 @@ function LoginFormInner() {
     setErrorMsg(null);
     void signInWithToken(result.accessToken, result.refreshToken)
       .then(() => {
-        toast.success("Email verified — signed in to VeriHerd");
+        toast.success(`Email verified — signed in to ${BRAND.name}`);
         router.replace(nextPath);
       })
       .catch((err) => {
@@ -153,7 +154,7 @@ function LoginFormInner() {
     setSubmitting(true);
     try {
       await signInWithPassword(cleanedEmail, password);
-      toast.success("Signed in to VeriHerd");
+      toast.success(`Signed in to ${BRAND.name}`);
       router.replace(nextPath);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Sign-in failed.");
@@ -299,7 +300,7 @@ function LoginFormInner() {
     setSubmitting(true);
     try {
       await signInAsDemo();
-      toast.success("Entered VeriHerd Demo Mode (read-only)");
+      toast.success(`Entered ${BRAND.name} Demo Mode (read-only)`);
       router.replace("/dashboard");
     } catch (err) {
       setErrorMsg(
@@ -331,7 +332,7 @@ function LoginFormInner() {
           </div>
           <div>
             <h1 className="text-lg font-semibold text-charcoal leading-tight">
-              VeriHerd – ReproCare 360
+              {BRAND.fullName}
             </h1>
             <p className="text-xs text-muted-foreground">
               Ethical Dairy Welfare &amp; Traceability Platform
@@ -354,7 +355,7 @@ function LoginFormInner() {
               {authMode === "forgot"
                 ? "Enter your account email and we will send a password recovery link."
                 : authMode === "reset"
-                  ? "Enter a new password (minimum 8 characters) for your VeriHerd account."
+                  ? `Enter a new password (minimum 8 characters) for your ${BRAND.name} account.`
                   : authTab === "signin"
                     ? "Authenticate via Supabase ES256 JWT to access your farm records."
                     : "Register a Supabase account. Farm roles require membership assignment."}

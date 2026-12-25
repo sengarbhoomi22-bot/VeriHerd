@@ -181,7 +181,7 @@ async function executeApiRequest<T>(
     if (err instanceof DOMException && err.name === "AbortError") {
       throw err;
     }
-    throw new ApiError(503, "Unable to reach the VeriHerd backend API.");
+    throw new ApiError(503, "Unable to reach the Vatasara backend API.");
   }
 
   if (!res.ok) {

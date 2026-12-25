@@ -5,7 +5,7 @@ import { HeartPulse, Plus, CheckCircle2, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/auth-context";
 import { ApiError } from "@/lib/api-client";
-import { veriherdApi } from "@/services/veriherd-api";
+import { vatasaraApi } from "@/services/vatasara-api";
 import type {
   AnimalResponse,
   ComplicationCategoryResponse,
@@ -94,12 +94,12 @@ export default function ReproductiveCarePage() {
       setError(null);
       try {
         const [aRes, cRes] = await Promise.all([
-          veriherdApi.animals.listForFarm(
+          vatasaraApi.animals.listForFarm(
             selectedFarmId,
             { limit: 100, offset: 0 },
             signal
           ),
-          veriherdApi.reproduction.listComplicationCategories(
+          vatasaraApi.reproduction.listComplicationCategories(
             { limit: 50, offset: 0 },
             signal
           ),
@@ -141,7 +141,7 @@ export default function ReproductiveCarePage() {
         return;
       }
       try {
-        const evRes = await veriherdApi.reproduction.listEvents(
+        const evRes = await vatasaraApi.reproduction.listEvents(
           animalId,
           { limit: 50, offset: 0 },
           signal
@@ -150,7 +150,7 @@ export default function ReproductiveCarePage() {
         setEvents(evRes.items);
         const compEntries = await Promise.all(
           evRes.items.slice(0, 15).map(async (ev) => {
-            const c = await veriherdApi.reproduction.listComplications(
+            const c = await vatasaraApi.reproduction.listComplications(
               ev.id,
               signal
             );
@@ -190,7 +190,7 @@ export default function ReproductiveCarePage() {
     if (!selectedAnimalId || !occurredAt || submitting) return;
     setSubmitting(true);
     try {
-      await veriherdApi.reproduction.createEvent(selectedAnimalId, {
+      await vatasaraApi.reproduction.createEvent(selectedAnimalId, {
         event_type: eventType,
         occurred_at: new Date(occurredAt).toISOString(),
         notes: notes.trim() || null,
@@ -212,7 +212,7 @@ export default function ReproductiveCarePage() {
     status: "verified" | "flagged"
   ) => {
     try {
-      await veriherdApi.reproduction.verifyEvent(ev.id, {
+      await vatasaraApi.reproduction.verifyEvent(ev.id, {
         version: ev.version,
         vet_verification_status: status,
       });
@@ -230,7 +230,7 @@ export default function ReproductiveCarePage() {
       .toISOString()
       .slice(0, 10);
     try {
-      await veriherdApi.recovery.openCase(eventId, { due_date: dueDate });
+      await vatasaraApi.recovery.openCase(eventId, { due_date: dueDate });
       toast.success("Recovery case opened from reproductive event");
     } catch (err) {
       toast.error(
@@ -244,7 +244,7 @@ export default function ReproductiveCarePage() {
     if (!compEventId || !compCategoryId || compSubmitting) return;
     setCompSubmitting(true);
     try {
-      await veriherdApi.reproduction.createComplication(compEventId, {
+      await vatasaraApi.reproduction.createComplication(compEventId, {
         category_id: compCategoryId,
         severity: compSeverity,
         description: compDescription.trim() || null,
@@ -267,7 +267,7 @@ export default function ReproductiveCarePage() {
     approved: boolean
   ) => {
     try {
-      await veriherdApi.reproduction.verifyComplication(complicationId, {
+      await vatasaraApi.reproduction.verifyComplication(complicationId, {
         vet_approved_category: approved,
       });
       toast.success(

@@ -26,7 +26,7 @@ from app.schemas.auth import UserProvisionRequest
 from app.services.audit import record_audit_event
 from app.services.exceptions import ConflictError, ServiceError
 
-_DEFAULT_FULL_NAME = "VeriHerd User"
+_DEFAULT_FULL_NAME = "Vatasara User"
 _MAX_FULL_NAME_LENGTH = 160
 _MAX_EMAIL_LENGTH = 255
 
@@ -82,7 +82,7 @@ def provision_user_from_claims(
     payload: UserProvisionRequest | None = None,
     request_id: str,
 ) -> tuple[User, bool]:
-    """Idempotently provision a VeriHerd `User` row from verified JWT claims.
+    """Idempotently provision a Vatasara `User` row from verified JWT claims.
 
     Returns:
         `(user, created)` where `created` is `True` when a new row was inserted

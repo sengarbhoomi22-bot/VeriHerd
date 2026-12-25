@@ -1,4 +1,4 @@
-"""FastAPI application entrypoint for VeriHerd – ReproCare 360.
+"""FastAPI application entrypoint for Vatasara – ReproCare 360.
 
 This initialization setup configures:
 - Application metadata and Swagger/OpenAPI documentation.
@@ -46,7 +46,7 @@ def create_application() -> FastAPI:
         title=settings.APP_NAME,
         version=settings.APP_VERSION,
         description=(
-            "Backend API foundation for VeriHerd – ReproCare 360, a dairy "
+            "Backend API foundation for Vatasara – ReproCare 360, a dairy "
             "reproductive care, recovery tracking, and verifiable welfare platform."
         ),
         docs_url="/docs",
@@ -70,7 +70,7 @@ def create_application() -> FastAPI:
         tags=["Health"],
         summary="Service health check",
         description=(
-            "Verify that the VeriHerd backend API is running and report whether "
+            "Verify that the Vatasara backend API is running and report whether "
             "database and Supabase environment variables are configured."
         ),
     )

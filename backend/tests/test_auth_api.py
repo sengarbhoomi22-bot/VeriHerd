@@ -220,7 +220,7 @@ def test_provision_uses_jwt_full_name_fallback_and_email_prefix() -> None:
             headers=keyring.auth_header("sub-bare"),
         )
         assert r3.status_code == 201
-        assert r3.json()["full_name"] == "VeriHerd User"
+        assert r3.json()["full_name"] == "Vatasara User"
 
 
 def test_provision_blocks_inactive_and_email_collision_and_mass_assignment() -> None:

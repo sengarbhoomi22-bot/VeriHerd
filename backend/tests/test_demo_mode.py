@@ -21,7 +21,7 @@ def _demo_settings(
     *,
     enabled: bool,
     auth_subject: str = DEMO_SUB,
-    email: str = "demo@veriherd.local",
+    email: str = "demo@vatasara.local",
     farm_id: str = "",
     coop_id: str = "",
 ) -> Settings:
@@ -45,7 +45,7 @@ def test_demo_immutable_sub_survives_email_change_and_blocks_all_writes() -> Non
     # Demo user email changed in DB AND erroneously given platform_admin + stray memberships
     demo_user = store.make_user(
         auth_subject=DEMO_SUB,
-        full_name="VeriHerd Demo Viewer",
+        full_name="Vatasara Demo Viewer",
         email="renamed-demo@example.org",
         platform_role="platform_admin",
     )
@@ -63,7 +63,7 @@ def test_demo_immutable_sub_survives_email_change_and_blocks_all_writes() -> Non
     cfg = _demo_settings(
         enabled=True,
         auth_subject=DEMO_SUB,
-        email="demo@veriherd.local",
+        email="demo@vatasara.local",
         farm_id=str(demo_farm.id),
         coop_id=str(demo_coop.id),
     )
@@ -161,7 +161,7 @@ def test_demo_immutable_sub_survives_email_change_and_blocks_all_writes() -> Non
 
 def test_demo_provision_blocks_unseeded_by_sub_or_email() -> None:
     store = InMemoryStore()
-    cfg = _demo_settings(enabled=True, auth_subject=DEMO_SUB, email="demo@veriherd.local")
+    cfg = _demo_settings(enabled=True, auth_subject=DEMO_SUB, email="demo@vatasara.local")
 
     with (
         wired_app(store) as kr,
@@ -179,17 +179,17 @@ def test_demo_provision_blocks_unseeded_by_sub_or_email() -> None:
         assert (
             client.post(
                 "/api/v1/auth/provision",
-                headers=kr.auth_header("99999999-9999-4999-8999-999999999999", email="demo@veriherd.local"),
+                headers=kr.auth_header("99999999-9999-4999-8999-999999999999", email="demo@vatasara.local"),
             ).status_code
             == 403
         )
         assert len(store.users) == 0
 
         # Already-seeded demo user -> 200 read-only replay
-        store.make_user(auth_subject=DEMO_SUB, email="demo@veriherd.local", platform_role="standard")
+        store.make_user(auth_subject=DEMO_SUB, email="demo@vatasara.local", platform_role="standard")
         r_seeded = client.post(
             "/api/v1/auth/provision",
-            headers=kr.auth_header(DEMO_SUB, email="demo@veriherd.local"),
+            headers=kr.auth_header(DEMO_SUB, email="demo@vatasara.local"),
         )
         assert r_seeded.status_code == 200
         assert r_seeded.json()["is_demo"] is True
@@ -219,7 +219,7 @@ def test_seed_demo_script_safety_gates() -> None:
             sys.executable,
             "scripts/seed_demo.py",
             "--demo-email",
-            "demo@veriherd.local",
+            "demo@vatasara.local",
             "--demo-auth-subject",
             "not-a-uuid",
             "--confirm",
@@ -279,7 +279,7 @@ def test_seed_demo_idempotency_and_schema_fk_integrity() -> None:
             pass
 
     db = _MiniDb()
-    first = seed_demo_data(db, demo_email="demo@veriherd.local", demo_auth_subject=DEMO_SUB)
+    first = seed_demo_data(db, demo_email="demo@vatasara.local", demo_auth_subject=DEMO_SUB)
     total_first = len(db.rows)
     assert first["animals"] == 8
     assert first["welfare_tiers"] == 3
@@ -288,7 +288,7 @@ def test_seed_demo_idempotency_and_schema_fk_integrity() -> None:
     assert first["ai_summaries"] == 1
 
     # Second run inserts zero duplicates
-    second = seed_demo_data(db, demo_email="demo@veriherd.local", demo_auth_subject=DEMO_SUB)
+    second = seed_demo_data(db, demo_email="demo@vatasara.local", demo_auth_subject=DEMO_SUB)
     assert second == {}
     assert len(db.rows) == total_first
 
@@ -332,14 +332,14 @@ def test_seed_demo_refuses_privileged_or_non_demo_user() -> None:
         id=uuid.uuid4(),
         auth_subject=DEMO_SUB,
         full_name="Real Admin",
-        email="demo@veriherd.local",
+        email="demo@vatasara.local",
         platform_role="platform_admin",
         is_active=True,
     )
     with pytest.raises(RuntimeError, match="privileged"):
         seed_demo_data(
             _ConflictDb(admin_user),
-            demo_email="demo@veriherd.local",
+            demo_email="demo@vatasara.local",
             demo_auth_subject=DEMO_SUB,
         )
 
@@ -347,7 +347,7 @@ def test_seed_demo_refuses_privileged_or_non_demo_user() -> None:
         id=uuid.uuid4(),
         auth_subject=DEMO_SUB,
         full_name="Real Farmer",
-        email="demo@veriherd.local",
+        email="demo@vatasara.local",
         platform_role="standard",
         is_active=True,
     )
@@ -361,6 +361,6 @@ def test_seed_demo_refuses_privileged_or_non_demo_user() -> None:
     with pytest.raises(RuntimeError, match="non-demo farms"):
         seed_demo_data(
             _ConflictDb(other_member_user, existing_mems=[stray_mem]),
-            demo_email="demo@veriherd.local",
+            demo_email="demo@vatasara.local",
             demo_auth_subject=DEMO_SUB,
         )

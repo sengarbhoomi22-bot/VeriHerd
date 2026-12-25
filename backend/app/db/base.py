@@ -1,4 +1,4 @@
-"""SQLAlchemy declarative base for VeriHerd ORM models.
+"""SQLAlchemy declarative base for Vatasara ORM models.
 
 Includes a deterministic constraint naming convention so Alembic generates
 stable, readable migration diffs across all future milestones.

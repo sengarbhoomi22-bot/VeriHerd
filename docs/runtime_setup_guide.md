@@ -1,4 +1,4 @@
-# VeriHerd Local & Staging Runtime Setup Guide
+# Vatasara Local & Staging Runtime Setup Guide
 
 > **Never commit `backend/.env`, `frontend/.env.local`, service-role keys, or database passwords.**
 

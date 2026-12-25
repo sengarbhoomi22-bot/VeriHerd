@@ -1,19 +1,27 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
-const Card = React.forwardRef<
-  HTMLDivElement,
-  React.HTMLAttributes<HTMLDivElement>
->(({ className, ...props }, ref) => (
-  <div
-    ref={ref}
-    className={cn(
-      "rounded-xl border border-border bg-card text-card-foreground shadow-[0_1px_2px_rgba(16,57,46,0.04)]",
-      className
-    )}
-    {...props}
-  />
-));
+export interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
+  emphasis?: "default" | "strong" | "subtle";
+}
+
+const Card = React.forwardRef<HTMLDivElement, CardProps>(
+  ({ className, emphasis = "default", ...props }, ref) => (
+    <div
+      ref={ref}
+      className={cn(
+        "rounded-md bg-card text-card-foreground",
+        emphasis === "strong"
+          ? "border-2 border-ink"
+          : emphasis === "subtle"
+          ? "border border-rule bg-canvas"
+          : "border border-rule-strong/75",
+        className
+      )}
+      {...props}
+    />
+  )
+);
 Card.displayName = "Card";
 
 const CardHeader = React.forwardRef<
@@ -22,7 +30,7 @@ const CardHeader = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <div
     ref={ref}
-    className={cn("flex flex-col space-y-1 p-5", className)}
+    className={cn("flex flex-col space-y-1 p-4 sm:p-5", className)}
     {...props}
   />
 ));
@@ -35,7 +43,7 @@ const CardTitle = React.forwardRef<
   <h3
     ref={ref}
     className={cn(
-      "text-[15px] font-semibold leading-tight tracking-tight text-charcoal",
+      "font-display text-lg font-bold leading-tight tracking-tight text-ink",
       className
     )}
     {...props}
@@ -59,7 +67,7 @@ const CardContent = React.forwardRef<
   HTMLDivElement,
   React.HTMLAttributes<HTMLDivElement>
 >(({ className, ...props }, ref) => (
-  <div ref={ref} className={cn("p-5 pt-0", className)} {...props} />
+  <div ref={ref} className={cn("p-4 pt-0 sm:p-5 sm:pt-0", className)} {...props} />
 ));
 CardContent.displayName = "CardContent";
 
@@ -69,7 +77,7 @@ const CardFooter = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <div
     ref={ref}
-    className={cn("flex items-center p-5 pt-0", className)}
+    className={cn("flex items-center p-4 pt-0 sm:p-5 sm:pt-0", className)}
     {...props}
   />
 ));

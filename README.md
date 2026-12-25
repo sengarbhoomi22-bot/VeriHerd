@@ -1,13 +1,13 @@
-# VeriHerd – ReproCare 360
+# Vatasara – ReproCare 360
 
-VeriHerd – ReproCare 360 is a modular backend and Progressive Web App (PWA) platform designed to support dairy reproductive care, recovery tracking, explainable animal welfare scoring, and verifiable welfare traceability.
+Vatasara – ReproCare 360 is a modular backend and Progressive Web App (PWA) platform designed to support dairy reproductive care, recovery tracking, explainable animal welfare scoring, and verifiable welfare traceability.
 
 > **Current status:** Project initialization complete. Only the clean folder structure, configuration layer, Swagger docs, `GET /api/v1/health`, and foundational tests are implemented. No domain business logic, database tables, or Phase 2 computer-vision/sensor components exist yet.
 
 ## Repository Structure
 
 ```text
-VeriHerd/
+Vatasara/
 ├── backend/                  # FastAPI backend application & tests
 │   ├── app/
 │   │   ├── main.py           # FastAPI app entrypoint & health endpoint

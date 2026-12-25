@@ -5,7 +5,7 @@ import { Video, Upload, Play, RefreshCw, Info, Film } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/auth-context";
 import { ApiError } from "@/lib/api-client";
-import { veriherdApi } from "@/services/veriherd-api";
+import { vatasaraApi } from "@/services/vatasara-api";
 import type {
   AnimalBehaviorTimeline,
   AnimalWelfareAssessment,
@@ -26,6 +26,8 @@ import {
   ErrorState,
   PermissionNotice,
 } from "@/components/shared/state-views";
+
+const WELFARE_SCORING_ENABLED = false;
 
 export default function SmartShedPage() {
   const { selectedFarmId, selectedFarmRole } = useAuth();
@@ -55,8 +57,8 @@ export default function SmartShedPage() {
   const loadFarmAnalytics = useCallback(async (signal?: AbortSignal) => {
     if (!selectedFarmId) return;
     try {
-      const res = await veriherdApi.smartShed.getWelfareAnalytics(
-        { farm_id: selectedFarmId },
+      const res = await vatasaraApi.smartShed.getWelfareAnalytics(
+        { farm_id: selectedFarmId, enable_scoring: WELFARE_SCORING_ENABLED },
         signal
       );
       if (!signal?.aborted) setFarmAnalytics(res);
@@ -83,8 +85,10 @@ export default function SmartShedPage() {
   const loadCompletedResults = useCallback(async (jobId: string) => {
     try {
       const [an, jw] = await Promise.all([
-        veriherdApi.smartShed.getJobAnalytics(jobId),
-        veriherdApi.smartShed.getJobWelfare(jobId),
+        vatasaraApi.smartShed.getJobAnalytics(jobId),
+        vatasaraApi.smartShed.getJobWelfare(jobId, {
+          enable_scoring: WELFARE_SCORING_ENABLED,
+        }),
       ]);
       setAnalytics(an);
       setJobWelfare(jw);
@@ -92,7 +96,7 @@ export default function SmartShedPage() {
       if (assessments.length > 0) {
         setSelectedTrackId(assessments[0].track_id);
       }
-      const blob = await veriherdApi.smartShed.getJobOutputBlob(jobId);
+      const blob = await vatasaraApi.smartShed.getJobOutputBlob(jobId);
       setVideoUrl((prev) => {
         if (prev) URL.revokeObjectURL(prev);
         return URL.createObjectURL(blob);
@@ -108,11 +112,11 @@ export default function SmartShedPage() {
       if (!cleanId) return;
       setError(null);
       try {
-        const fetched = await veriherdApi.smartShed.getJobStatus(cleanId);
+        const fetched = await vatasaraApi.smartShed.getJobStatus(cleanId);
         setJob(fetched);
         if (selectedFarmId && typeof window !== "undefined") {
           window.sessionStorage.setItem(
-            `veriherd.smart_shed.last_job.${selectedFarmId}`,
+            `vatasara.smart_shed.last_job.${selectedFarmId}`,
             fetched.job_id
           );
         }
@@ -152,7 +156,7 @@ export default function SmartShedPage() {
     setDisabledMessage(null);
     if (!selectedFarmId || typeof window === "undefined") return;
     const savedJobId = window.sessionStorage.getItem(
-      `veriherd.smart_shed.last_job.${selectedFarmId}`
+      `vatasara.smart_shed.last_job.${selectedFarmId}`
     );
     if (savedJobId) {
       void loadJobById(savedJobId);
@@ -163,7 +167,7 @@ export default function SmartShedPage() {
     if (!job || (job.status !== "pending" && job.status !== "processing")) return;
     let active = true;
     const timer = setInterval(() => {
-      void veriherdApi.smartShed
+      void vatasaraApi.smartShed
         .getJobStatus(job.job_id)
         .then((updated) => {
           if (!active) return;
@@ -197,8 +201,12 @@ export default function SmartShedPage() {
     if (!job || job.status !== "completed" || selectedTrackId === null) return;
     const ac = new AbortController();
     void Promise.all([
-      veriherdApi.smartShed.getAnimalTimeline(job.job_id, selectedTrackId, ac.signal),
-      veriherdApi.smartShed.getAnimalWelfare(selectedTrackId, { job_id: job.job_id }, ac.signal),
+      vatasaraApi.smartShed.getAnimalTimeline(job.job_id, selectedTrackId, ac.signal),
+      vatasaraApi.smartShed.getAnimalWelfare(
+        selectedTrackId,
+        { job_id: job.job_id, enable_scoring: WELFARE_SCORING_ENABLED },
+        ac.signal
+      ),
     ])
       .then(([tl, tw]) => {
         if (!ac.signal.aborted) {
@@ -222,7 +230,7 @@ export default function SmartShedPage() {
     setError(null);
     setDisabledMessage(null);
     try {
-      const meta = await veriherdApi.smartShed.uploadVideo(selectedFarmId, file);
+      const meta = await vatasaraApi.smartShed.uploadVideo(selectedFarmId, file);
       setVideoMeta(meta);
       setJob(null);
       setAnalytics(null);
@@ -244,14 +252,14 @@ export default function SmartShedPage() {
     setProcessing(true);
     setError(null);
     try {
-      const createdJob = await veriherdApi.smartShed.processVideo(videoMeta.video_id, {
+      const createdJob = await vatasaraApi.smartShed.processVideo(videoMeta.video_id, {
         behavior_enabled: true,
         show_behavior_overlay: true,
       });
       setJob(createdJob);
       if (selectedFarmId && typeof window !== "undefined") {
         window.sessionStorage.setItem(
-          `veriherd.smart_shed.last_job.${selectedFarmId}`,
+          `vatasara.smart_shed.last_job.${selectedFarmId}`,
           createdJob.job_id
         );
       }
@@ -279,7 +287,7 @@ export default function SmartShedPage() {
           Posture covers <code className="font-mono">LYING</code> / <code className="font-mono">STANDING</code> /{" "}
           <code className="font-mono">WALKING</code> / <code className="font-mono">INACTIVE</code>;{" "}
           <code className="font-mono">FEEDING</code> &amp; <code className="font-mono">DRINKING</code> remain{" "}
-          <strong className="text-charcoal">UNAVAILABLE</strong>, and welfare scoring is disabled by default.
+          <strong className="text-charcoal">UNAVAILABLE</strong>, and welfare scoring is <strong className="text-charcoal">DISABLED</strong> by default.
         </div>
       </div>
 
@@ -347,7 +355,7 @@ export default function SmartShedPage() {
           <CardHeader className="pb-2 flex flex-row items-center justify-between">
             <CardTitle className="text-sm flex items-center gap-2">
               <Video className="h-4 w-4 text-forest" />
-              Farm Smart Shed Welfare Summary
+              Recorded-Video Observation Summary
             </CardTitle>
             <Button size="sm" variant="ghost" onClick={() => void loadFarmAnalytics()}>
               <RefreshCw className="h-3.5 w-3.5" />
@@ -372,16 +380,20 @@ export default function SmartShedPage() {
               </Button>
             </form>
 
+            <div className="rounded-md border border-sage/40 bg-sage-soft/30 px-3 py-2 text-muted-foreground">
+              <span className="font-semibold text-charcoal">Scoring disabled.</span> Counts below describe recorded-video processing and evidence completeness only; they are not animal welfare scores or permanent identities.
+            </div>
+
             {!farmAnalytics ? (
-              <p className="text-muted-foreground">No completed Smart Shed jobs recorded for this farm yet.</p>
+              <p className="text-muted-foreground">No completed recorded-video jobs are available for this farm yet.</p>
             ) : (
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                 <div className="rounded border border-border p-2.5">
-                  <p className="text-muted-foreground">Jobs Evaluated</p>
+                  <p className="text-muted-foreground">Videos Processed</p>
                   <p className="text-lg font-semibold">{farmAnalytics.total_jobs_evaluated}</p>
                 </div>
                 <div className="rounded border border-border p-2.5">
-                  <p className="text-muted-foreground">Tracks Assessed</p>
+                  <p className="text-muted-foreground">Temporary Tracks</p>
                   <p className="text-lg font-semibold">{farmAnalytics.total_tracks_assessed}</p>
                 </div>
                 <div className="rounded border border-border p-2.5">
@@ -391,7 +403,7 @@ export default function SmartShedPage() {
                   </p>
                 </div>
                 <div className="rounded border border-border p-2.5">
-                  <p className="text-muted-foreground">Attention Required</p>
+                  <p className="text-muted-foreground">Review Signals</p>
                   <p className="text-lg font-semibold text-amber-muted">
                     {farmAnalytics.status_counts.ATTENTION_REQUIRED ?? 0}
                   </p>
@@ -447,7 +459,7 @@ export default function SmartShedPage() {
 
           <Card className="border-border bg-white">
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm">Temporary Track Evidence &amp; Timeline</CardTitle>
+              <CardTitle className="text-sm">Temporary Track Observations &amp; Timeline</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3 text-xs">
               {jobWelfare && (
@@ -460,7 +472,7 @@ export default function SmartShedPage() {
                       className={selectedTrackId === a.track_id ? "bg-forest text-white h-7 text-xs" : "h-7 text-xs"}
                       onClick={() => setSelectedTrackId(a.track_id)}
                     >
-                      Track #{a.track_id} ({a.status})
+                      Track #{a.track_id} ({a.status} evidence)
                     </Button>
                   ))}
                 </div>
@@ -470,9 +482,10 @@ export default function SmartShedPage() {
                 <div className="rounded-md border border-border p-3 space-y-1.5 bg-warm/40">
                   <div className="flex items-center justify-between">
                     <span className="font-semibold">Temporary Track #{trackWelfare.track_id}</span>
-                    <Badge variant="outline">{trackWelfare.status}</Badge>
+                    <Badge variant="outline">{trackWelfare.status} evidence</Badge>
                   </div>
                   <p className="text-muted-foreground">{trackWelfare.explanation}</p>
+                  <p className="text-muted-foreground">Welfare scoring is disabled; this is observation evidence only.</p>
                   {(trackWelfare.insufficiency_reasons ?? []).length > 0 && (
                     <p className="text-amber-muted">
                       Insufficiency: {(trackWelfare.insufficiency_reasons ?? []).join("; ")}

@@ -1,6 +1,6 @@
 # Scripts
 
-Utility and maintenance scripts for **VeriHerd – ReproCare 360** will be placed here in future phases.
+Utility and maintenance scripts for **Vatasara – ReproCare 360** will be placed here in future phases.
 
 Examples of planned scripts:
 - Local development bootstrap helpers

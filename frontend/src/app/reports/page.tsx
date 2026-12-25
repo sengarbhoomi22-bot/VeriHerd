@@ -14,7 +14,7 @@ import {
 import { useAuth } from "@/contexts/auth-context";
 import { ApiError } from "@/lib/api-client";
 import { exportToCsv } from "@/lib/csv";
-import { veriherdApi } from "@/services/veriherd-api";
+import { vatasaraApi } from "@/services/vatasara-api";
 import type {
   AnimalResponse,
   CalfResponse,
@@ -44,10 +44,10 @@ export default function ReportsPage() {
     setError(null);
     try {
       const [aRes, tRes, cRes, calfRes] = await Promise.all([
-        veriherdApi.animals.listForFarm(selectedFarmId, { limit: 200, offset: 0 }, signal),
-        veriherdApi.welfare.listFarmTiers(selectedFarmId, { limit: 50, offset: 0 }, signal),
-        veriherdApi.recovery.listFarmCases(selectedFarmId, { limit: 100, offset: 0 }, signal),
-        veriherdApi.calfcare.listFarmCalves(selectedFarmId, { limit: 100, offset: 0 }, signal),
+        vatasaraApi.animals.listForFarm(selectedFarmId, { limit: 200, offset: 0 }, signal),
+        vatasaraApi.welfare.listFarmTiers(selectedFarmId, { limit: 50, offset: 0 }, signal),
+        vatasaraApi.recovery.listFarmCases(selectedFarmId, { limit: 100, offset: 0 }, signal),
+        vatasaraApi.calfcare.listFarmCalves(selectedFarmId, { limit: 100, offset: 0 }, signal),
       ]);
       if (signal?.aborted) return;
       setAnimals(aRes.items);
@@ -151,7 +151,7 @@ export default function ReportsPage() {
               disabled={animals.length === 0}
               onClick={() =>
                 exportToCsv(
-                  "veriherd_animals.csv",
+                  "vatasara_animals.csv",
                   ["id", "pashu_aadhaar_tag", "display_name", "species", "breed", "sex", "status"],
                   animals.map((a) => [a.id, a.pashu_aadhaar_tag, a.display_name, a.species, a.breed, a.sex, a.status])
                 )
@@ -169,7 +169,7 @@ export default function ReportsPage() {
               disabled={tiers.length === 0}
               onClick={() =>
                 exportToCsv(
-                  "veriherd_welfare_tiers.csv",
+                  "vatasara_welfare_tiers.csv",
                   ["id", "period_start", "period_end", "tier", "confidence_score", "critical_floor_breached"],
                   tiers.map((t) => [t.id, t.period_start, t.period_end, t.tier, t.confidence_score, String(t.critical_floor_breached)])
                 )
@@ -187,7 +187,7 @@ export default function ReportsPage() {
               disabled={cases.length === 0}
               onClick={() =>
                 exportToCsv(
-                  "veriherd_recovery_cases.csv",
+                  "vatasara_recovery_cases.csv",
                   ["id", "animal_id", "status", "opened_at", "due_date"],
                   cases.map((c) => [c.id, c.animal_id, c.status, c.opened_at, c.due_date])
                 )
@@ -205,7 +205,7 @@ export default function ReportsPage() {
               disabled={calves.length === 0}
               onClick={() =>
                 exportToCsv(
-                  "veriherd_calves.csv",
+                  "vatasara_calves.csv",
                   ["id", "mother_animal_id", "sex", "born_at", "registration_status"],
                   calves.map((c) => [c.id, c.mother_animal_id, c.sex, c.born_at, c.registration_status])
                 )

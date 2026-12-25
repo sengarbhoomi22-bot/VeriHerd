@@ -1,4 +1,4 @@
-# VeriHerd Stage 5A: Runtime Readiness Audit
+# Vatasara Stage 5A: Runtime Readiness Audit
 
 > **Branch:** `integration/phase-1-backend` | **Date:** 2026-12-24
 
@@ -7,7 +7,7 @@
 ## 1. Authentication & Session Lifecycle Audit (`frontend/src/contexts/auth-context.tsx`)
 
 - **SDK Conflict Check:** `@supabase/supabase-js` is **not** installed in `frontend/package.json`. `AuthProvider` calls Supabase GoTrue REST endpoints directly (`/auth/v1/token?grant_type=password`, `grant_type=refresh_token`, `/auth/v1/logout`), so there is zero SDK conflict.
-- **Session Restoration & Refresh:** `bootstrap` restores `veriherd.access_token`, validates via `GET /api/v1/auth/me`, and on `401` performs a single-flight `tryRefreshSession()` (`refreshPromiseRef`) before clearing `localStorage` and `tokenRef`.
+- **Session Restoration & Refresh:** `bootstrap` restores `vatasara.access_token` (with legacy fallback from `veriherd.access_token`), validates via `GET /api/v1/auth/me`, and on `401` performs a single-flight `tryRefreshSession()` (`refreshPromiseRef`) before clearing `localStorage` and `tokenRef`.
 - **Note for Live Testing:** Because `apiRequest` invokes `onUnauthorized` asynchronously without re-sending the failed request, the first request after an access token expires rejects with `401` while `tryRefreshSession()` refreshes the token for subsequent requests.
 - **Secret Isolation:** `SUPABASE_SERVICE_ROLE_KEY` is absent from all `frontend/` files.
 

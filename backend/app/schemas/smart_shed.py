@@ -31,7 +31,7 @@ class SmartShedVideoMetadata(BaseModel):
     video_id: str = Field(..., description="Server-generated UUID identifier.")
     farm_id: uuid.UUID | None = Field(
         default=None,
-        description="Owning VeriHerd farm UUID for tenant isolation (null only on legacy unscoped uploads).",
+        description="Owning Vatasara farm UUID for tenant isolation (null only on legacy unscoped uploads).",
     )
     original_filename: str = Field(
         ...,
@@ -226,7 +226,7 @@ class AnimalBehaviorTimeline(BaseModel):
     video_id: str
     farm_id: uuid.UUID | None = Field(
         default=None,
-        description="Owning VeriHerd farm UUID for tenant isolation (null only on legacy unscoped jobs).",
+        description="Owning Vatasara farm UUID for tenant isolation (null only on legacy unscoped jobs).",
     )
     track_id: int = Field(..., ge=0)
     first_seen_seconds: float = Field(..., ge=0.0)
@@ -254,7 +254,7 @@ class VideoBehaviorAnalytics(BaseModel):
     video_id: str
     farm_id: uuid.UUID | None = Field(
         default=None,
-        description="Owning VeriHerd farm UUID for tenant isolation (null only on legacy unscoped jobs).",
+        description="Owning Vatasara farm UUID for tenant isolation (null only on legacy unscoped jobs).",
     )
     video_duration_seconds: float = Field(..., gt=0.0)
     total_temporary_tracking_ids: int = Field(..., ge=0)
@@ -285,7 +285,7 @@ class SmartShedBehaviorsResponse(BaseModel):
     video_id: str
     farm_id: uuid.UUID | None = Field(
         default=None,
-        description="Owning VeriHerd farm UUID for tenant isolation (null only on legacy unscoped jobs).",
+        description="Owning Vatasara farm UUID for tenant isolation (null only on legacy unscoped jobs).",
     )
     total_observations: int = Field(..., ge=0)
     returned_observations: int = Field(..., ge=0)
@@ -315,7 +315,7 @@ class ProcessingSummary(BaseModel):
     video_id: str
     farm_id: uuid.UUID | None = Field(
         default=None,
-        description="Owning VeriHerd farm UUID for tenant isolation (null only on legacy unscoped jobs).",
+        description="Owning Vatasara farm UUID for tenant isolation (null only on legacy unscoped jobs).",
     )
     output_video_id: str
     output_video_path: str = Field(
@@ -373,7 +373,7 @@ class SmartShedJobResponse(BaseModel):
     video_id: str
     farm_id: uuid.UUID | None = Field(
         default=None,
-        description="Owning VeriHerd farm UUID for tenant isolation (null only on legacy unscoped jobs).",
+        description="Owning Vatasara farm UUID for tenant isolation (null only on legacy unscoped jobs).",
     )
     status: JobStatus
     created_at: datetime
@@ -398,7 +398,7 @@ class SmartShedDetectionsResponse(BaseModel):
     video_id: str
     farm_id: uuid.UUID | None = Field(
         default=None,
-        description="Owning VeriHerd farm UUID for tenant isolation (null only on legacy unscoped jobs).",
+        description="Owning Vatasara farm UUID for tenant isolation (null only on legacy unscoped jobs).",
     )
     total_frames: int = Field(..., ge=0)
     returned_frames: int = Field(..., ge=0)

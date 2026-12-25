@@ -1,5 +1,5 @@
 // ============================================================================
-// VeriHerd Authoritative Backend API TypeScript Contracts
+// Vatasara Authoritative Backend API TypeScript Contracts
 // Generated directly from FastAPI OpenAPI components (143 schemas/enums).
 // Do not invent fields that do not exist in backend/app/schemas/.
 // ============================================================================

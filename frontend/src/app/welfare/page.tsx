@@ -5,7 +5,7 @@ import { ShieldCheck, Calculator, ClipboardCheck, CheckCircle2, Plus } from "luc
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/auth-context";
 import { ApiError } from "@/lib/api-client";
-import { veriherdApi } from "@/services/veriherd-api";
+import { vatasaraApi } from "@/services/vatasara-api";
 import type {
   FieldCheckResponse,
   WelfareRuleVersionResponse,
@@ -79,8 +79,8 @@ export default function WelfarePage() {
     setError(null);
     try {
       const [tRes, rRes] = await Promise.all([
-        veriherdApi.welfare.listFarmTiers(selectedFarmId, { limit: 20, offset: 0 }, signal),
-        veriherdApi.welfare.listRuleVersions({ limit: 20, offset: 0 }, signal),
+        vatasaraApi.welfare.listFarmTiers(selectedFarmId, { limit: 20, offset: 0 }, signal),
+        vatasaraApi.welfare.listRuleVersions({ limit: 20, offset: 0 }, signal),
       ]);
       if (signal?.aborted) return;
       setTiers(tRes.items);
@@ -89,7 +89,7 @@ export default function WelfarePage() {
       if (approved) setRuleId((prev) => prev || approved.id);
 
       if (canViewChecks) {
-        const fcRes = await veriherdApi.passports.listFieldChecks(
+        const fcRes = await vatasaraApi.passports.listFieldChecks(
           selectedFarmId,
           { limit: 20, offset: 0 },
           signal
@@ -130,7 +130,7 @@ export default function WelfarePage() {
       }
     }
     try {
-      await veriherdApi.welfare.calculateTier(selectedFarmId, {
+      await vatasaraApi.welfare.calculateTier(selectedFarmId, {
         rule_version_id: ruleId,
         period_start: periodStart,
         period_end: periodEnd,
@@ -157,7 +157,7 @@ export default function WelfarePage() {
       .map((s) => s.trim())
       .filter(Boolean);
     try {
-      await veriherdApi.welfare.createRuleVersion({
+      await vatasaraApi.welfare.createRuleVersion({
         version_code: newVersionCode.trim(),
         name: newRuleName.trim(),
         active_principles: active,
@@ -182,7 +182,7 @@ export default function WelfarePage() {
 
   const handleApproveRule = async (id: string) => {
     try {
-      await veriherdApi.welfare.approveRuleVersion(id);
+      await vatasaraApi.welfare.approveRuleVersion(id);
       toast.success("Welfare rule version approved");
       await loadWelfare();
     } catch (err) {
@@ -194,7 +194,7 @@ export default function WelfarePage() {
     e.preventDefault();
     if (!selectedFarmId) return;
     try {
-      await veriherdApi.passports.createFieldCheck(selectedFarmId, {
+      await vatasaraApi.passports.createFieldCheck(selectedFarmId, {
         check_type: checkType,
         checked_at: new Date().toISOString(),
         findings: findings.trim(),

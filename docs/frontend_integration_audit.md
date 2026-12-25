@@ -1,4 +1,4 @@
-# VeriHerd Frontend: Stage 2 Backend Integration Audit
+# Vatasara Frontend: Stage 2 Backend Integration Audit
 
 > **Branch:** `integration/phase-1-backend` | **Backend Checkpoint:** `f9322d6` (`85` paths, `110` operations, `143` schemas)
 > **Scope:** Stage 2 integration audit + Stage 3 (`H-1`–`H-5`) + Stage 4 (`M-1`–`M-5`) resolution. No backend changes or mock data were introduced.
@@ -23,7 +23,7 @@
 
 ## 1. Verification Status & Methodology
 
-- **Verified statically:** All `110` `apiRequest` calls in `frontend/src/services/veriherd-api.ts` matched `110/110` OpenAPI `(method, path)` operations (`0` mismatches). All `15` Next.js routes verified for zero `mock-data`, `use-veriherd-store`, or `SERVICE_ROLE` references.
+- **Verified statically:** All `110` `apiRequest` calls in `frontend/src/services/vatasara-api.ts` matched `110/110` OpenAPI `(method, path)` operations (`0` mismatches). All `15` Next.js routes verified for zero `mock-data`, `use-veriherd-store`, or `SERVICE_ROLE` references.
 - **Verified through automated checks:** Frontend `tsc --noEmit` (`0` errors), `next lint` (`0` warnings/errors), `next build` (`16/16` pages compiled); Backend `pytest -v` (`231 passed, 15 skipped`).
 - **Not verified against a live running backend + PostgreSQL + Supabase:** `DATABASE_URL`, `TEST_DATABASE_URL`, `NEXT_PUBLIC_SUPABASE_URL`, and `NEXT_PUBLIC_SUPABASE_ANON_KEY` are not configured in this environment, so live end-to-end browser-to-PostgreSQL/Supabase runtime flows remain unverified.
 

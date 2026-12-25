@@ -10,7 +10,7 @@ Security invariants:
 - No HS256 fallback and no `alg=none` tolerance.
 - Enforces `exp`, `nbf`, `iat`, `iss`, `aud`, and strict non-empty `sub` claims.
 - Never logs raw Authorization headers, tokens, or signing secrets.
-- Does not query the database or encode VeriHerd business/tenant roles;
+- Does not query the database or encode Vatasara business/tenant roles;
   active user and scoped membership checks live in `app.core.dependencies`.
 """
 
@@ -67,7 +67,7 @@ class TokenClaims(BaseModel):
     """Immutable subset of verified claims extracted from a Supabase access token.
 
     `supabase_role` reflects only the token's Supabase `role` claim (e.g.,
-    `"authenticated"`) and must never be trusted for VeriHerd farm/coop RBAC.
+    `"authenticated"`) and must never be trusted for Vatasara farm/coop RBAC.
     """
 
     model_config = ConfigDict(frozen=True)

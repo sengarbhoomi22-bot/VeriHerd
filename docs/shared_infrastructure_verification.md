@@ -1,4 +1,4 @@
-# VeriHerd: Shared Supabase & PostgreSQL Infrastructure Verification
+# Vatasara: Shared Supabase & PostgreSQL Infrastructure Verification
 
 > **Repository:** `D:\VeriHerd` | **Branch:** `integration/phase-1-backend` | **Date:** 2026-12-24
 > **Inspection Scope:** All local/remote Git branches (`main`, `origin/phase-1-backend`, `feature/frontend-foundation`, `integration/phase-1-backend`), `.env.example` templates, `backend/`, `frontend/`, `docs/`, `scripts/`.

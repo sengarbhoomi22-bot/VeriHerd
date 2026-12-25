@@ -187,7 +187,7 @@ export function AddEventDialog({
         <DialogHeader>
           <DialogTitle>Record Reproductive Care Event</DialogTitle>
           <DialogDescription>
-            Records are strictly observational and linked to an Animal ID. VeriHerd does not generate automated diagnoses or prescribe treatments.
+            Records are strictly observational and linked to an Animal ID. Vatasara does not generate automated diagnoses or prescribe treatments.
           </DialogDescription>
         </DialogHeader>
 

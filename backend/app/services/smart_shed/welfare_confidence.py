@@ -1,4 +1,4 @@
-"""Evidence quality and assessment confidence evaluation for VeriHerd."""
+"""Evidence quality and assessment confidence evaluation for Vatasara."""
 
 from __future__ import annotations
 

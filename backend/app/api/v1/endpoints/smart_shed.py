@@ -364,7 +364,7 @@ def get_job_output_video(
     return FileResponse(
         path=str(output_path),
         media_type="video/mp4",
-        filename=f"veriherd-smart-shed-{job_id}.mp4",
+        filename=f"vatasara-smart-shed-{job_id}.mp4",
     )
 
 

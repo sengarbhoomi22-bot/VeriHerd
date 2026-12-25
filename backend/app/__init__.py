@@ -1,1 +1,1 @@
-"""VeriHerd – ReproCare 360 backend application package."""
+"""Vatasara – ReproCare 360 backend application package."""

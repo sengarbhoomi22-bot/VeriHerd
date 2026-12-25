@@ -1,6 +1,6 @@
 # Alembic Migrations
 
-This directory will hold database migration scripts generated and managed by [Alembic](https://alembic.sqlalchemy.org/) for **VeriHerd – ReproCare 360**.
+This directory will hold database migration scripts generated and managed by [Alembic](https://alembic.sqlalchemy.org/) for **Vatasara – ReproCare 360**.
 
 ## Status
 

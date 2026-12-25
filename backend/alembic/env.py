@@ -1,4 +1,4 @@
-"""Alembic migration environment for VeriHerd – ReproCare 360.
+"""Alembic migration environment for Vatasara – ReproCare 360.
 
 Reads `DATABASE_URL` dynamically from `app.core.config.get_settings()` so no
 database credentials are ever hardcoded in `alembic.ini` or version control.

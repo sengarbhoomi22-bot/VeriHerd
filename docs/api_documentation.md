@@ -17,7 +17,7 @@ Verifies that the backend API process is running without exposing secrets or req
 ```json
 {
   "status": "ok",
-  "service": "VeriHerd – ReproCare 360",
+  "service": "Vatasara – ReproCare 360",
   "version": "0.1.0",
   "environment": "development",
   "database_configured": false,

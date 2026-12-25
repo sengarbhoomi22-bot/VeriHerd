@@ -81,7 +81,7 @@ def _build_current_user_response(db: Session, user: User) -> CurrentUserResponse
     response_model=CurrentUserResponse,
     summary="Get authenticated user profile and active memberships",
     description=(
-        "Returns the authenticated VeriHerd user's safe profile along with active "
+        "Returns the authenticated Vatasara user's safe profile along with active "
         "farm and cooperative memberships. Never exposes `auth_subject`, tokens, "
         "or backend credentials."
     ),
@@ -99,7 +99,7 @@ def read_current_user(
     response_model=CurrentUserResponse,
     status_code=status.HTTP_201_CREATED,
     responses={200: {"model": CurrentUserResponse, "description": "Existing active user returned unchanged"}},
-    summary="Idempotently provision a VeriHerd user from a verified Supabase identity",
+    summary="Idempotently provision a Vatasara user from a verified Supabase identity",
     description=(
         "Creates a `standard` user row (with zero farm/cooperative/NGO memberships) "
         "linked to the verified ES256 JWT `sub` claim if one does not already exist. "
@@ -115,7 +115,7 @@ def provision_current_user(
     db: Session = Depends(get_db),
     request_id: str = Depends(get_request_id),
 ) -> CurrentUserResponse:
-    """Idempotently provision a standard VeriHerd user from verified JWT claims."""
+    """Idempotently provision a standard Vatasara user from verified JWT claims."""
     if is_demo_claims(claims):
         existing = identity_repo.get_user_by_auth_subject(db, claims.sub)
         if existing is None or not existing.is_active:

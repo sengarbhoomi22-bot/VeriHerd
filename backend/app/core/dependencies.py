@@ -194,7 +194,7 @@ def get_current_user(
     claims: TokenClaims = Depends(get_current_claims),
     db: Session = Depends(get_db),
 ) -> User:
-    """Resolve verified JWT `sub` to an active VeriHerd `User` or raise `401`.
+    """Resolve verified JWT `sub` to an active Vatasara `User` or raise `401`.
 
     Defense-in-depth: demo viewer accounts are strictly read-only across all
     non-GET/HEAD/OPTIONS routes regardless of endpoint-level role declarations.

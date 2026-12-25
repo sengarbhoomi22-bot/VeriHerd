@@ -1,4 +1,4 @@
-# VeriHerd Backend Release Readiness Report
+# Vatasara Backend Release Readiness Report
 
 > **Repository:** `D:\VeriHerd` (`integration/phase-1-backend`, base commit `f56995f` + final completion changes)
 > **Date:** 2026-12-24
@@ -7,7 +7,7 @@
 
 ## 1. Backend Architecture
 
-The VeriHerd backend (`backend/app/`) is a **FastAPI** application (`app/main.py`) combining:
+The Vatasara backend (`backend/app/`) is a **FastAPI** application (`app/main.py`) combining:
 - **Phase 1 Core Platform (`app/api/v1/router.py`, 12 routers):** PostgreSQL + SQLAlchemy 2.x + Alembic (`0001`–`0012`), stateless Supabase **ES256** JWKS authentication, farm/cooperative/NGO/platform-admin RBAC, audit logging, and HTTP idempotency.
 - **Phase 2 Smart Shed CCTV Prototype (`app/api/v1/endpoints/smart_shed.py`, 1 router):** Gated recorded-video pipeline (`SMART_SHED_ENABLED=False` by default) using OpenCV, YOLO11n (`cow` class `19`), ByteTrack temporary tracking, optional YOLO11n-cls posture classification (`LYING`/`STANDING`) with conservative heuristic fallback, track-isolated temporal smoothing, and evidence-based welfare assessments. Secured with ES256 JWT + farm-level `require_active_farm_member` isolation.
 

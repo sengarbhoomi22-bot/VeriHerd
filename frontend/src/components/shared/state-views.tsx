@@ -2,25 +2,25 @@
 
 import React from "react";
 import { AlertTriangle, Lock, RefreshCw, ServerOff, Sprout } from "lucide-react";
+import { BRAND } from "@/lib/brand";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 
 export function LoadingState({ label = "Loading records..." }: { label?: string }) {
   return (
-    <div className="space-y-3" role="status" aria-live="polite">
-      <div className="flex items-center gap-2 text-xs text-muted-foreground">
-        <RefreshCw className="h-3.5 w-3.5 animate-spin text-forest" />
+    <div className="space-y-4" role="status" aria-live="polite">
+      <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
+        <RefreshCw className="h-4 w-4 animate-spin text-header" aria-hidden="true" />
         <span>{label}</span>
       </div>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         {[1, 2, 3].map((i) => (
-          <div
-            key={i}
-            className="h-24 rounded-md border border-border bg-white/80 animate-pulse"
-          />
+          <Skeleton key={i} className="h-24 w-full" />
         ))}
       </div>
-      <div className="h-44 rounded-md border border-border bg-white/80 animate-pulse" />
+      <Skeleton className="h-48 w-full" />
     </div>
   );
 }
@@ -35,23 +35,17 @@ export function ErrorState({
   onRetry?: () => void;
 }) {
   return (
-    <Card className="border-red-muted/30 bg-red-soft/40">
-      <CardContent className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4">
-        <div className="flex items-start gap-3">
-          <AlertTriangle className="h-5 w-5 text-red-muted shrink-0 mt-0.5" />
-          <div>
-            <p className="text-sm font-semibold text-charcoal">{title}</p>
-            <p className="text-xs text-muted-foreground mt-0.5">{message}</p>
-          </div>
-        </div>
+    <Alert variant="urgent" title={title}>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-0.5">
+        <p className="text-xs text-[#6D1E14]">{message}</p>
         {onRetry && (
           <Button variant="outline" size="sm" onClick={onRetry} className="shrink-0">
-            <RefreshCw className="h-3.5 w-3.5 mr-1.5" />
+            <RefreshCw className="h-3.5 w-3.5" />
             Retry
           </Button>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </Alert>
   );
 }
 
@@ -65,13 +59,15 @@ export function EmptyFarmState({
   action?: React.ReactNode;
 }) {
   return (
-    <Card className="border-border bg-white">
+    <Card emphasis="strong" className="bg-surface">
       <CardContent className="flex flex-col items-center text-center py-10 px-4">
-        <div className="h-10 w-10 rounded-md bg-sage-soft flex items-center justify-center mb-3">
-          <Sprout className="h-5 w-5 text-forest" />
+        <div className="h-11 w-11 rounded-sm border-2 border-ink bg-sidebar flex items-center justify-center mb-3">
+          <Sprout className="h-5 w-5 text-header" aria-hidden="true" />
         </div>
-        <h3 className="text-sm font-semibold text-charcoal">{title}</h3>
-        <p className="text-xs text-muted-foreground max-w-md mt-1">{description}</p>
+        <h3 className="font-display text-xl font-bold text-ink">{title}</h3>
+        <p className="text-xs sm:text-sm text-muted-foreground max-w-md mt-1.5 leading-relaxed">
+          {description}
+        </p>
         {action && <div className="mt-4">{action}</div>}
       </CardContent>
     </Card>
@@ -86,15 +82,12 @@ export function DisabledFeatureState({
   description: string;
 }) {
   return (
-    <Card className="border-mustard/40 bg-mustard-soft/50">
-      <CardContent className="flex items-start gap-3 p-4">
-        <ServerOff className="h-5 w-5 text-amber-muted shrink-0 mt-0.5" />
-        <div>
-          <p className="text-sm font-semibold text-charcoal">{title}</p>
-          <p className="text-xs text-muted-foreground mt-0.5">{description}</p>
-        </div>
-      </CardContent>
-    </Card>
+    <Alert variant="warning" title={title}>
+      <div className="flex items-start gap-2">
+        <ServerOff className="h-3.5 w-3.5 mt-0.5 shrink-0 text-amber-muted" aria-hidden="true" />
+        <span>{description}</span>
+      </div>
+    </Alert>
   );
 }
 
@@ -106,12 +99,26 @@ export function PermissionNotice({
   currentRole?: string | null;
 }) {
   return (
-    <div className="flex items-center gap-2 rounded-md border border-border bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
-      <Lock className="h-3.5 w-3.5 shrink-0 text-charcoal/70" />
+    <div className="flex items-center gap-2.5 rounded-sm border border-rule-strong bg-secondary px-3 py-2.5 text-xs text-ink">
+      <Lock className="h-4 w-4 shrink-0 text-ink/80" aria-hidden="true" />
       <span>
-        Restricted action: requires <strong className="text-charcoal">{requiredRole}</strong>
+        Restricted action: requires <strong className="font-bold">{requiredRole}</strong>
         {currentRole ? ` (your farm role: ${currentRole})` : ""}.
       </span>
     </div>
+  );
+}
+
+export function OfflineNotice({ message }: { message?: string }) {
+  return (
+    <Alert variant="warning" title="Connection issue">
+      <div className="flex items-center gap-2">
+        <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-muted" aria-hidden="true" />
+        <span>
+          {message ??
+            `Could not reach the ${BRAND.name} backend. Verify your connection and retry.`}
+        </span>
+      </div>
+    </Alert>
   );
 }

@@ -1,4 +1,4 @@
-"""Idempotent demo dataset seeder for VeriHerd – ReproCare 360.
+"""Idempotent demo dataset seeder for Vatasara – ReproCare 360.
 
 Safety guarantees:
 - Refuses to write unless `--confirm` is explicitly passed.
@@ -2091,7 +2091,7 @@ def seed_regional_farms(
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Idempotently seed VeriHerd datasets.")
+    parser = argparse.ArgumentParser(description="Idempotently seed Vatasara datasets.")
     parser.add_argument(
         "--seed-regional-farms",
         action="store_true",
