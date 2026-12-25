@@ -1,5 +1,20 @@
 # Frontend API Handoff Document Verification Report
 
+**⚠️ DOCUMENT STATUS: HISTORICAL - SUPERSEDED**
+
+This verification report was created during initial Phase 1 development and contains outdated findings. It has been **superseded by the comprehensive Phase 1 audit and focused verification** completed on December 24, 2026.
+
+**Key Corrections:**
+- **Duplicate Route Claim (Section 7.1):** This report incorrectly claimed a duplicate route declaration existed in `traceability.py:284`. Subsequent verification confirmed this was false - the route `/public/milk-batches/{public_qr_code}` appears only once. The duplicate appearance was due to grep output formatting, not actual code duplication.
+- **Endpoint Count:** The handoff document has been corrected to accurately reflect 95 endpoints (93 domain + 2 health).
+
+**Current Status:**
+Readers should refer to `PHASE1_FINAL_STABILIZATION_REPORT.md` for current backend verification status and accurate findings.
+
+---
+
+# Frontend API Handoff Document Verification Report (Historical)
+
 **Document:** `backend/docs/frontend_api_handoff.md`  
 **Verification Date:** December 24, 2026  
 **Backend Branch:** `phase-1-backend`  
@@ -254,20 +269,31 @@ JWT_JWKS_TIMEOUT_SECONDS=5.0
 
 ## 7. Code Quality Observations
 
-### 7.1 Duplicate Route Path (Traceability.py)
+### 7.1 Duplicate Route Path Claim (CORRECTED - FALSE FINDING)
 
-**Issue Found:** Line 284 in `traceability.py` has **duplicate path declaration**:
+**Original Claim:** Line 284 in `traceability.py` has duplicate path declaration.
 
+**Verification Result:** ❌ **THIS CLAIM WAS INCORRECT**
+
+Subsequent code inspection confirmed that the route `/public/milk-batches/{public_qr_code}` appears **only once** in `traceability.py:284`. The original duplicate appearance was due to grep output formatting displaying the same line in multiple context windows, not actual code duplication.
+
+**Actual Code (traceability.py:283-288):**
 ```python
 @router.get(
-    "/public/milk-batches/{public_qr_code}",  # ← Line 284
-    "/public/milk-batches/{public_qr_code}",  # ← Line 284 (duplicate)
+    "/public/milk-batches/{public_qr_code}",  # ← Line 284: SINGLE occurrence
     response_model=PublicMilkBatchResponse,
+    summary="Public aggregate batch QR traceability lookup",
+)
 ```
 
-**Impact:** No runtime error (FastAPI ignores duplicate), but indicates copy-paste error.
+**Verification Command:**
+```powershell
+(Select-String -Path backend/app/api/v1/endpoints/traceability.py
+ -Pattern "/public/milk-batches/\{public_qr_code\}").Count
+# Result: 1 (not duplicated)
+```
 
-**Recommendation:** Remove duplicate line in `traceability.py:284`
+**Impact:** No code issue exists. This was a false finding in the original verification report.
 
 **Source:** `backend/app/api/v1/endpoints/traceability.py:284`
 

@@ -3,7 +3,7 @@
 **Version:** 1.0  
 **Date:** December 24, 2026  
 **Backend Branch:** `phase-1-backend`  
-**Backend Commit:** `5dc3858`  
+**Backend Baseline Commit:** `1d45593`
 **API Version:** v1
 
 ---
@@ -3145,7 +3145,7 @@ VITE_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
 
 **Document Version:** 1.0  
 **Last Updated:** December 24, 2026  
-**Backend Commit:** `5dc3858`  
+**Backend Baseline Commit:** `1d45593`
 **Branch:** `phase-1-backend`  
 
 **Validation Checklist:**
