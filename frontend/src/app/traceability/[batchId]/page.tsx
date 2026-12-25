@@ -1,145 +1,124 @@
 "use client";
 
-import React from "react";
-import Link from "next/link";
+import React, { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
-import { QRCodeSVG } from "qrcode.react";
-import { ArrowLeft, ShieldCheck, CheckCircle2, AlertCircle, Building2 } from "lucide-react";
-import { useVeriHerd } from "@/hooks/use-veriherd-store";
-import { Card, CardContent } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import { ShieldCheck, QrCode } from "lucide-react";
+import { ApiError } from "@/lib/api-client";
+import { veriherdApi } from "@/services/veriherd-api";
+import type { PublicMilkBatchResponse } from "@/types/api";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import {
-  VerificationBadge,
-  WelfareTierBadge,
-} from "@/components/shared/status-badge";
-import { formatDate } from "@/lib/utils";
+import { ErrorState, LoadingState } from "@/components/shared/state-views";
 
-export default function ConsumerBatchPage() {
+export default function PublicMilkBatchQrPage() {
   const params = useParams<{ batchId: string }>();
-  const batchId = params?.batchId;
-  const { milkBatches, getFarmById, getCooperativeById } = useVeriHerd();
+  const qrCode = decodeURIComponent(params.batchId);
+  const [data, setData] = useState<PublicMilkBatchResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  const batch = milkBatches.find((b) => b.id === batchId);
-
-  if (!batch) {
-    return (
-      <Card className="max-w-lg mx-auto p-8 text-center space-y-3">
-        <AlertCircle className="h-8 w-8 text-amber-muted mx-auto" />
-        <h2 className="text-base font-semibold text-charcoal">
-          Milk batch not found
-        </h2>
-        <Button variant="outline" size="sm" asChild>
-          <Link href="/traceability">
-            <ArrowLeft className="h-4 w-4" />
-            Back to Traceability
-          </Link>
-        </Button>
-      </Card>
-    );
-  }
-
-  const coop = getCooperativeById(batch.cooperativeId);
-  const farms = batch.participatingFarmIds
-    .map((id) => getFarmById(id))
-    .filter((f): f is NonNullable<typeof f> => Boolean(f));
+  useEffect(() => {
+    const ac = new AbortController();
+    setLoading(true);
+    setError(null);
+    void veriherdApi.traceability
+      .getPublicMilkBatch(qrCode, ac.signal)
+      .then((res) => {
+        if (!ac.signal.aborted) setData(res);
+      })
+      .catch((err) => {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        setError(
+          err instanceof ApiError
+            ? err.detail
+            : "Unable to verify this milk batch QR code."
+        );
+      })
+      .finally(() => {
+        if (!ac.signal.aborted) setLoading(false);
+      });
+    return () => ac.abort();
+  }, [qrCode]);
 
   return (
-    <div className="max-w-2xl mx-auto space-y-5">
-      <div className="flex items-center justify-between no-print">
-        <Button variant="ghost" size="sm" asChild className="-ml-2">
-          <Link href="/traceability">
-            <ArrowLeft className="h-4 w-4" />
-            Back to Traceability Console
-          </Link>
-        </Button>
-        <Badge variant="warning">Demo Consumer Page</Badge>
-      </div>
-
-      <Card className="overflow-hidden border-forest/25">
-        <div className="bg-[#10392E] px-6 py-6 text-white">
-          <div className="flex items-start justify-between gap-4">
-            <div className="space-y-1">
-              <div className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#C6D5BE] uppercase tracking-wider">
-                <ShieldCheck className="h-3.5 w-3.5" />
-                VeriHerd Verified Traceability Disclosure
-              </div>
-              <h1 className="text-xl font-semibold tracking-tight">
-                {coop?.name}
-              </h1>
-              <p className="text-xs text-white/75">
-                Batch {batch.batchCode} · {batch.chillingCenter}
-              </p>
-            </div>
-            <div className="rounded-lg bg-white p-2 shrink-0 hidden sm:block">
-              <QRCodeSVG value={batch.qrPayloadUrl} size={64} fgColor="#10392E" />
-            </div>
+    <div className="min-h-screen bg-warm py-10 px-4">
+      <div className="max-w-2xl mx-auto space-y-4">
+        <div className="flex items-center gap-2.5">
+          <div className="h-9 w-9 rounded-md bg-forest text-white flex items-center justify-center">
+            <QrCode className="h-5 w-5" />
+          </div>
+          <div>
+            <h1 className="text-base font-semibold text-charcoal">
+              VeriHerd Public Milk Batch Verification
+            </h1>
+            <p className="text-xs text-muted-foreground">
+              Privacy-safe cooperative traceability summary (QR: {qrCode})
+            </p>
           </div>
         </div>
 
-        <CardContent className="p-6 space-y-5 text-xs">
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div className="rounded-lg bg-[#FAFAF6] border border-border p-3">
-              <p className="text-[10px] text-muted-foreground uppercase">Collected</p>
-              <p className="font-semibold text-charcoal mt-0.5">
-                {formatDate(batch.collectionDate)}
-              </p>
-            </div>
-            <div className="rounded-lg bg-[#FAFAF6] border border-border p-3">
-              <p className="text-[10px] text-muted-foreground uppercase">Volume</p>
-              <p className="font-semibold text-charcoal mt-0.5 tabular-nums">
-                {batch.totalVolumeLitres} L
-              </p>
-            </div>
-            <div className="rounded-lg bg-[#FAFAF6] border border-border p-3">
-              <p className="text-[10px] text-muted-foreground uppercase">Verified Evidence</p>
-              <p className="font-semibold text-forest mt-0.5 tabular-nums">
-                {batch.verifiedEvidencePercent}%
-              </p>
-            </div>
-            <div className="rounded-lg bg-[#FAFAF6] border border-border p-3">
-              <p className="text-[10px] text-muted-foreground uppercase">Status</p>
-              <p className="font-semibold text-charcoal mt-0.5">
-                {batch.verificationStatus}
-              </p>
-            </div>
-          </div>
+        {loading && <LoadingState label="Verifying published milk batch..." />}
+        {error && <ErrorState title="Verification unavailable" message={error} />}
 
-          <div className="space-y-2.5">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-              <Building2 className="h-3.5 w-3.5" />
-              Contributing Cooperative Farms
-            </h2>
-            {farms.map((farm) => (
-              <div
-                key={farm.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border p-3.5"
-              >
+        {data && (
+          <Card className="border-border bg-white">
+            <CardHeader className="pb-2">
+              <div className="flex items-center justify-between">
+                <CardTitle className="text-base">{data.batch_code}</CardTitle>
+                <Badge className="bg-sage-soft text-deep-green border-0">
+                  <ShieldCheck className="h-3.5 w-3.5 mr-1" />
+                  Published
+                </Badge>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-4 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-md border border-border bg-warm/50 p-3">
                 <div>
-                  <p className="font-semibold text-charcoal text-xs">{farm.name}</p>
-                  <p className="text-[11px] text-muted-foreground">
-                    {farm.village}, {farm.district}, {farm.state} · {farm.shedType}
+                  <span className="text-muted-foreground">Collection Window</span>
+                  <p className="font-medium text-charcoal mt-0.5">
+                    {new Date(data.collection_period_start).toLocaleDateString()} →{" "}
+                    {new Date(data.collection_period_end).toLocaleDateString()}
                   </p>
                 </div>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <WelfareTierBadge tier={farm.welfareTier} />
-                  <VerificationBadge status={farm.verificationStatus} />
+                <div>
+                  <span className="text-muted-foreground">Total Batch Volume</span>
+                  <p className="font-medium text-charcoal mt-0.5">
+                    {data.total_volume} {data.volume_unit}
+                  </p>
+                </div>
+                <div>
+                  <span className="text-muted-foreground">Published At</span>
+                  <p className="font-medium text-charcoal mt-0.5">
+                    {new Date(data.published_at).toLocaleString()}
+                  </p>
                 </div>
               </div>
-            ))}
-          </div>
 
-          <div className="flex items-start gap-2 rounded-lg border border-[#C5D6BF] bg-[#E9EFE6] p-3.5 text-[#174B3B]">
-            <CheckCircle2 className="h-4 w-4 mt-0.5 shrink-0" />
-            <p className="leading-relaxed">{batch.notes}</p>
-          </div>
+              <div className="space-y-2">
+                <h3 className="font-semibold text-charcoal">Verified Welfare Tier Aggregates</h3>
+                {data.tier_aggregates.length === 0 ? (
+                  <p className="text-muted-foreground">No tier shares recorded.</p>
+                ) : (
+                  <div className="space-y-1.5">
+                    {data.tier_aggregates.map((agg, idx) => (
+                      <div key={idx} className="flex justify-between rounded border border-border px-3 py-2">
+                        <span className="capitalize font-medium">{agg.tier.replace(/_/g, " ")}</span>
+                        <span className="text-muted-foreground">
+                          {agg.total_share_value} {agg.share_unit} ({agg.share_percent}%)
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
 
-          <div className="rounded-lg border border-[#E9CFA0] bg-[#FBF6EA] p-3.5 text-[#6D4800] leading-relaxed">
-            <p className="font-semibold mb-1">Important Transparency Disclaimer</p>
-            Pooled milk batch information provides transparency about participating farms and recorded welfare information. It does not establish the welfare status of every individual animal contributing to the batch.
-          </div>
-        </CardContent>
-      </Card>
+              <p className="text-[11px] text-muted-foreground border-t border-border pt-3">
+                {data.privacy_note}
+              </p>
+            </CardContent>
+          </Card>
+        )}
+      </div>
     </div>
   );
 }

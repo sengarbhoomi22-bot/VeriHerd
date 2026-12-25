@@ -1,396 +1,479 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
-import Link from "next/link";
-import {
-  Camera,
-  Utensils,
-  Droplets,
-  BedDouble,
-  Footprints,
-  Link2,
-  Eye,
-  EyeOff,
-  Cpu,
-} from "lucide-react";
-import { useVeriHerd } from "@/hooks/use-veriherd-store";
-import { PageHeader } from "@/components/shared/page-header";
-import { EthicalNotice } from "@/components/shared/ethical-notice";
-import { StatCard } from "@/components/shared/stat-card";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import React, { useCallback, useEffect, useState } from "react";
+import { Video, Upload, Play, RefreshCw, Info, Film } from "lucide-react";
+import { toast } from "sonner";
+import { useAuth } from "@/contexts/auth-context";
+import { ApiError } from "@/lib/api-client";
+import { veriherdApi } from "@/services/veriherd-api";
+import type {
+  AnimalBehaviorTimeline,
+  AnimalWelfareAssessment,
+  JobWelfareAssessmentResponse,
+  SmartShedJobResponse,
+  SmartShedVideoMetadata,
+  VideoBehaviorAnalytics,
+  WelfareAnalyticsResponse,
+} from "@/types/api";
 import { Button } from "@/components/ui/button";
-import { EvidenceSourceBadge } from "@/components/shared/status-badge";
-import { SimulatedCameraFeed } from "@/components/smart-shed/simulated-camera-feed";
-import { BehaviorBudgetChart } from "@/components/smart-shed/shed-charts";
-import { formatDateTime, formatDurationHours } from "@/lib/utils";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  DisabledFeatureState,
+  EmptyFarmState,
+  ErrorState,
+  PermissionNotice,
+} from "@/components/shared/state-views";
 
 export default function SmartShedPage() {
-  const { shedCameras, behaviorObservations, getFarmById, getAnimalById } =
-    useVeriHerd();
+  const { selectedFarmId, selectedFarmRole } = useAuth();
 
-  const [selectedCameraId, setSelectedCameraId] = useState(
-    shedCameras[0]?.id ?? "CAM-01"
-  );
-  const [showOverlays, setShowOverlays] = useState(true);
+  const [file, setFile] = useState<File | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [processing, setProcessing] = useState(false);
+  const [disabledMessage, setDisabledMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-  const selectedCamera =
-    shedCameras.find((c) => c.id === selectedCameraId) ?? shedCameras[0];
+  const [videoMeta, setVideoMeta] = useState<SmartShedVideoMetadata | null>(null);
+  const [job, setJob] = useState<SmartShedJobResponse | null>(null);
+  const [analytics, setAnalytics] = useState<VideoBehaviorAnalytics | null>(null);
+  const [jobWelfare, setJobWelfare] = useState<JobWelfareAssessmentResponse | null>(null);
+  const [farmAnalytics, setFarmAnalytics] = useState<WelfareAnalyticsResponse | null>(null);
+  const [selectedTrackId, setSelectedTrackId] = useState<number | null>(null);
+  const [timeline, setTimeline] = useState<AnimalBehaviorTimeline | null>(null);
+  const [trackWelfare, setTrackWelfare] = useState<AnimalWelfareAssessment | null>(null);
+  const [videoUrl, setVideoUrl] = useState<string | null>(null);
+  const [lookupJobId, setLookupJobId] = useState("");
 
-  const cameraObservations = useMemo(
-    () => behaviorObservations.filter((o) => o.cameraId === selectedCamera.id),
-    [behaviorObservations, selectedCamera.id]
-  );
+  const canWrite =
+    selectedFarmRole === "owner" ||
+    selectedFarmRole === "farmer" ||
+    selectedFarmRole === "veterinarian";
 
-  // Aggregate summary metrics across camera's observations
-  const totals = useMemo(() => {
-    const count = cameraObservations.length || 1;
-    return {
-      avgFeedingMin: Math.round(
-        cameraObservations.reduce((s, o) => s + o.feedingMinutes, 0) / count
-      ),
-      avgDrinking: (
-        cameraObservations.reduce((s, o) => s + o.drinkingEvents, 0) / count
-      ).toFixed(1),
-      avgLyingMin: Math.round(
-        cameraObservations.reduce((s, o) => s + o.lyingMinutes, 0) / count
-      ),
-      avgStandingMin: Math.round(
-        cameraObservations.reduce((s, o) => s + o.standingMinutes, 0) / count
-      ),
+  const loadFarmAnalytics = useCallback(async (signal?: AbortSignal) => {
+    if (!selectedFarmId) return;
+    try {
+      const res = await veriherdApi.smartShed.getWelfareAnalytics(
+        { farm_id: selectedFarmId },
+        signal
+      );
+      if (!signal?.aborted) setFarmAnalytics(res);
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") return;
+      if (err instanceof ApiError && err.status === 503) {
+        setDisabledMessage(err.detail);
+      }
+    }
+  }, [selectedFarmId]);
+
+  useEffect(() => {
+    const ac = new AbortController();
+    void loadFarmAnalytics(ac.signal);
+    return () => ac.abort();
+  }, [loadFarmAnalytics]);
+
+  useEffect(() => {
+    return () => {
+      if (videoUrl) URL.revokeObjectURL(videoUrl);
     };
-  }, [cameraObservations]);
+  }, [videoUrl]);
 
-  const chartData = useMemo(
-    () =>
-      cameraObservations.map((o) => {
-        const animal = o.animalId ? getAnimalById(o.animalId) : null;
-        return {
-          label: animal ? animal.name : o.id,
-          feedingHrs: Number((o.feedingMinutes / 60).toFixed(2)),
-          lyingHrs: Number((o.lyingMinutes / 60).toFixed(2)),
-          standingHrs: Number((o.standingMinutes / 60).toFixed(2)),
-        };
-      }),
-    [cameraObservations, getAnimalById]
+  const loadCompletedResults = useCallback(async (jobId: string) => {
+    try {
+      const [an, jw] = await Promise.all([
+        veriherdApi.smartShed.getJobAnalytics(jobId),
+        veriherdApi.smartShed.getJobWelfare(jobId),
+      ]);
+      setAnalytics(an);
+      setJobWelfare(jw);
+      const assessments = jw.assessments ?? [];
+      if (assessments.length > 0) {
+        setSelectedTrackId(assessments[0].track_id);
+      }
+      const blob = await veriherdApi.smartShed.getJobOutputBlob(jobId);
+      setVideoUrl((prev) => {
+        if (prev) URL.revokeObjectURL(prev);
+        return URL.createObjectURL(blob);
+      });
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.detail : "Failed to load job results.");
+    }
+  }, []);
+
+  const loadJobById = useCallback(
+    async (jobId: string) => {
+      const cleanId = jobId.trim();
+      if (!cleanId) return;
+      setError(null);
+      try {
+        const fetched = await veriherdApi.smartShed.getJobStatus(cleanId);
+        setJob(fetched);
+        if (selectedFarmId && typeof window !== "undefined") {
+          window.sessionStorage.setItem(
+            `veriherd.smart_shed.last_job.${selectedFarmId}`,
+            fetched.job_id
+          );
+        }
+        if (fetched.status === "completed") {
+          await loadCompletedResults(fetched.job_id);
+        } else if (fetched.status === "failed") {
+          setError(fetched.error_message || "Smart Shed job failed.");
+        }
+      } catch (err) {
+        setJob(null);
+        setAnalytics(null);
+        setJobWelfare(null);
+        setError(
+          err instanceof ApiError
+            ? err.detail
+            : "Processing job not found or inaccessible."
+        );
+      }
+    },
+    [loadCompletedResults, selectedFarmId]
   );
+
+  // M-4: Reset job state on farm change and restore last job for selected farm
+  useEffect(() => {
+    setVideoMeta(null);
+    setJob(null);
+    setAnalytics(null);
+    setJobWelfare(null);
+    setSelectedTrackId(null);
+    setTimeline(null);
+    setTrackWelfare(null);
+    setError(null);
+    setDisabledMessage(null);
+    if (!selectedFarmId || typeof window === "undefined") return;
+    const savedJobId = window.sessionStorage.getItem(
+      `veriherd.smart_shed.last_job.${selectedFarmId}`
+    );
+    if (savedJobId) {
+      void loadJobById(savedJobId);
+    }
+  }, [loadJobById, selectedFarmId]);
+
+  useEffect(() => {
+    if (!job || (job.status !== "pending" && job.status !== "processing")) return;
+    const timer = setInterval(() => {
+      void veriherdApi.smartShed
+        .getJobStatus(job.job_id)
+        .then((updated) => {
+          setJob(updated);
+          if (updated.status === "completed") {
+            void loadCompletedResults(updated.job_id);
+            void loadFarmAnalytics();
+          } else if (updated.status === "failed") {
+            setError(updated.error_message || "Smart Shed job failed.");
+          }
+        })
+        .catch(() => undefined);
+    }, 2500);
+    return () => clearInterval(timer);
+  }, [job, loadCompletedResults, loadFarmAnalytics]);
+
+  useEffect(() => {
+    if (!job || job.status !== "completed" || selectedTrackId === null) return;
+    const ac = new AbortController();
+    void Promise.all([
+      veriherdApi.smartShed.getAnimalTimeline(job.job_id, selectedTrackId, ac.signal),
+      veriherdApi.smartShed.getAnimalWelfare(selectedTrackId, { job_id: job.job_id }, ac.signal),
+    ])
+      .then(([tl, tw]) => {
+        if (!ac.signal.aborted) {
+          setTimeline(tl);
+          setTrackWelfare(tw);
+        }
+      })
+      .catch(() => undefined);
+    return () => ac.abort();
+  }, [job, selectedTrackId]);
+
+  const handleUpload = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedFarmId || !file) return;
+    setUploading(true);
+    setError(null);
+    setDisabledMessage(null);
+    try {
+      const meta = await veriherdApi.smartShed.uploadVideo(selectedFarmId, file);
+      setVideoMeta(meta);
+      setJob(null);
+      setAnalytics(null);
+      setJobWelfare(null);
+      toast.success("Recorded video validated and uploaded");
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 503) {
+        setDisabledMessage(err.detail);
+      } else {
+        setError(err instanceof ApiError ? err.detail : "Video upload failed.");
+      }
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleProcess = async () => {
+    if (!videoMeta) return;
+    setProcessing(true);
+    setError(null);
+    try {
+      const createdJob = await veriherdApi.smartShed.processVideo(videoMeta.video_id, {
+        behavior_enabled: true,
+        show_behavior_overlay: true,
+      });
+      setJob(createdJob);
+      if (selectedFarmId && typeof window !== "undefined") {
+        window.sessionStorage.setItem(
+          `veriherd.smart_shed.last_job.${selectedFarmId}`,
+          createdJob.job_id
+        );
+      }
+      toast.success("Smart Shed processing job queued");
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 503) {
+        setDisabledMessage(err.detail);
+      } else {
+        setError(err instanceof ApiError ? err.detail : "Unable to start processing.");
+      }
+    } finally {
+      setProcessing(false);
+    }
+  };
+
+  if (!selectedFarmId) return <EmptyFarmState />;
 
   return (
-    <div className="space-y-5">
-      <PageHeader
-        title="Smart Shed (Phase 2 Preview)"
-        description="CCTV-based behavioural time-budget monitoring interface prepared for future external Smart Shed service integration."
-        badge={
-          <Badge variant="warning" className="border-dashed">
-            <Cpu className="h-3 w-3" />
-            Simulated Prototype — No Live Cameras
-          </Badge>
-        }
-        actions={
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setShowOverlays((v) => !v)}
-          >
-            {showOverlays ? (
-              <>
-                <EyeOff className="h-3.5 w-3.5" />
-                Hide Zone Overlays
-              </>
-            ) : (
-              <>
-                <Eye className="h-3.5 w-3.5" />
-                Show Zone Overlays
-              </>
-            )}
-          </Button>
-        }
-      />
+    <div className="space-y-4">
+      <div className="rounded-md border border-border bg-white p-3.5 flex items-start gap-2.5 text-xs text-muted-foreground">
+        <Info className="h-4 w-4 text-forest shrink-0 mt-0.5" />
+        <div>
+          <span className="font-semibold text-charcoal">Recorded-Video Prototype Scope:</span>{" "}
+          Supports cow detection (COCO class 19) and temporary ByteTrack IDs (not permanent animal identities).
+          Posture covers <code className="font-mono">LYING</code> / <code className="font-mono">STANDING</code> /{" "}
+          <code className="font-mono">WALKING</code> / <code className="font-mono">INACTIVE</code>;{" "}
+          <code className="font-mono">FEEDING</code> &amp; <code className="font-mono">DRINKING</code> remain{" "}
+          <strong className="text-charcoal">UNAVAILABLE</strong>, and welfare scoring is disabled by default.
+        </div>
+      </div>
 
-      <EthicalNotice tone="amber" title="Important Scope & Ethical Disclaimer">
-        No physical CCTV cameras, YOLO detectors, or IoT sensors are connected in this software prototype. All camera views and metrics below are clearly labelled simulated placeholders. Behavioural camera observations alone cannot establish reproductive health, diagnose illness, or prove overall animal welfare.
-      </EthicalNotice>
+      {disabledMessage && (
+        <DisabledFeatureState
+          title="Smart Shed Video Pipeline Disabled"
+          description={disabledMessage}
+        />
+      )}
+      {error && <ErrorState message={error} />}
 
-      {/* Camera Selection & Simulated Viewport */}
-      <div className="grid gap-4 lg:grid-cols-3">
-        {/* Camera Selector List */}
-        <Card className="flex flex-col">
-          <CardHeader className="pb-3">
-            <CardTitle className="flex items-center gap-2">
-              <Camera className="h-4 w-4 text-forest" />
-              Camera Overview ({shedCameras.length})
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <Card className="border-border bg-white">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm flex items-center gap-2">
+              <Upload className="h-4 w-4 text-forest" />
+              Upload Recorded Shed Video
             </CardTitle>
-            <CardDescription>
-              Select a shed camera slot to inspect simulated summaries.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-2.5">
-            {shedCameras.map((cam) => {
-              const farm = getFarmById(cam.farmId);
-              const active = cam.id === selectedCamera.id;
-              return (
-                <button
-                  key={cam.id}
-                  type="button"
-                  onClick={() => setSelectedCameraId(cam.id)}
-                  className={`w-full rounded-lg border p-3 text-left transition-all cursor-pointer ${
-                    active
-                      ? "border-forest bg-sage-soft/60 ring-1 ring-forest/20"
-                      : "border-border bg-white hover:border-sage"
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-xs font-semibold text-forest">
-                      {cam.id}
-                    </span>
-                    <Badge
-                      variant={
-                        cam.status === "Simulated Feed" ? "warning" : "neutral"
-                      }
-                    >
-                      {cam.status}
-                    </Badge>
-                  </div>
-                  <p className="mt-1 text-xs font-semibold text-charcoal">
-                    {cam.name}
-                  </p>
-                  <p className="text-[11px] text-muted-foreground mt-0.5 truncate">
-                    {farm?.name} · {cam.monitoredAnimalIds.length} animals mapped
-                  </p>
-                </button>
-              );
-            })}
-          </CardContent>
-        </Card>
-
-        {/* Camera Viewport */}
-        <Card className="lg:col-span-2">
-          <CardHeader className="pb-3 flex flex-row flex-wrap items-start justify-between gap-2">
-            <div>
-              <CardTitle>{selectedCamera.name}</CardTitle>
-              <CardDescription>{selectedCamera.location}</CardDescription>
-            </div>
-            <Badge
-              variant={
-                selectedCamera.status === "Simulated Feed" ? "warning" : "neutral"
-              }
-            >
-              {selectedCamera.status}
-            </Badge>
           </CardHeader>
           <CardContent className="space-y-3">
-            <SimulatedCameraFeed
-              camera={selectedCamera}
-              showOverlays={showOverlays}
-            />
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-              <div className="flex flex-wrap items-center gap-2">
-                <span>Monitoring labels legend:</span>
-                <EvidenceSourceBadge source="Simulated" />
-                <EvidenceSourceBadge source="Manually recorded" />
-                <EvidenceSourceBadge source="Camera observed" />
-                <EvidenceSourceBadge source="Verified" />
-              </div>
-              <span className="font-mono text-[11px]">
-                {selectedCamera.fpsPlaceholder}
-              </span>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Behaviour Summary KPIs */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard
-          label="Avg. Feeding Duration"
-          value={
-            cameraObservations.length
-              ? formatDurationHours(totals.avgFeedingMin)
-              : "Not Recorded"
-          }
-          helper="Per 6h simulated observation window"
-          icon={Utensils}
-        />
-        <StatCard
-          label="Avg. Drinking Visits"
-          value={cameraObservations.length ? `${totals.avgDrinking} visits` : "Not Recorded"}
-          helper="Trough approach count (demo)"
-          icon={Droplets}
-        />
-        <StatCard
-          label="Avg. Lying Duration"
-          value={
-            cameraObservations.length
-              ? formatDurationHours(totals.avgLyingMin)
-              : "Not Recorded"
-          }
-          helper="Resting comfort context (demo)"
-          icon={BedDouble}
-        />
-        <StatCard
-          label="Avg. Standing Duration"
-          value={
-            cameraObservations.length
-              ? formatDurationHours(totals.avgStandingMin)
-              : "Not Recorded"
-          }
-          helper={
-            selectedCamera.tetheringVisible
-              ? "Tethering visible in camera zone"
-              : "Tethering not visible in camera zone"
-          }
-          icon={Footprints}
-        />
-      </div>
-
-      {/* Charts + Tethering Summary */}
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
-          <CardHeader className="pb-2">
-            <CardTitle>Daily Activity Time-Budget Summary</CardTitle>
-            <CardDescription>
-              Simulated 6-hour window distribution per mapped animal ({selectedCamera.id}).
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {chartData.length > 0 ? (
-              <BehaviorBudgetChart data={chartData} />
+            {!canWrite ? (
+              <PermissionNotice requiredRole="owner, farmer, or veterinarian" currentRole={selectedFarmRole} />
             ) : (
-              <div className="py-12 text-center text-xs text-muted-foreground">
-                No camera observations ingested for {selectedCamera.id} yet (camera not connected).
+              <form onSubmit={handleUpload} className="space-y-3">
+                <div className="space-y-1">
+                  <Label className="text-xs">Video File (.mp4, .avi, .mov, .mkv)</Label>
+                  <Input
+                    type="file"
+                    accept=".mp4,.avi,.mov,.mkv,video/*"
+                    onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+                    className="text-xs"
+                  />
+                </div>
+                <Button type="submit" size="sm" className="w-full bg-forest text-white" disabled={!file || uploading}>
+                  {uploading ? "Uploading & Validating..." : "Upload Video"}
+                </Button>
+              </form>
+            )}
+
+            {videoMeta && (
+              <div className="rounded-md border border-border bg-warm/60 p-3 text-xs space-y-1.5">
+                <p className="font-semibold text-charcoal">{videoMeta.original_filename}</p>
+                <p className="text-muted-foreground">
+                  {videoMeta.width}×{videoMeta.height} · {videoMeta.fps.toFixed(1)} FPS ·{" "}
+                  {videoMeta.duration_seconds.toFixed(1)}s
+                </p>
+                {canWrite && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="w-full h-7 text-xs"
+                    disabled={processing}
+                    onClick={() => void handleProcess()}
+                  >
+                    <Play className="h-3.5 w-3.5 mr-1 text-forest" />
+                    {processing ? "Queueing..." : "Run Detection & Tracking"}
+                  </Button>
+                )}
               </div>
             )}
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle>Phase 2 Integration Contract</CardTitle>
-            <CardDescription>
-              Architectural boundary documented in the repository.
-            </CardDescription>
+        <Card className="border-border bg-white lg:col-span-2">
+          <CardHeader className="pb-2 flex flex-row items-center justify-between">
+            <CardTitle className="text-sm flex items-center gap-2">
+              <Video className="h-4 w-4 text-forest" />
+              Farm Smart Shed Welfare Summary
+            </CardTitle>
+            <Button size="sm" variant="ghost" onClick={() => void loadFarmAnalytics()}>
+              <RefreshCw className="h-3.5 w-3.5" />
+            </Button>
           </CardHeader>
           <CardContent className="space-y-3 text-xs">
-            <div className="rounded-lg border border-border bg-[#FAFAF6] p-3 space-y-1">
-              <p className="font-semibold text-charcoal flex items-center gap-1.5">
-                <Link2 className="h-3.5 w-3.5 text-forest" />
-                Planned Ingestion Endpoint
-              </p>
-              <code className="block rounded bg-white border border-border px-2 py-1 text-[10px] text-forest break-all">
-                POST /api/v1/integrations/smart-shed/observations
-              </code>
-            </div>
-            <ul className="space-y-1.5 text-[11px] text-muted-foreground list-disc pl-4 leading-relaxed">
-              <li>Receives aggregated time-budgets only — never raw video streams.</li>
-              <li>Requires signed service auth, idempotency key, and UTC window bounds.</li>
-              <li>Pipeline quality score is tracked separately from welfare scores.</li>
-            </ul>
-            <div className="border-t border-border pt-2.5 flex items-center justify-between text-[11px]">
-              <span className="text-muted-foreground">Mapped Animals</span>
-              <span className="font-semibold text-charcoal">
-                {selectedCamera.monitoredAnimalIds.length}
-              </span>
-            </div>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void loadJobById(lookupJobId);
+              }}
+              className="flex gap-2"
+            >
+              <Input
+                value={lookupJobId}
+                onChange={(e) => setLookupJobId(e.target.value)}
+                placeholder="Load existing Job ID (32-char hex)..."
+                className="font-mono text-xs"
+              />
+              <Button type="submit" size="sm" variant="outline" className="shrink-0">
+                Load Job
+              </Button>
+            </form>
+
+            {!farmAnalytics ? (
+              <p className="text-muted-foreground">No completed Smart Shed jobs recorded for this farm yet.</p>
+            ) : (
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <div className="rounded border border-border p-2.5">
+                  <p className="text-muted-foreground">Jobs Evaluated</p>
+                  <p className="text-lg font-semibold">{farmAnalytics.total_jobs_evaluated}</p>
+                </div>
+                <div className="rounded border border-border p-2.5">
+                  <p className="text-muted-foreground">Tracks Assessed</p>
+                  <p className="text-lg font-semibold">{farmAnalytics.total_tracks_assessed}</p>
+                </div>
+                <div className="rounded border border-border p-2.5">
+                  <p className="text-muted-foreground">Insufficient Evidence</p>
+                  <p className="text-lg font-semibold">
+                    {farmAnalytics.status_counts.INSUFFICIENT_EVIDENCE ?? 0}
+                  </p>
+                </div>
+                <div className="rounded border border-border p-2.5">
+                  <p className="text-muted-foreground">Attention Required</p>
+                  <p className="text-lg font-semibold text-amber-muted">
+                    {farmAnalytics.status_counts.ATTENTION_REQUIRED ?? 0}
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {job && (
+              <div className="rounded-md border border-border p-3 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-[11px]">Job {job.job_id}</span>
+                  <Badge variant="outline" className="capitalize">{job.status}</Badge>
+                </div>
+                {job.summary && (
+                  <p className="text-muted-foreground">
+                    Frames: {job.summary.total_frames_processed} · Detections: {job.summary.total_detections} ·
+                    Temporary Track IDs: {job.summary.unique_tracking_ids} · Unknown:{" "}
+                    {job.summary.unknown_behavior_percentage?.toFixed(1) ?? "0.0"}%
+                  </p>
+                )}
+              </div>
+            )}
           </CardContent>
         </Card>
       </div>
 
-      {/* Behaviour Event Timeline */}
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle>Behaviour Observation Timeline</CardTitle>
-          <CardDescription>
-            Every record explicitly identifies its provenance and tethering visibility.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          {cameraObservations.length === 0 ? (
-            <p className="text-xs text-muted-foreground py-4">
-              Not Recorded — no observations available for {selectedCamera.id}.
-            </p>
-          ) : (
-            cameraObservations.map((obs) => {
-              const animal = obs.animalId ? getAnimalById(obs.animalId) : null;
-              return (
-                <div
-                  key={obs.id}
-                  className="rounded-lg border border-border p-4 space-y-2"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-xs font-semibold text-forest">
-                        {obs.id}
-                      </span>
-                      {animal && (
-                        <Link
-                          href={`/animals/${animal.id}`}
-                          className="text-xs font-semibold text-charcoal hover:text-forest hover:underline"
-                        >
-                          {animal.name} ({animal.id})
-                        </Link>
-                      )}
-                      <EvidenceSourceBadge source={obs.evidenceSource} />
-                      <Badge
-                        variant={
-                          obs.tetheringObserved === "Loose / Untethered"
-                            ? "success"
-                            : obs.tetheringObserved === "Not Visible"
-                            ? "outline"
-                            : "warning"
-                        }
-                      >
-                        Tether: {obs.tetheringObserved}
-                      </Badge>
-                    </div>
-                    <span className="text-[11px] text-muted-foreground tabular-nums">
-                      {formatDateTime(obs.windowStart)} – {formatDateTime(obs.windowEnd)}
-                    </span>
-                  </div>
-                  <p className="text-xs text-muted-foreground">{obs.notes}</p>
-                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 pt-1 text-[11px]">
-                    <div className="rounded bg-[#FAFAF6] px-2.5 py-1.5 border border-border/60">
-                      <span className="text-muted-foreground block">Feeding</span>
-                      <span className="font-semibold text-charcoal">
-                        {formatDurationHours(obs.feedingMinutes)}
-                      </span>
-                    </div>
-                    <div className="rounded bg-[#FAFAF6] px-2.5 py-1.5 border border-border/60">
-                      <span className="text-muted-foreground block">Drinking</span>
-                      <span className="font-semibold text-charcoal">
-                        {obs.drinkingEvents} visits
-                      </span>
-                    </div>
-                    <div className="rounded bg-[#FAFAF6] px-2.5 py-1.5 border border-border/60">
-                      <span className="text-muted-foreground block">Lying</span>
-                      <span className="font-semibold text-charcoal">
-                        {formatDurationHours(obs.lyingMinutes)}
-                      </span>
-                    </div>
-                    <div className="rounded bg-[#FAFAF6] px-2.5 py-1.5 border border-border/60">
-                      <span className="text-muted-foreground block">Standing</span>
-                      <span className="font-semibold text-charcoal">
-                        {formatDurationHours(obs.standingMinutes)}
-                      </span>
-                    </div>
-                    <div className="rounded bg-[#FAFAF6] px-2.5 py-1.5 border border-border/60">
-                      <span className="text-muted-foreground block">Data Quality</span>
-                      <span className="font-semibold text-forest tabular-nums">
-                        {Math.round(obs.qualityScore * 100)}%
-                      </span>
-                    </div>
-                  </div>
+      {job?.status === "completed" && (
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <Card className="border-border bg-white">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm flex items-center gap-2">
+                <Film className="h-4 w-4 text-forest" />
+                Annotated Output Video
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              {videoUrl ? (
+                <video src={videoUrl} controls className="w-full rounded border border-border bg-black" />
+              ) : (
+                <p className="text-xs text-muted-foreground">Loading annotated MP4...</p>
+              )}
+              {analytics && (
+                <div className="mt-3 text-xs text-muted-foreground space-y-1">
+                  <p>
+                    Observed Animal-Time: {analytics.total_observed_animal_time_seconds.toFixed(1)}s ·
+                    Transitions: {analytics.total_transitions} · Unknown:{" "}
+                    {analytics.unknown_observation_percentage.toFixed(1)}%
+                  </p>
                 </div>
-              );
-            })
-          )}
-        </CardContent>
-      </Card>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card className="border-border bg-white">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm">Temporary Track Evidence &amp; Timeline</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3 text-xs">
+              {jobWelfare && (
+                <div className="flex flex-wrap gap-1.5">
+                  {(jobWelfare.assessments ?? []).map((a) => (
+                    <Button
+                      key={a.track_id}
+                      size="sm"
+                      variant={selectedTrackId === a.track_id ? "default" : "outline"}
+                      className={selectedTrackId === a.track_id ? "bg-forest text-white h-7 text-xs" : "h-7 text-xs"}
+                      onClick={() => setSelectedTrackId(a.track_id)}
+                    >
+                      Track #{a.track_id} ({a.status})
+                    </Button>
+                  ))}
+                </div>
+              )}
+
+              {trackWelfare && (
+                <div className="rounded-md border border-border p-3 space-y-1.5 bg-warm/40">
+                  <div className="flex items-center justify-between">
+                    <span className="font-semibold">Temporary Track #{trackWelfare.track_id}</span>
+                    <Badge variant="outline">{trackWelfare.status}</Badge>
+                  </div>
+                  <p className="text-muted-foreground">{trackWelfare.explanation}</p>
+                  {(trackWelfare.insufficiency_reasons ?? []).length > 0 && (
+                    <p className="text-amber-muted">
+                      Insufficiency: {(trackWelfare.insufficiency_reasons ?? []).join("; ")}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {timeline && (
+                <div className="space-y-1 max-h-48 overflow-y-auto">
+                  {(timeline.segments ?? []).map((seg, idx) => (
+                    <div key={idx} className="flex justify-between border-b border-border/60 py-1">
+                      <span className="font-medium">{seg.behavior}</span>
+                      <span className="text-muted-foreground">
+                        {seg.start_time_seconds.toFixed(1)}s – {seg.end_time_seconds.toFixed(1)}s (
+                        {seg.duration_seconds.toFixed(1)}s)
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      )}
     </div>
   );
 }

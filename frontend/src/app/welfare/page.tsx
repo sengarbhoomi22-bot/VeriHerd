@@ -1,434 +1,480 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
-import {
-  HeartPulse,
-  Baby,
-  Utensils,
-  Home,
-  AlertCircle,
-  CheckCircle2,
-  HelpCircle,
-  ShieldCheck,
-} from "lucide-react";
-import { useVeriHerd } from "@/hooks/use-veriherd-store";
-import { PageHeader } from "@/components/shared/page-header";
-import { EthicalNotice } from "@/components/shared/ethical-notice";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import React, { useCallback, useEffect, useState } from "react";
+import { ShieldCheck, Calculator, ClipboardCheck, CheckCircle2, Plus } from "lucide-react";
+import { toast } from "sonner";
+import { useAuth } from "@/contexts/auth-context";
+import { ApiError } from "@/lib/api-client";
+import { veriherdApi } from "@/services/veriherd-api";
+import type {
+  FieldCheckResponse,
+  WelfareRuleVersionResponse,
+  WelfareTierResponse,
+} from "@/types/api";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import {
-  EvidenceSourceBadge,
-  VerificationBadge,
-  WelfareTierBadge,
-} from "@/components/shared/status-badge";
-import { WelfarePrinciplesTrendChart } from "@/components/welfare/welfare-charts";
-import { formatDate } from "@/lib/utils";
-import type { WelfarePrincipleKey } from "@/types";
-
-const PRINCIPLE_META: Array<{
-  key: WelfarePrincipleKey;
-  title: string;
-  subtitle: string;
-  icon: typeof HeartPulse;
-}> = [
-  {
-    key: "reproductive_health",
-    title: "Reproductive Health",
-    subtitle: "Prompt reporting, vet engagement & recovery completion.",
-    icon: HeartPulse,
-  },
-  {
-    key: "calf_care",
-    title: "Calf Care",
-    subtitle: "Colostrum logs & responsible non-commercial male calf care.",
-    icon: Baby,
-  },
-  {
-    key: "feeding",
-    title: "Feeding",
-    subtitle: "Clean water access, fodder balance & mineral observations.",
-    icon: Utensils,
-  },
-  {
-    key: "housing_comfort",
-    title: "Housing & Comfort",
-    subtitle: "Resting surface, thermal shade & tether-free duration.",
-    icon: Home,
-  },
-];
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  EmptyFarmState,
+  ErrorState,
+  LoadingState,
+  PermissionNotice,
+} from "@/components/shared/state-views";
 
 export default function WelfarePage() {
-  const { farms, welfareAssessments } = useVeriHerd();
-  const [selectedFarmId, setSelectedFarmId] = useState(farms[0]?.id ?? "farm-01");
-  const [principleFilter, setPrincipleFilter] = useState<string>("all");
+  const { selectedFarmId, selectedFarmRole, isPlatformAdmin } = useAuth();
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [tiers, setTiers] = useState<WelfareTierResponse[]>([]);
+  const [rules, setRules] = useState<WelfareRuleVersionResponse[]>([]);
+  const [fieldChecks, setFieldChecks] = useState<FieldCheckResponse[]>([]);
 
-  const farm = farms.find((f) => f.id === selectedFarmId) ?? farms[0];
-  const assessment =
-    welfareAssessments.find((w) => w.farmId === farm.id) ?? welfareAssessments[0];
+  const [ruleId, setRuleId] = useState("");
+  const [periodStart, setPeriodStart] = useState("");
+  const [periodEnd, setPeriodEnd] = useState("");
+  const [reproScore, setReproScore] = useState("");
+  const [indicatorInputsJson, setIndicatorInputsJson] = useState("");
 
-  const verifiedCount = assessment.indicators.filter(
-    (i) => i.verificationStatus === "Verified"
-  ).length;
-  const totalIndicators = assessment.indicators.length;
+  // M-2: Create Rule Version (platform_admin only)
+  const [createRuleOpen, setCreateRuleOpen] = useState(false);
+  const [newVersionCode, setNewVersionCode] = useState("");
+  const [newRuleName, setNewRuleName] = useState("");
+  const [activePrinciples, setActivePrinciples] = useState("reproductive_health, calf_care");
+  const [deferredPrinciples, setDeferredPrinciples] = useState("feeding, housing");
+  const [goldCutoff, setGoldCutoff] = useState("85");
+  const [silverCutoff, setSilverCutoff] = useState("70");
+  const [bronzeCutoff, setBronzeCutoff] = useState("50");
 
-  const filteredIndicators = useMemo(
-    () =>
-      principleFilter === "all"
-        ? assessment.indicators
-        : assessment.indicators.filter((i) => i.principle === principleFilter),
-    [assessment.indicators, principleFilter]
-  );
+  const [checkType, setCheckType] = useState<"routine_audit" | "flagged_case_review" | "drug_spot_check" | "calf_adoption_check">("routine_audit");
+  const [outcomeStatus, setOutcomeStatus] = useState<"verified" | "needs_followup" | "not_verified" | "escalated">("verified");
+  const [findings, setFindings] = useState("");
+
+  const canCalculate = selectedFarmRole === "owner" || selectedFarmRole === "veterinarian";
+  const canInspect = selectedFarmRole === "inspector";
+  const canViewChecks =
+    selectedFarmRole === "owner" ||
+    selectedFarmRole === "veterinarian" ||
+    selectedFarmRole === "inspector";
+
+  const loadWelfare = useCallback(async (signal?: AbortSignal) => {
+    if (!selectedFarmId) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const [tRes, rRes] = await Promise.all([
+        veriherdApi.welfare.listFarmTiers(selectedFarmId, { limit: 20, offset: 0 }, signal),
+        veriherdApi.welfare.listRuleVersions({ limit: 20, offset: 0 }, signal),
+      ]);
+      if (signal?.aborted) return;
+      setTiers(tRes.items);
+      setRules(rRes.items);
+      const approved = rRes.items.find((r) => r.status === "approved");
+      if (approved && !ruleId) setRuleId(approved.id);
+
+      if (canViewChecks) {
+        const fcRes = await veriherdApi.passports.listFieldChecks(
+          selectedFarmId,
+          { limit: 20, offset: 0 },
+          signal
+        );
+        if (!signal?.aborted) setFieldChecks(fcRes.items);
+      } else {
+        setFieldChecks([]);
+      }
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") return;
+      setError(err instanceof ApiError ? err.detail : "Failed to load welfare data.");
+    } finally {
+      if (!signal?.aborted) setLoading(false);
+    }
+  }, [canViewChecks, ruleId, selectedFarmId]);
+
+  useEffect(() => {
+    const ac = new AbortController();
+    void loadWelfare(ac.signal);
+    return () => ac.abort();
+  }, [loadWelfare]);
+
+  const handleCalculate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedFarmId || !ruleId) return;
+    let parsedInputs: Record<string, unknown> | undefined;
+    if (indicatorInputsJson.trim()) {
+      try {
+        const parsed: unknown = JSON.parse(indicatorInputsJson);
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+          toast.error("Indicator inputs must be a valid JSON object.");
+          return;
+        }
+        parsedInputs = parsed as Record<string, unknown>;
+      } catch {
+        toast.error("Invalid JSON in Indicator Inputs.");
+        return;
+      }
+    }
+    try {
+      await veriherdApi.welfare.calculateTier(selectedFarmId, {
+        rule_version_id: ruleId,
+        period_start: periodStart,
+        period_end: periodEnd,
+        reproductive_health_score: reproScore ? Number(reproScore) : null,
+        indicator_inputs: parsedInputs,
+      });
+      toast.success("Welfare tier snapshot calculated");
+      setIndicatorInputsJson("");
+      await loadWelfare();
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.detail : "Failed to calculate tier.");
+    }
+  };
+
+  const handleCreateRuleVersion = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newVersionCode.trim() || !newRuleName.trim()) return;
+    const active = activePrinciples
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const deferred = deferredPrinciples
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    try {
+      await veriherdApi.welfare.createRuleVersion({
+        version_code: newVersionCode.trim(),
+        name: newRuleName.trim(),
+        active_principles: active,
+        deferred_principles: deferred,
+        rule_config: {
+          tier_cutoffs: {
+            gold: Number(goldCutoff) || 85,
+            silver: Number(silverCutoff) || 70,
+            bronze: Number(bronzeCutoff) || 50,
+          },
+        },
+      });
+      toast.success("Draft welfare rule version created");
+      setCreateRuleOpen(false);
+      setNewVersionCode("");
+      setNewRuleName("");
+      await loadWelfare();
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.detail : "Failed to create rule version.");
+    }
+  };
+
+  const handleApproveRule = async (id: string) => {
+    try {
+      await veriherdApi.welfare.approveRuleVersion(id);
+      toast.success("Welfare rule version approved");
+      await loadWelfare();
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.detail : "Failed to approve rule.");
+    }
+  };
+
+  const handleCreateFieldCheck = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedFarmId) return;
+    try {
+      await veriherdApi.passports.createFieldCheck(selectedFarmId, {
+        check_type: checkType,
+        checked_at: new Date().toISOString(),
+        findings: findings.trim(),
+        outcome_status: outcomeStatus,
+      });
+      toast.success("Inspector field check recorded");
+      setFindings("");
+      await loadWelfare();
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.detail : "Failed to record field check.");
+    }
+  };
+
+  if (!selectedFarmId) return <EmptyFarmState />;
+  if (loading && tiers.length === 0) return <LoadingState label="Loading welfare tiers and rules..." />;
+
+  const approvedRules = rules.filter((r) => r.status === "approved");
 
   return (
     <div className="space-y-5">
-      <PageHeader
-        title="Explainable Welfare Assessment"
-        description="Transparent, evidence-grounded breakdown across VeriHerd's four dairy welfare principles. Confidence is intentionally separated from welfare scores."
-        badge={<Badge variant="warning">Provisional Demo Scores</Badge>}
-        actions={
-          <select
-            aria-label="Select farm for welfare assessment"
-            value={selectedFarmId}
-            onChange={(e) => {
-              setSelectedFarmId(e.target.value);
-              setPrincipleFilter("all");
-            }}
-            className="h-9 rounded-md border border-input bg-white px-3 text-xs font-medium text-charcoal focus:border-primary focus:outline-none"
-          >
-            {farms.map((f) => (
-              <option key={f.id} value={f.id}>
-                {f.name} ({f.district})
-              </option>
-            ))}
-          </select>
-        }
-      />
+      {error && <ErrorState message={error} onRetry={() => void loadWelfare()} />}
 
-      <EthicalNotice title="Scoring Philosophy — Do Not Punish Sick Animals">
-        These are provisional demo indicators; the final explainable rule engine is not yet implemented. Farms are evaluated on how promptly they detect, report, engage veterinarians, and complete recovery — never simply on whether an animal becomes ill. Missing information lowers <span className="font-semibold">data coverage & confidence</span> and is never interpreted as cruelty.
-      </EthicalNotice>
-
-      {/* Score Summary Strip: Separate Welfare Score vs Confidence Coverage */}
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Card className="border-forest/25 bg-[#10392E] text-white">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        {/* Tier Calculation */}
+        <Card className="border-border bg-white">
           <CardHeader className="pb-2">
-            <CardDescription className="text-[#C6D5BE]">
-              Overall Provisional Welfare Score · {assessment.assessmentPeriod}
-            </CardDescription>
-            <div className="flex items-baseline gap-2 pt-1">
-              <span className="text-4xl font-semibold tracking-tight tabular-nums">
-                {assessment.overallProvisionalScore}
-              </span>
-              <span className="text-sm text-[#A8B9A0]">/ 100 (provisional)</span>
-            </div>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge className="bg-white/15 text-white border-white/20 hover:bg-white/15">
-                <ShieldCheck className="h-3 w-3 text-[#C6D5BE]" />
-                {assessment.welfareTier}
-              </Badge>
-            </div>
-            <p className="text-[11px] text-white/75 leading-relaxed">
-              Farm: {farm.name} ({farm.village}, {farm.district}) · Shed: {farm.shedType}
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription>Data Coverage & Confidence (Separate Metric)</CardDescription>
-            <div className="flex items-baseline justify-between gap-2 pt-1">
-              <span className="text-3xl font-semibold text-charcoal tabular-nums">
-                {assessment.dataCoveragePercent}%
-              </span>
-              <Badge
-                variant={
-                  assessment.confidenceLevel === "High"
-                    ? "success"
-                    : assessment.confidenceLevel === "Moderate"
-                    ? "warning"
-                    : "neutral"
-                }
-              >
-                {assessment.confidenceLevel} Confidence
-              </Badge>
-            </div>
-          </CardHeader>
-          <CardContent className="space-y-2.5">
-            <div className="h-2 rounded-full bg-muted overflow-hidden">
-              <div
-                className="h-full rounded-full bg-forest"
-                style={{ width: `${assessment.dataCoveragePercent}%` }}
-              />
-            </div>
-            <p className="text-[11px] text-muted-foreground leading-relaxed">
-              {assessment.confidenceRationale}
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription>Evidence Verification Split</CardDescription>
-            <CardTitle className="text-lg pt-1 tabular-nums">
-              {verifiedCount} of {totalIndicators} indicators verified
+            <CardTitle className="text-sm flex items-center gap-2">
+              <Calculator className="h-4 w-4 text-forest" />
+              Calculate Farm Welfare Tier
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-2">
-            <div className="flex items-center justify-between text-xs">
-              <span className="inline-flex items-center gap-1.5 text-forest">
-                <CheckCircle2 className="h-3.5 w-3.5" />
-                Verified (Vet / Inspector)
-              </span>
-              <span className="font-semibold tabular-nums">{verifiedCount}</span>
-            </div>
-            <div className="flex items-center justify-between text-xs">
-              <span className="inline-flex items-center gap-1.5 text-amber-muted">
-                <AlertCircle className="h-3.5 w-3.5" />
-                Pending / Unverified
-              </span>
-              <span className="font-semibold tabular-nums">
-                {
-                  assessment.indicators.filter(
-                    (i) =>
-                      i.verificationStatus === "Pending Review" ||
-                      i.verificationStatus === "Unverified" ||
-                      i.verificationStatus === "Not Verified"
-                  ).length
-                }
-              </span>
-            </div>
-            <div className="flex items-center justify-between text-xs">
-              <span className="inline-flex items-center gap-1.5 text-muted-foreground">
-                <HelpCircle className="h-3.5 w-3.5" />
-                Not Recorded
-              </span>
-              <span className="font-semibold tabular-nums">
-                {
-                  assessment.indicators.filter(
-                    (i) => i.verificationStatus === "Not Recorded"
-                  ).length
-                }
-              </span>
-            </div>
+          <CardContent className="space-y-3">
+            {!canCalculate ? (
+              <PermissionNotice requiredRole="owner or veterinarian" currentRole={selectedFarmRole} />
+            ) : approvedRules.length === 0 ? (
+              <p className="text-xs text-muted-foreground">
+                No approved WelfareRuleVersion is available yet. A platform_admin must approve one first.
+              </p>
+            ) : (
+              <form onSubmit={handleCalculate} className="space-y-3">
+                <div className="space-y-1.5">
+                  <Label>Approved Rule Version</Label>
+                  <Select value={ruleId} onValueChange={setRuleId}>
+                    <SelectTrigger className="text-xs"><SelectValue placeholder="Select rule" /></SelectTrigger>
+                    <SelectContent>
+                      {approvedRules.map((r) => (
+                        <SelectItem key={r.id} value={r.id}>
+                          {r.version_code} — {r.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="space-y-1">
+                    <Label>Period Start</Label>
+                    <Input type="date" required value={periodStart} onChange={(e) => setPeriodStart(e.target.value)} />
+                  </div>
+                  <div className="space-y-1">
+                    <Label>Period End</Label>
+                    <Input type="date" required value={periodEnd} onChange={(e) => setPeriodEnd(e.target.value)} />
+                  </div>
+                </div>
+                <div className="space-y-1">
+                  <Label>Reproductive Health Score (Optional)</Label>
+                  <Input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    max="100"
+                    value={reproScore}
+                    onChange={(e) => setReproScore(e.target.value)}
+                    placeholder="Leave blank if not verified"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label>Indicator Inputs JSON (Optional)</Label>
+                  <Textarea
+                    value={indicatorInputsJson}
+                    onChange={(e) => setIndicatorInputsJson(e.target.value)}
+                    placeholder='e.g. {"calf_care_score": 80}'
+                    rows={2}
+                    className="font-mono text-xs"
+                  />
+                </div>
+                <Button type="submit" size="sm" className="bg-forest text-white">
+                  Calculate Tier Snapshot
+                </Button>
+              </form>
+            )}
           </CardContent>
         </Card>
-      </div>
 
-      {/* 4 Main Welfare Principle Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {PRINCIPLE_META.map((p) => {
-          const Icon = p.icon;
-          const score = assessment.principleScores[p.key];
-          const isSelected = principleFilter === p.key;
-          return (
-            <button
-              key={p.key}
-              type="button"
-              onClick={() =>
-                setPrincipleFilter((prev) => (prev === p.key ? "all" : p.key))
-              }
-              className={`rounded-xl border p-5 text-left transition-all cursor-pointer ${
-                isSelected
-                  ? "border-forest bg-sage-soft/50 ring-1 ring-forest/25"
-                  : "border-border bg-white hover:border-sage"
-              }`}
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-sage-soft text-forest">
-                  <Icon className="h-4 w-4" />
-                </div>
-                <span className="text-xl font-semibold text-charcoal tabular-nums">
-                  {score !== null ? score : "—"}
-                  {score !== null && (
-                    <span className="text-[11px] font-normal text-muted-foreground">
-                      /100
-                    </span>
-                  )}
-                </span>
-              </div>
-              <h3 className="mt-3 text-sm font-semibold text-charcoal">{p.title}</h3>
-              <p className="mt-1 text-[11px] text-muted-foreground leading-relaxed">
-                {p.subtitle}
-              </p>
-              <div className="mt-3">
-                {score !== null ? (
-                  <div className="h-1.5 rounded-full bg-muted overflow-hidden">
-                    <div
-                      className="h-full rounded-full bg-forest"
-                      style={{ width: `${score}%` }}
-                    />
-                  </div>
-                ) : (
-                  <Badge variant="outline" className="border-dashed text-muted-foreground">
-                    Not Recorded
-                  </Badge>
-                )}
-              </div>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Indicator Breakdown & Missing Information */}
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
-          <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-2 pb-3">
-            <div>
-              <CardTitle>
-                Indicator Breakdown ({filteredIndicators.length})
-              </CardTitle>
-              <CardDescription>
-                Shows why each indicator holds its current status and evidence provenance.
-              </CardDescription>
-            </div>
-            {principleFilter !== "all" && (
-              <button
-                type="button"
-                onClick={() => setPrincipleFilter("all")}
-                className="text-xs font-medium text-forest hover:underline cursor-pointer"
-              >
-                Show all principles
-              </button>
-            )}
+        {/* Field Checks */}
+        <Card className="border-border bg-white">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm flex items-center gap-2">
+              <ClipboardCheck className="h-4 w-4 text-forest" />
+              Inspector Field Checks
+            </CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
-            {filteredIndicators.map((ind) => (
-              <div
-                key={ind.id}
-                className="rounded-lg border border-border p-4 space-y-2"
-              >
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-[10px] font-semibold text-muted-foreground bg-muted px-1.5 py-0.5 rounded">
-                        {ind.code}
-                      </span>
-                      <span className="text-xs font-semibold text-charcoal">
-                        {ind.name}
-                      </span>
+            {canInspect ? (
+              <form onSubmit={handleCreateFieldCheck} className="space-y-2.5">
+                <div className="grid grid-cols-2 gap-2">
+                  <Select value={checkType} onValueChange={(v) => setCheckType(v as typeof checkType)}>
+                    <SelectTrigger className="text-xs"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="routine_audit">Routine Audit</SelectItem>
+                      <SelectItem value="flagged_case_review">Flagged Case Review</SelectItem>
+                      <SelectItem value="drug_spot_check">Drug Spot Check</SelectItem>
+                      <SelectItem value="calf_adoption_check">Calf Adoption Check</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <Select value={outcomeStatus} onValueChange={(v) => setOutcomeStatus(v as typeof outcomeStatus)}>
+                    <SelectTrigger className="text-xs"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="verified">Verified</SelectItem>
+                      <SelectItem value="needs_followup">Needs Follow-up</SelectItem>
+                      <SelectItem value="not_verified">Not Verified</SelectItem>
+                      <SelectItem value="escalated">Escalated</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <Textarea
+                  required
+                  value={findings}
+                  onChange={(e) => setFindings(e.target.value)}
+                  placeholder="Inspector findings..."
+                  rows={2}
+                />
+                <Button type="submit" size="sm" className="bg-forest text-white">
+                  Record Field Check
+                </Button>
+              </form>
+            ) : (
+              <PermissionNotice requiredRole="inspector" currentRole={selectedFarmRole} />
+            )}
+
+            {canViewChecks && (
+              <div className="space-y-1.5 pt-2 border-t border-border">
+                {fieldChecks.length === 0 ? (
+                  <p className="text-xs text-muted-foreground">No field checks recorded.</p>
+                ) : (
+                  fieldChecks.slice(0, 5).map((fc) => (
+                    <div key={fc.id} className="text-xs border border-border rounded p-2 flex justify-between gap-2">
+                      <div>
+                        <span className="font-medium capitalize">{fc.check_type.replace(/_/g, " ")}</span>
+                        <p className="text-muted-foreground">{fc.findings}</p>
+                      </div>
+                      <Badge variant="outline" className="text-[10px] h-fit">{fc.outcome_status}</Badge>
                     </div>
-                    <p className="text-[11px] text-muted-foreground mt-0.5">
-                      {ind.description}
-                    </p>
-                  </div>
-                  <div className="text-right shrink-0">
-                    <span className="text-sm font-semibold text-forest tabular-nums block">
-                      {ind.provisionalScore !== null
-                        ? `${ind.provisionalScore}/${ind.maxScore}`
-                        : "Not Recorded"}
-                    </span>
-                    <Badge
-                      variant={
-                        ind.status === "Strong"
-                          ? "success"
-                          : ind.status === "Adequate"
-                          ? "info"
-                          : ind.status === "Needs Attention"
-                          ? "warning"
-                          : "outline"
-                      }
-                    >
-                      {ind.status}
-                    </Badge>
-                  </div>
-                </div>
-                <div className="rounded-md bg-[#FAFAF6] border border-border/60 px-3 py-2 text-xs text-charcoal/90 leading-relaxed">
-                  <span className="font-medium text-forest">Why this status: </span>
-                  {ind.rationale}
-                </div>
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <VerificationBadge status={ind.verificationStatus} />
-                    <EvidenceSourceBadge source={ind.evidenceSource} />
-                  </div>
-                  <span className="text-[10px] text-muted-foreground tabular-nums">
-                    {ind.linkedRecordCount} linked record
-                    {ind.linkedRecordCount === 1 ? "" : "s"} · Updated{" "}
-                    {formatDate(ind.lastUpdated)}
-                  </span>
-                </div>
+                  ))
+                )}
               </div>
-            ))}
+            )}
           </CardContent>
         </Card>
-
-        <div className="space-y-4">
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle>Missing Information</CardTitle>
-              <CardDescription>
-                Transparent gaps — never assumed to indicate neglect.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-2.5">
-              {assessment.missingInformation.length === 0 ? (
-                <p className="text-xs text-muted-foreground">
-                  No missing indicator records for this farm.
-                </p>
-              ) : (
-                assessment.missingInformation.map((item, idx) => (
-                  <div
-                    key={idx}
-                    className="flex items-start gap-2 rounded-lg border border-dashed border-border bg-[#FAFAF6] p-3 text-xs text-charcoal"
-                  >
-                    <HelpCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                    <span className="leading-relaxed">{item}</span>
-                  </div>
-                ))
-              )}
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle>Farm Welfare Tier Summary</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-2">
-              {farms.map((f) => (
-                <button
-                  key={f.id}
-                  type="button"
-                  onClick={() => setSelectedFarmId(f.id)}
-                  className={`flex w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-xs transition-colors cursor-pointer ${
-                    f.id === farm.id
-                      ? "border-forest bg-sage-soft/50"
-                      : "border-border hover:bg-muted/60"
-                  }`}
-                >
-                  <div className="min-w-0">
-                    <p className="font-medium text-charcoal truncate">{f.name}</p>
-                    <p className="text-[10px] text-muted-foreground tabular-nums">
-                      Score {f.provisionalWelfareScore} · Cov. {f.dataCoveragePercent}%
-                    </p>
-                  </div>
-                  <WelfareTierBadge tier={f.welfareTier} />
-                </button>
-              ))}
-            </CardContent>
-          </Card>
-        </div>
       </div>
 
-      {/* Historical Trend */}
-      <Card>
+      {/* Tier History */}
+      <Card className="border-border bg-white">
         <CardHeader className="pb-2">
-          <CardTitle>Historical Provisional Trend — {farm.name}</CardTitle>
-          <CardDescription>
-            Six-month demo comparison across all four welfare principles.
-          </CardDescription>
+          <CardTitle className="text-sm flex items-center gap-2">
+            <ShieldCheck className="h-4 w-4 text-forest" />
+            Farm Welfare Tier History ({tiers.length})
+          </CardTitle>
         </CardHeader>
-        <CardContent>
-          <WelfarePrinciplesTrendChart data={assessment.monthlyTrend} />
+        <CardContent className="space-y-2">
+          {tiers.length === 0 ? (
+            <p className="text-xs text-muted-foreground py-4">
+              No welfare tier snapshots recorded for this farm. Missing data is never treated as negative evidence.
+            </p>
+          ) : (
+            tiers.map((t) => (
+              <div key={t.id} className="rounded-md border border-border p-3 text-xs space-y-1">
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold capitalize text-charcoal">
+                    Tier: {t.tier.replace(/_/g, " ")}
+                  </span>
+                  <span className="text-muted-foreground">
+                    {t.period_start} → {t.period_end}
+                  </span>
+                </div>
+                <p className="text-muted-foreground">
+                  Confidence: {t.confidence_score ?? "Not Recorded"} · Critical Floor Breached:{" "}
+                  {t.critical_floor_breached ? "Yes" : "No"}
+                </p>
+                {t.reasons.length > 0 && (
+                  <p className="text-charcoal/80">Reasons: {t.reasons.join("; ")}</p>
+                )}
+              </div>
+            ))
+          )}
         </CardContent>
       </Card>
+
+      {/* Platform Admin Rules */}
+      <Card className="border-border bg-white">
+        <CardHeader className="pb-2 flex flex-row items-center justify-between">
+          <CardTitle className="text-sm">Welfare Rule Versions</CardTitle>
+          {isPlatformAdmin && (
+            <Button
+              size="sm"
+              className="bg-forest text-white h-7 text-xs"
+              onClick={() => setCreateRuleOpen(true)}
+            >
+              <Plus className="h-3.5 w-3.5 mr-1" />
+              Create Rule Version
+            </Button>
+          )}
+        </CardHeader>
+        <CardContent className="space-y-2">
+          {rules.map((r) => (
+            <div key={r.id} className="flex items-center justify-between rounded-md border border-border p-2.5 text-xs">
+              <div>
+                <span className="font-medium">{r.version_code} — {r.name}</span>
+                <p className="text-[11px] text-muted-foreground">
+                  Active: {r.active_principles.join(", ")} · Deferred: {r.deferred_principles.join(", ")}
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <Badge variant="outline" className="capitalize">{r.status}</Badge>
+                {isPlatformAdmin && r.status === "draft" && (
+                  <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => void handleApproveRule(r.id)}>
+                    <CheckCircle2 className="h-3.5 w-3.5 mr-1 text-forest" />
+                    Approve
+                  </Button>
+                )}
+              </div>
+            </div>
+          ))}
+        </CardContent>
+      </Card>
+
+      <Dialog open={createRuleOpen} onOpenChange={setCreateRuleOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Create Welfare Rule Version (Platform Admin)</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleCreateRuleVersion} className="space-y-3 text-xs">
+            <div className="grid grid-cols-2 gap-2">
+              <div className="space-y-1">
+                <Label>Version Code *</Label>
+                <Input required value={newVersionCode} onChange={(e) => setNewVersionCode(e.target.value)} placeholder="v2" />
+              </div>
+              <div className="space-y-1">
+                <Label>Name *</Label>
+                <Input required value={newRuleName} onChange={(e) => setNewRuleName(e.target.value)} placeholder="Phase 1 Standard" />
+              </div>
+            </div>
+            <div className="space-y-1">
+              <Label>Active Principles (comma-separated) *</Label>
+              <Input required value={activePrinciples} onChange={(e) => setActivePrinciples(e.target.value)} />
+            </div>
+            <div className="space-y-1">
+              <Label>Deferred Principles (comma-separated)</Label>
+              <Input value={deferredPrinciples} onChange={(e) => setDeferredPrinciples(e.target.value)} />
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              <div className="space-y-1">
+                <Label>Gold Cutoff</Label>
+                <Input type="number" value={goldCutoff} onChange={(e) => setGoldCutoff(e.target.value)} />
+              </div>
+              <div className="space-y-1">
+                <Label>Silver Cutoff</Label>
+                <Input type="number" value={silverCutoff} onChange={(e) => setSilverCutoff(e.target.value)} />
+              </div>
+              <div className="space-y-1">
+                <Label>Bronze Cutoff</Label>
+                <Input type="number" value={bronzeCutoff} onChange={(e) => setBronzeCutoff(e.target.value)} />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setCreateRuleOpen(false)}>Cancel</Button>
+              <Button type="submit" className="bg-forest text-white">Create Draft Rule</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -1,13 +1,13 @@
 import type { Metadata, Viewport } from "next";
 import { Toaster } from "sonner";
-import { VeriHerdProvider } from "@/hooks/use-veriherd-store";
+import { AuthProvider } from "@/contexts/auth-context";
 import { AppShell } from "@/components/layout/app-shell";
 import "./globals.css";
 
 export const metadata: Metadata = {
   title: "VeriHerd – ReproCare 360 | Ethical Dairy Welfare Platform",
   description:
-    "Connected reproductive care, recovery tracking, explainable animal welfare scoring, male calf adoption, and milk batch traceability for Indian dairy cooperatives.",
+    "Connected reproductive care, recovery tracking, explainable animal welfare assessments, calf care, Smart Shed monitoring, and milk batch traceability.",
   manifest: "/manifest.json",
 };
 
@@ -25,7 +25,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className="font-sans antialiased">
-        <VeriHerdProvider>
+        <AuthProvider>
           <AppShell>{children}</AppShell>
           <Toaster
             position="bottom-right"
@@ -36,7 +36,7 @@ export default function RootLayout({
               },
             }}
           />
-        </VeriHerdProvider>
+        </AuthProvider>
       </body>
     </html>
   );

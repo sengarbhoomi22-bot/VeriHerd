@@ -29,7 +29,7 @@ export const veriHerdService = {
   getConfig() {
     return {
       apiBaseUrl: APP_CONFIG.apiBaseUrl,
-      mode: APP_CONFIG.appMode,
+      mode: "live",
       healthEndpoint: `${APP_CONFIG.apiBaseUrl}/health`,
     };
   },

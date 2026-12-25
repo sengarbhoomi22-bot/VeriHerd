@@ -21,13 +21,17 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
 
-  /* VeriHerd Brand Palette */
+  /* VeriHerd Operational Dairy Palette */
   --color-forest: #174B3B;
   --color-deep-green: #10392E;
   --color-sage: #A8B9A0;
-  --color-sage-soft: #E9EFE6;
+  --color-sage-surface: #E5ECE2;
+  --color-sage-soft: #EEF3EB;
   --color-warm: #F7F6F0;
-  --color-charcoal: #252B28;
+  --color-charcoal: #2E241F;
+  --color-brown: #2E241F;
+  --color-mustard: #B88414;
+  --color-mustard-soft: #FBF2DB;
   --color-amber-muted: #9A6700;
   --color-amber-soft: #FBF3E0;
   --color-red-muted: #A1322A;
@@ -36,33 +40,33 @@
   --font-sans: "Inter", "Segoe UI", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
-  --radius-sm: 0.375rem;
-  --radius-md: 0.5rem;
-  --radius-lg: 0.625rem;
-  --radius-xl: 0.75rem;
+  --radius-sm: 0.25rem;
+  --radius-md: 0.375rem;
+  --radius-lg: 0.5rem;
+  --radius-xl: 0.625rem;
 }
 
 :root {
   --background: #F7F6F0;
-  --foreground: #252B28;
+  --foreground: #2E241F;
   --card: #FFFFFF;
-  --card-foreground: #252B28;
+  --card-foreground: #2E241F;
   --popover: #FFFFFF;
-  --popover-foreground: #252B28;
+  --popover-foreground: #2E241F;
   --primary: #174B3B;
   --primary-foreground: #FFFFFF;
-  --secondary: #ECECE3;
-  --secondary-foreground: #252B28;
-  --muted: #EFEFE7;
-  --muted-foreground: #5B645F;
-  --accent: #E9EFE6;
+  --secondary: #ECEBE2;
+  --secondary-foreground: #2E241F;
+  --muted: #EFEFE6;
+  --muted-foreground: #5E554E;
+  --accent: #E5ECE2;
   --accent-foreground: #10392E;
   --destructive: #A1322A;
   --destructive-foreground: #FFFFFF;
-  --border: #E2E1D7;
-  --input: #D6D5CA;
+  --border: #DEDCD0;
+  --input: #D2CFC2;
   --ring: #174B3B;
-  --radius: 0.5rem;
+  --radius: 0.375rem;
 }
 
 * {
@@ -78,7 +82,6 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Custom subtle scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -94,34 +97,12 @@ body {
   background: #A8B9A0;
 }
 
-/* Print-friendly styles for Reports & Traceability */
 @media print {
   body {
     background: #FFFFFF !important;
-    color: #111815 !important;
+    color: #000000 !important;
   }
   .no-print {
     display: none !important;
   }
-  .print-only {
-    display: block !important;
-  }
-  main {
-    padding: 0 !important;
-    margin: 0 !important;
-  }
-  .print-card {
-    box-shadow: none !important;
-    border: 1px solid #D6D5CA !important;
-    break-inside: avoid;
-  }
-}
-
-.print-only {
-  display: none;
-}
-
-/* Tabular numerals for data alignment */
-.tabular-nums {
-  font-variant-numeric: tabular-nums;
 }

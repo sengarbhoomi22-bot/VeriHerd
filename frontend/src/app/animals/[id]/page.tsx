@@ -1,482 +1,521 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
-import Link from "next/link";
+import React, { useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
-import {
-  ArrowLeft,
-  Calendar,
-  MapPin,
-  ShieldCheck,
-  Stethoscope,
-  ClipboardPlus,
-  HeartPulse,
-  Baby,
-  AlertCircle,
-  CheckCircle2,
-} from "lucide-react";
-import { useVeriHerd } from "@/hooks/use-veriherd-store";
-import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Badge } from "@/components/ui/badge";
-import {
-  EvidenceSourceBadge,
-  RecoveryStatusBadge,
-  VerificationBadge,
-  WelfareTierBadge,
-} from "@/components/shared/status-badge";
-import { EthicalNotice } from "@/components/shared/ethical-notice";
-import { AddEventDialog } from "@/components/reproductive/add-event-dialog";
-import { formatAgeFromMonths, formatDate, formatDateTime } from "@/lib/utils";
+import Link from "next/link";
+import { ArrowLeft, FileCheck2, Sparkles, Plus, Send, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
+import { useAuth } from "@/contexts/auth-context";
+import { ApiError } from "@/lib/api-client";
+import { veriherdApi } from "@/services/veriherd-api";
+import type {
+  AiSummaryResponse,
+  AnimalResponse,
+  AnimalTransferResponse,
+  InterventionResponse,
+  ReproductiveEventResponse,
+  TimelineEntry,
+} from "@/types/api";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { ErrorState, LoadingState } from "@/components/shared/state-views";
 
 export default function AnimalDetailPage() {
   const params = useParams<{ id: string }>();
-  const animalId = params?.id;
-  const {
-    getAnimalById,
-    getFarmById,
-    reproductiveEvents,
-    recoveryCases,
-    vetFollowUps,
-    welfareAssessments,
-    maleCalves,
-    activities,
-    updateRecoveryCaseStatus,
-  } = useVeriHerd();
+  const animalId = params.id;
+  const { selectedFarmId, selectedFarmRole } = useAuth();
 
-  const [addEventOpen, setAddEventOpen] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [animal, setAnimal] = useState<AnimalResponse | null>(null);
+  const [timeline, setTimeline] = useState<TimelineEntry[]>([]);
+  const [events, setEvents] = useState<ReproductiveEventResponse[]>([]);
+  const [interventions, setInterventions] = useState<InterventionResponse[]>([]);
+  const [transfers, setTransfers] = useState<AnimalTransferResponse[]>([]);
+  const [summaries, setSummaries] = useState<AiSummaryResponse[]>([]);
 
-  const animal = getAnimalById(animalId);
-  const farm = animal ? getFarmById(animal.farmId) : undefined;
+  const [editOpen, setEditOpen] = useState(false);
+  const [editName, setEditName] = useState("");
+  const [editBreed, setEditBreed] = useState("");
 
-  const animalEvents = useMemo(
-    () =>
-      reproductiveEvents
-        .filter((e) => e.animalId === animalId)
-        .sort((a, b) => b.eventDate.localeCompare(a.eventDate)),
-    [reproductiveEvents, animalId]
-  );
+  const [itvOpen, setItvOpen] = useState(false);
+  const [itvType, setItvType] = useState("");
+  const [itvReason, setItvReason] = useState("");
+  const [itvOutcome, setItvOutcome] = useState("");
 
-  const calvings = animalEvents.filter((e) => e.eventType === "Calving");
-  const complications = animalEvents.filter((e) => e.eventType === "Complication");
-  const animalCases = recoveryCases.filter((rc) => rc.animalId === animalId);
-  const animalFollowUps = vetFollowUps.filter((fu) => fu.animalId === animalId);
-  const linkedCalves = maleCalves.filter((c) => c.damAnimalId === animalId);
-  const animalActivities = activities.filter((a) => a.animalId === animalId);
-  const farmWelfare = animal
-    ? welfareAssessments.find((w) => w.farmId === animal.farmId)
-    : undefined;
+  const [transferOpen, setTransferOpen] = useState(false);
+  const [toFarmId, setToFarmId] = useState("");
+  const [transferNotes, setTransferNotes] = useState("");
 
-  if (!animal) {
-    return (
-      <Card className="p-8 text-center space-y-3">
-        <AlertCircle className="h-8 w-8 text-amber-muted mx-auto" />
-        <h2 className="text-base font-semibold text-charcoal">
-          Animal record not found
-        </h2>
-        <p className="text-xs text-muted-foreground">
-          No animal matches ID <span className="font-mono">{animalId}</span>.
-        </p>
-        <Button variant="outline" size="sm" asChild>
-          <Link href="/animals">
-            <ArrowLeft className="h-4 w-4" />
-            Back to Animals
-          </Link>
-        </Button>
-      </Card>
-    );
-  }
+  const [deathOpen, setDeathOpen] = useState(false);
+  const [deathDate, setDeathDate] = useState("");
+  const [deathNote, setDeathNote] = useState("");
+
+  const [aiQuestion, setAiQuestion] = useState("");
+  const [aiBusy, setAiBusy] = useState(false);
+
+  const loadProfile = useCallback(async (signal?: AbortSignal) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const [a, tl, ev, itv, tr, ai] = await Promise.all([
+        veriherdApi.animals.get(animalId, signal),
+        veriherdApi.animals.timeline(animalId, { limit: 50, offset: 0 }, signal),
+        veriherdApi.reproduction.listEvents(animalId, { limit: 50, offset: 0 }, signal),
+        veriherdApi.interventions.listForAnimal(animalId, { limit: 50, offset: 0 }, signal),
+        veriherdApi.animals.listTransfers(animalId, { limit: 50, offset: 0 }, signal),
+        veriherdApi.ai.listSummaries(animalId, { limit: 20, offset: 0 }, signal),
+      ]);
+      if (signal?.aborted) return;
+      setAnimal(a);
+      setEditName(a.display_name ?? "");
+      setEditBreed(a.breed ?? "");
+      setTimeline(tl.entries);
+      setEvents(ev.items);
+      setInterventions(itv.items);
+      setTransfers(tr.items);
+      setSummaries(ai.items);
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") return;
+      setError(err instanceof ApiError ? err.detail : "Failed to load animal profile.");
+    } finally {
+      if (!signal?.aborted) setLoading(false);
+    }
+  }, [animalId]);
+
+  useEffect(() => {
+    const ac = new AbortController();
+    void loadProfile(ac.signal);
+    return () => ac.abort();
+  }, [loadProfile]);
+
+  const canWriteAnimal = selectedFarmRole === "owner" || selectedFarmRole === "farmer";
+  const canWriteClinical =
+    selectedFarmRole === "owner" ||
+    selectedFarmRole === "farmer" ||
+    selectedFarmRole === "veterinarian";
+  const isOwner = selectedFarmRole === "owner";
+  const isVet = selectedFarmRole === "veterinarian";
+
+  const handleUpdate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!animal) return;
+    try {
+      await veriherdApi.animals.update(animal.id, {
+        version: animal.version,
+        display_name: editName.trim() || null,
+        breed: editBreed.trim() || null,
+      });
+      toast.success("Animal profile updated");
+      setEditOpen(false);
+      await loadProfile();
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.detail : "Failed to update animal.");
+    }
+  };
+
+  const handleCreateIntervention = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!animal) return;
+    try {
+      await veriherdApi.interventions.create(animal.id, {
+        intervention_type: itvType.trim(),
+        clinical_reason: itvReason.trim(),
+        outcome: itvOutcome.trim() || null,
+        occurred_at: new Date().toISOString(),
+      });
+      toast.success("Intervention recorded");
+      setItvOpen(false);
+      setItvType("");
+      setItvReason("");
+      setItvOutcome("");
+      await loadProfile();
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.detail : "Failed to record intervention.");
+    }
+  };
+
+  const handleInitiateTransfer = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!animal) return;
+    try {
+      await veriherdApi.animals.initiateTransfer(animal.id, {
+        to_farm_id: toFarmId.trim(),
+        notes: transferNotes.trim() || null,
+      });
+      toast.success("Transfer initiated");
+      setTransferOpen(false);
+      setToFarmId("");
+      setTransferNotes("");
+      await loadProfile();
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.detail : "Failed to initiate transfer.");
+    }
+  };
+
+  const handleReportDeath = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!animal) return;
+    try {
+      await veriherdApi.animals.reportDeath(animal.id, {
+        version: animal.version,
+        deceased_at: new Date(deathDate).toISOString(),
+        note: deathNote.trim() || null,
+      });
+      toast.success("Death reported (pending vet verification)");
+      setDeathOpen(false);
+      await loadProfile();
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.detail : "Failed to report death.");
+    }
+  };
+
+  const handleVerifyDeath = async (status: "verified" | "flagged") => {
+    if (!animal) return;
+    try {
+      await veriherdApi.animals.verifyDeath(animal.id, {
+        version: animal.version,
+        death_verification_status: status,
+      });
+      toast.success(`Death record marked ${status}`);
+      await loadProfile();
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.detail : "Failed to verify death.");
+    }
+  };
+
+  const handleGeneratePassport = async () => {
+    if (!animal) return;
+    try {
+      const p = await veriherdApi.passports.generatePassport(animal.id, {});
+      toast.success(`Digital Welfare Passport generated (${p.id.slice(0, 8)})`);
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.detail : "Unable to generate passport.");
+    }
+  };
+
+  const handleGenerateAi = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!animal || !aiQuestion.trim()) return;
+    setAiBusy(true);
+    try {
+      await veriherdApi.ai.generateSummary(animal.id, {
+        question_text: aiQuestion.trim(),
+      });
+      toast.success("Grounded summary generated from DB records");
+      setAiQuestion("");
+      await loadProfile();
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.detail : "Failed to generate summary.");
+    } finally {
+      setAiBusy(false);
+    }
+  };
+
+  const handleVerifyIntervention = async (
+    itv: InterventionResponse,
+    status: "verified" | "flagged"
+  ) => {
+    try {
+      await veriherdApi.interventions.verify(itv.id, {
+        version: itv.version,
+        vet_verification_status: status,
+      });
+      toast.success(`Intervention marked ${status}`);
+      await loadProfile();
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.detail : "Failed to verify intervention.");
+    }
+  };
+
+  const handleTransferAction = async (
+    transferId: string,
+    action: "accept" | "reject" | "cancel"
+  ) => {
+    const label =
+      action === "accept"
+        ? "Accept this incoming animal transfer?"
+        : action === "reject"
+        ? "Reject this incoming animal transfer?"
+        : "Cancel this outgoing animal transfer?";
+    if (typeof window !== "undefined" && !window.confirm(label)) return;
+    try {
+      if (action === "accept") {
+        await veriherdApi.animals.acceptTransfer(transferId, {});
+        toast.success("Animal transfer accepted");
+      } else if (action === "reject") {
+        await veriherdApi.animals.rejectTransfer(transferId, {});
+        toast.success("Animal transfer rejected");
+      } else {
+        await veriherdApi.animals.cancelTransfer(transferId, {});
+        toast.success("Animal transfer cancelled");
+      }
+      await loadProfile();
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.detail : `Failed to ${action} transfer.`);
+    }
+  };
+
+  if (loading) return <LoadingState label="Loading animal profile and clinical history..." />;
+  if (error || !animal) return <ErrorState message={error || "Animal not found."} onRetry={() => void loadProfile()} />;
 
   return (
-    <div className="space-y-5">
-      {/* Breadcrumb Back */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Button variant="ghost" size="sm" asChild className="-ml-2">
-          <Link href="/animals">
-            <ArrowLeft className="h-4 w-4" />
-            Back to Directory
-          </Link>
-        </Button>
-        <Button size="sm" onClick={() => setAddEventOpen(true)}>
-          <ClipboardPlus className="h-4 w-4" />
-          Record Reproductive Event
-        </Button>
+    <div className="space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <Button asChild variant="outline" size="sm">
+            <Link href="/animals">
+              <ArrowLeft className="h-3.5 w-3.5 mr-1" />
+              Herd
+            </Link>
+          </Button>
+          <div>
+            <div className="flex items-center gap-2">
+              <h2 className="text-base font-semibold text-charcoal">
+                {animal.display_name || animal.pashu_aadhaar_tag || animal.id.slice(0, 8)}
+              </h2>
+              <Badge variant="outline" className="capitalize text-[11px]">
+                {animal.status}
+              </Badge>
+            </div>
+            <p className="text-xs text-muted-foreground capitalize">
+              {animal.species} · {animal.breed || "Breed not recorded"} · {animal.sex} · Tag:{" "}
+              {animal.pashu_aadhaar_tag || "Not Recorded"}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          {canWriteAnimal && (
+            <Button size="sm" variant="outline" onClick={() => setEditOpen(true)}>
+              Edit Profile
+            </Button>
+          )}
+          {(isOwner || isVet) && (
+            <Button size="sm" variant="outline" onClick={() => void handleGeneratePassport()}>
+              <FileCheck2 className="h-3.5 w-3.5 mr-1.5" />
+              Issue Passport
+            </Button>
+          )}
+          {isOwner && animal.status === "active" && (
+            <Button size="sm" variant="outline" onClick={() => setTransferOpen(true)}>
+              <Send className="h-3.5 w-3.5 mr-1.5" />
+              Transfer
+            </Button>
+          )}
+          {canWriteClinical && animal.status !== "deceased" && (
+            <Button
+              size="sm"
+              variant="outline"
+              className="text-red-muted border-red-muted/30"
+              onClick={() => setDeathOpen(true)}
+            >
+              <AlertTriangle className="h-3.5 w-3.5 mr-1.5" />
+              Report Death
+            </Button>
+          )}
+        </div>
       </div>
 
-      {/* Hero Profile Header */}
-      <Card>
-        <CardContent className="p-5 sm:p-6">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-            <div className="space-y-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded-md bg-sage-soft px-2 py-0.5 font-mono text-xs font-semibold text-forest">
-                  {animal.id}
-                </span>
-                <WelfareTierBadge tier={animal.welfareTier} />
-                <VerificationBadge status={animal.verificationStatus} />
-              </div>
-              <h1 className="text-2xl font-semibold tracking-tight text-charcoal">
-                {animal.name}
-                <span className="ml-2 text-sm font-normal text-muted-foreground">
-                  {animal.breed} · {animal.species}
-                </span>
-              </h1>
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                <span className="inline-flex items-center gap-1">
-                  <MapPin className="h-3.5 w-3.5" />
-                  {farm?.name ?? animal.farmId} ({animal.housingPen})
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <Calendar className="h-3.5 w-3.5" />
-                  Age: {formatAgeFromMonths(animal.ageMonths)} (DOB {formatDate(animal.dateOfBirth)})
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <Stethoscope className="h-3.5 w-3.5" />
-                  Last Vet Check: {formatDate(animal.lastVetCheck)}
-                </span>
-              </div>
+      {animal.death_verification_status === "pending_vet_verification" && isVet && (
+        <Card className="border-mustard bg-mustard-soft/60">
+          <CardContent className="p-3 flex items-center justify-between gap-3 text-xs">
+            <span>
+              Death reported ({animal.deceased_at || "date recorded"}). Veterinarian verification required.
+            </span>
+            <div className="flex gap-2">
+              <Button size="sm" className="bg-forest text-white h-7 text-xs" onClick={() => void handleVerifyDeath("verified")}>
+                Verify Death
+              </Button>
+              <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => void handleVerifyDeath("flagged")}>
+                Flag
+              </Button>
             </div>
+          </CardContent>
+        </Card>
+      )}
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 shrink-0">
-              <div className="rounded-lg border border-border bg-[#FAFAF6] px-3 py-2">
-                <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                  Ear Tag ID
-                </p>
-                <p className="text-xs font-mono font-semibold text-charcoal mt-0.5">
-                  {animal.earTagId}
-                </p>
-              </div>
-              <div className="rounded-lg border border-border bg-[#FAFAF6] px-3 py-2">
-                <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                  Repro Status
-                </p>
-                <p className="text-xs font-semibold text-forest mt-0.5">
-                  {animal.reproductiveStatus}
-                </p>
-              </div>
-              <div className="rounded-lg border border-border bg-[#FAFAF6] px-3 py-2">
-                <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                  Recovery Cases
-                </p>
-                <p className="text-xs font-semibold text-charcoal mt-0.5 tabular-nums">
-                  {animalCases.filter((c) => c.status !== "Resolved — Vet Cleared").length} active / {animalCases.length} total
-                </p>
-              </div>
-              <div className="rounded-lg border border-border bg-[#FAFAF6] px-3 py-2">
-                <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                  Weight
-                </p>
-                <p className="text-xs font-semibold text-charcoal mt-0.5 tabular-nums">
-                  {animal.weightKg ? `${animal.weightKg} kg` : "Not Recorded"}
-                </p>
-              </div>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Structured Detail Tabs */}
-      <Tabs defaultValue="overview">
-        <TabsList>
-          <TabsTrigger value="overview">Overview & ID</TabsTrigger>
-          <TabsTrigger value="reproductive">
-            Reproductive History ({animalEvents.length})
-          </TabsTrigger>
-          <TabsTrigger value="recovery">
-            Recovery & Vet Visits ({animalCases.length + animalFollowUps.length})
-          </TabsTrigger>
-          <TabsTrigger value="welfare">Welfare Indicators</TabsTrigger>
-          <TabsTrigger value="activity">Recent Activity</TabsTrigger>
+      <Tabs defaultValue="timeline">
+        <TabsList className="flex-wrap h-auto">
+          <TabsTrigger value="timeline">Timeline ({timeline.length})</TabsTrigger>
+          <TabsTrigger value="reproduction">Reproductive ({events.length})</TabsTrigger>
+          <TabsTrigger value="interventions">Interventions ({interventions.length})</TabsTrigger>
+          <TabsTrigger value="transfers">Transfers ({transfers.length})</TabsTrigger>
+          <TabsTrigger value="ai">AI Summaries ({summaries.length})</TabsTrigger>
         </TabsList>
 
-        {/* Overview Tab */}
-        <TabsContent value="overview" className="space-y-4">
-          <div className="grid gap-4 lg:grid-cols-2">
-            <Card>
-              <CardHeader className="pb-3">
-                <CardTitle>Basic & Identification Details</CardTitle>
-                <CardDescription>
-                  Permanent lifetime identity fields maintained across lactations.
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-xs">
-                  {[
-                    ["VeriHerd Animal ID", animal.id],
-                    ["INAPH Ear Tag ID", animal.earTagId],
-                    ["Species", animal.species],
-                    ["Breed", animal.breed],
-                    ["Sex", animal.sex],
-                    ["Coat Color", animal.coatColor],
-                    [
-                      "Lactation Number",
-                      animal.lactationNumber !== null
-                        ? `Lactation ${animal.lactationNumber}`
-                        : "Not Recorded",
-                    ],
-                    ["Housing Pen / Stall", animal.housingPen],
-                    ["Lifecycle Status", animal.lifecycleStatus],
-                    [
-                      "Attending Vet",
-                      animal.lastVetName ?? "Not Recorded",
-                    ],
-                  ].map(([k, v]) => (
-                    <div key={k} className="border-b border-border/50 pb-2">
-                      <dt className="text-[11px] text-muted-foreground">{k}</dt>
-                      <dd className="font-medium text-charcoal mt-0.5">{v}</dd>
-                    </div>
-                  ))}
-                </dl>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader className="pb-3">
-                <CardTitle>Current Welfare & Observation Note</CardTitle>
-                <CardDescription>
-                  Non-diagnostic manual & verified record summary.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="rounded-lg border border-border bg-[#FAFAF6] p-3.5 text-xs text-charcoal leading-relaxed">
-                  {animal.bodyConditionNote ?? "Not Recorded — awaiting baseline veterinary check."}
-                </div>
-
-                {linkedCalves.length > 0 && (
-                  <div className="space-y-2">
-                    <p className="text-xs font-semibold text-charcoal flex items-center gap-1.5">
-                      <Baby className="h-4 w-4 text-forest" />
-                      Linked Offspring in CalfCare
-                    </p>
-                    {linkedCalves.map((calf) => (
-                      <Link
-                        key={calf.id}
-                        href="/calfcare"
-                        className="flex items-center justify-between rounded-lg border border-border p-3 hover:border-sage transition-colors text-xs"
-                      >
-                        <div>
-                          <p className="font-semibold text-charcoal">
-                            {calf.name} ({calf.id})
-                          </p>
-                          <p className="text-[11px] text-muted-foreground">
-                            Male calf · Born {formatDate(calf.dateOfBirth)}
-                          </p>
-                        </div>
-                        <Badge variant="info">{calf.adoptionStatus}</Badge>
-                      </Link>
-                    ))}
-                  </div>
-                )}
-
-                <EthicalNotice>
-                  Illness or complication entries do not reduce this animal&apos;s welfare score. VeriHerd evaluates how promptly farms detect, report, and complete veterinary recovery follow-ups.
-                </EthicalNotice>
-              </CardContent>
-            </Card>
-          </div>
-        </TabsContent>
-
-        {/* Reproductive History Tab */}
-        <TabsContent value="reproductive" className="space-y-4">
-          <div className="grid gap-4 sm:grid-cols-3">
-            <Card className="p-4">
-              <p className="text-xs text-muted-foreground">Total Logged Events</p>
-              <p className="text-2xl font-semibold text-charcoal mt-1 tabular-nums">
-                {animalEvents.length}
-              </p>
-            </Card>
-            <Card className="p-4">
-              <p className="text-xs text-muted-foreground">Calving Records</p>
-              <p className="text-2xl font-semibold text-charcoal mt-1 tabular-nums">
-                {calvings.length}
-              </p>
-            </Card>
-            <Card className="p-4">
-              <p className="text-xs text-muted-foreground">Complication Observations</p>
-              <p className="text-2xl font-semibold text-charcoal mt-1 tabular-nums">
-                {complications.length}
-              </p>
-            </Card>
-          </div>
-
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle>Lifetime Reproductive Event Timeline</CardTitle>
-              <CardDescription>
-                AI, pregnancy confirmations, calvings, and complications linked to {animal.id}.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              {animalEvents.length === 0 ? (
-                <p className="text-xs text-muted-foreground py-6">
-                  Not Recorded — no reproductive events logged for this animal yet.
-                </p>
+        <TabsContent value="timeline" className="pt-3">
+          <Card className="border-border bg-white">
+            <CardContent className="p-4 space-y-2.5">
+              {timeline.length === 0 ? (
+                <p className="text-xs text-muted-foreground">No clinical or lifecycle events recorded yet.</p>
               ) : (
-                <ol className="relative border-l border-border ml-2 space-y-5">
-                  {animalEvents.map((ev) => (
-                    <li key={ev.id} className="ml-5 space-y-1.5">
-                      <span className="absolute -left-[5px] mt-1.5 h-2.5 w-2.5 rounded-full bg-forest ring-4 ring-white" />
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Badge variant="outline">{ev.eventType}</Badge>
-                          <span className="text-xs font-semibold text-charcoal">
-                            {ev.title}
-                          </span>
-                        </div>
-                        <span className="text-[11px] text-muted-foreground tabular-nums">
-                          {formatDate(ev.eventDate)}
-                        </span>
-                      </div>
-                      <p className="text-xs text-muted-foreground leading-relaxed">
-                        {ev.notes}
-                      </p>
-                      <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                        <VerificationBadge status={ev.verificationStatus} />
-                        <EvidenceSourceBadge source={ev.evidenceSource} />
-                        <span className="text-[11px] text-muted-foreground">
-                          Recorded by {ev.recordedBy}
-                        </span>
-                        {ev.recoveryCaseId && (
-                          <Badge variant="warning">Linked: {ev.recoveryCaseId}</Badge>
-                        )}
-                      </div>
-                    </li>
-                  ))}
-                </ol>
+                timeline.map((item) => (
+                  <div key={`${item.entry_type}-${item.entry_id}`} className="border-l-2 border-forest pl-3 py-1">
+                    <div className="flex items-center gap-2 text-xs font-medium text-charcoal">
+                      <span className="capitalize">{item.entry_type.replace(/_/g, " ")}</span>
+                      {item.status && (
+                        <Badge variant="outline" className="text-[10px]">{item.status}</Badge>
+                      )}
+                      <span className="text-[11px] text-muted-foreground ml-auto">
+                        {new Date(item.occurred_at).toLocaleString()}
+                      </span>
+                    </div>
+                    {item.summary && (
+                      <p className="text-xs text-muted-foreground mt-0.5">{item.summary}</p>
+                    )}
+                  </div>
+                ))
               )}
             </CardContent>
           </Card>
         </TabsContent>
 
-        {/* Recovery & Vet Visits Tab */}
-        <TabsContent value="recovery" className="space-y-4">
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="flex items-center gap-2">
-                <HeartPulse className="h-4 w-4 text-forest" />
-                Recovery Cases ({animalCases.length})
-              </CardTitle>
-              <CardDescription>
-                Same linked cases displayed across the Reproductive Care module.
-              </CardDescription>
+        <TabsContent value="reproduction" className="pt-3">
+          <Card className="border-border bg-white">
+            <CardHeader className="pb-2 flex flex-row items-center justify-between">
+              <CardTitle className="text-sm">Reproductive History</CardTitle>
+              <Button asChild size="sm" variant="outline" className="h-7 text-xs">
+                <Link href="/reproductive-care">Manage in Breeding</Link>
+              </Button>
             </CardHeader>
-            <CardContent className="space-y-4">
-              {animalCases.length === 0 ? (
-                <p className="text-xs text-muted-foreground py-4">
-                  No recovery cases recorded for {animal.name}.
-                </p>
+            <CardContent className="space-y-2">
+              {events.length === 0 ? (
+                <p className="text-xs text-muted-foreground">No reproductive events recorded.</p>
               ) : (
-                animalCases.map((rc) => (
-                  <div
-                    key={rc.id}
-                    className="rounded-xl border border-border bg-[#FAFAF6] p-4 space-y-3"
-                  >
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-mono text-xs font-semibold text-forest">
-                            {rc.id}
-                          </span>
-                          <RecoveryStatusBadge status={rc.status} />
-                          <VerificationBadge status={rc.verificationStatus} />
-                        </div>
-                        <p className="text-sm font-semibold text-charcoal mt-1">
-                          {rc.caseTitle}
-                        </p>
-                        <p className="text-[11px] text-muted-foreground mt-0.5">
-                          Opened {formatDate(rc.openedDate)} · Assigned vet: {rc.assignedVet} · Response time: {rc.responseTimeHours}h
-                        </p>
-                      </div>
-                      {rc.status !== "Resolved — Vet Cleared" && (
+                events.map((ev) => (
+                  <div key={ev.id} className="rounded-md border border-border p-3 text-xs flex justify-between gap-2">
+                    <div>
+                      <p className="font-medium capitalize">{ev.event_type.replace(/_/g, " ")}</p>
+                      <p className="text-muted-foreground">{ev.notes || "No notes"}</p>
+                    </div>
+                    <div className="text-right">
+                      <Badge variant="outline" className="text-[10px]">
+                        {ev.vet_verification_status}
+                      </Badge>
+                      <p className="text-[11px] text-muted-foreground mt-1">
+                        {new Date(ev.occurred_at).toLocaleDateString()}
+                      </p>
+                    </div>
+                  </div>
+                ))
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="interventions" className="pt-3">
+          <Card className="border-border bg-white">
+            <CardHeader className="pb-2 flex flex-row items-center justify-between">
+              <CardTitle className="text-sm">Interventions</CardTitle>
+              {canWriteClinical && (
+                <Button size="sm" className="bg-forest text-white h-7 text-xs" onClick={() => setItvOpen(true)}>
+                  <Plus className="h-3.5 w-3.5 mr-1" />
+                  Record Intervention
+                </Button>
+              )}
+            </CardHeader>
+            <CardContent className="space-y-2">
+              {interventions.length === 0 ? (
+                <p className="text-xs text-muted-foreground">No interventions recorded.</p>
+              ) : (
+                interventions.map((itv) => (
+                  <div key={itv.id} className="rounded-md border border-border p-3 text-xs flex flex-wrap justify-between items-center gap-2">
+                    <div>
+                      <p className="font-medium">{itv.intervention_type}</p>
+                      <p className="text-muted-foreground">Reason: {itv.clinical_reason}</p>
+                      {itv.outcome && <p className="text-muted-foreground">Outcome: {itv.outcome}</p>}
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <Badge variant="outline" className="text-[10px] h-fit">
+                        {itv.vet_verification_status}
+                      </Badge>
+                      {isVet && itv.vet_verification_status === "not_verified" && (
+                        <>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-6 text-[11px]"
+                            onClick={() => void handleVerifyIntervention(itv, "verified")}
+                          >
+                            Verify
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-6 text-[11px]"
+                            onClick={() => void handleVerifyIntervention(itv, "flagged")}
+                          >
+                            Flag
+                          </Button>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                ))
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="transfers" className="pt-3">
+          <Card className="border-border bg-white">
+            <CardContent className="p-4 space-y-2">
+              {transfers.length === 0 ? (
+                <p className="text-xs text-muted-foreground">No farm transfers recorded.</p>
+              ) : (
+                transfers.map((tr) => (
+                  <div key={tr.id} className="rounded-md border border-border p-3 text-xs flex flex-wrap justify-between items-center gap-2">
+                    <div>
+                      <p className="font-mono text-[11px]">
+                        {tr.from_farm_id.slice(0, 8)} → {tr.to_farm_id.slice(0, 8)}
+                      </p>
+                      <p className="text-muted-foreground">{tr.notes || "No notes"}</p>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <Badge variant="outline" className="capitalize">{tr.status}</Badge>
+                      {tr.status === "pending" && isOwner && selectedFarmId === tr.to_farm_id && (
+                        <>
+                          <Button
+                            size="sm"
+                            className="h-6 text-[11px] bg-forest text-white"
+                            onClick={() => void handleTransferAction(tr.id, "accept")}
+                          >
+                            Accept
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-6 text-[11px]"
+                            onClick={() => void handleTransferAction(tr.id, "reject")}
+                          >
+                            Reject
+                          </Button>
+                        </>
+                      )}
+                      {tr.status === "pending" && isOwner && selectedFarmId === tr.from_farm_id && (
                         <Button
-                          variant="outline"
                           size="sm"
-                          onClick={() => {
-                            updateRecoveryCaseStatus(
-                              rc.id,
-                              "Resolved — Vet Cleared",
-                              "Cleared during demo profile review."
-                            );
-                            toast.success(`Updated ${rc.id} to Vet Cleared`);
-                          }}
+                          variant="outline"
+                          className="h-6 text-[11px] text-red-muted"
+                          onClick={() => void handleTransferAction(tr.id, "cancel")}
                         >
-                          <CheckCircle2 className="h-3.5 w-3.5" />
-                          Mark Vet Cleared
+                          Cancel
                         </Button>
                       )}
                     </div>
-                    <p className="text-xs text-charcoal/90 leading-relaxed">
-                      {rc.careProtocolNote}
-                    </p>
-                    {rc.withdrawalPeriodEnd && (
-                      <Badge variant="warning">
-                        Milk withdrawal period through {formatDate(rc.withdrawalPeriodEnd)}
-                      </Badge>
-                    )}
-                    <div className="border-t border-border/70 pt-2.5 space-y-1.5">
-                      <p className="text-[11px] font-semibold text-muted-foreground">
-                        Progress Notes
-                      </p>
-                      {rc.progressNotes.map((pn) => (
-                        <div
-                          key={pn.id}
-                          className="flex flex-wrap items-baseline justify-between gap-2 text-xs bg-white rounded-md border border-border/70 px-3 py-2"
-                        >
-                          <span className="text-charcoal">
-                            <span className="font-medium">{pn.author}:</span> {pn.note}
-                          </span>
-                          <span className="text-[10px] text-muted-foreground shrink-0">
-                            {formatDate(pn.date)} · {pn.verified ? "Verified" : "Manual"}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                ))
-              )}
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle>Scheduled Veterinary Visits & Follow-ups</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-2.5">
-              {animalFollowUps.length === 0 ? (
-                <p className="text-xs text-muted-foreground py-3">
-                  No scheduled veterinary follow-ups logged.
-                </p>
-              ) : (
-                animalFollowUps.map((fu) => (
-                  <div
-                    key={fu.id}
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-3 text-xs"
-                  >
-                    <div>
-                      <p className="font-medium text-charcoal">{fu.reason}</p>
-                      <p className="text-[11px] text-muted-foreground">
-                        {fu.assignedVet} · Scheduled {formatDate(fu.scheduledDate)}
-                      </p>
-                    </div>
-                    <Badge
-                      variant={
-                        fu.status === "Overdue"
-                          ? "danger"
-                          : fu.status === "Completed"
-                          ? "success"
-                          : "info"
-                      }
-                    >
-                      {fu.status}
-                    </Badge>
                   </div>
                 ))
               )}
@@ -484,84 +523,132 @@ export default function AnimalDetailPage() {
           </Card>
         </TabsContent>
 
-        {/* Welfare Indicators Tab */}
-        <TabsContent value="welfare" className="space-y-4">
-          <EthicalNotice title="Farm-Level Provisional Indicators">
-            Individual animals inherit housing and feeding context from{" "}
-            <span className="font-medium">{farm?.name}</span>, combined with individual reproductive recovery responsiveness. All scores shown are provisional demo indicators.
-          </EthicalNotice>
-          <div className="grid gap-3 md:grid-cols-2">
-            {(farmWelfare?.indicators ?? []).map((ind) => (
-              <Card key={ind.id} className="p-4 space-y-2">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <p className="font-mono text-[10px] text-muted-foreground">
-                      {ind.code}
-                    </p>
-                    <p className="text-xs font-semibold text-charcoal">{ind.name}</p>
-                  </div>
-                  <span className="text-sm font-semibold text-forest tabular-nums">
-                    {ind.provisionalScore !== null ? `${ind.provisionalScore}/100` : "Not Recorded"}
-                  </span>
-                </div>
-                <p className="text-[11px] text-muted-foreground leading-relaxed">
-                  {ind.rationale}
-                </p>
-                <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                  <VerificationBadge status={ind.verificationStatus} />
-                  <EvidenceSourceBadge source={ind.evidenceSource} />
-                </div>
-              </Card>
-            ))}
-          </div>
-          <Button variant="outline" size="sm" asChild>
-            <Link href="/welfare">
-              <ShieldCheck className="h-4 w-4" />
-              Open Full Welfare Assessment
-            </Link>
-          </Button>
-        </TabsContent>
-
-        {/* Activity Tab */}
-        <TabsContent value="activity">
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle>Recent Activity for {animal.name}</CardTitle>
+        <TabsContent value="ai" className="pt-3 space-y-3">
+          <Card className="border-border bg-white">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm flex items-center gap-1.5">
+                <Sparkles className="h-4 w-4 text-forest" />
+                Grounded Database Summary (Non-Diagnostic)
+              </CardTitle>
             </CardHeader>
-            <CardContent>
-              {animalActivities.length === 0 ? (
-                <p className="text-xs text-muted-foreground py-4">
-                  No recent activity items linked directly to {animal.id}.
-                </p>
-              ) : (
-                <ul className="space-y-3">
-                  {animalActivities.map((act) => (
-                    <li
-                      key={act.id}
-                      className="rounded-lg border border-border p-3 space-y-1 text-xs"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-semibold text-charcoal">{act.title}</span>
-                        <span className="text-[10px] text-muted-foreground">
-                          {formatDateTime(act.timestamp)}
-                        </span>
-                      </div>
-                      <p className="text-muted-foreground">{act.detail}</p>
-                      <EvidenceSourceBadge source={act.evidenceSource} />
-                    </li>
-                  ))}
-                </ul>
-              )}
+            <CardContent className="space-y-3">
+              <form onSubmit={handleGenerateAi} className="flex gap-2">
+                <Input
+                  value={aiQuestion}
+                  onChange={(e) => setAiQuestion(e.target.value)}
+                  placeholder="Ask about recorded reproductive, recovery, or intervention history..."
+                  className="text-xs"
+                />
+                <Button type="submit" size="sm" className="bg-forest text-white" disabled={aiBusy}>
+                  {aiBusy ? "Generating..." : "Generate"}
+                </Button>
+              </form>
+              <p className="text-[11px] text-muted-foreground">
+                Summaries are deterministic syntheses citing database record UUIDs only — never veterinary diagnoses.
+              </p>
+              {summaries.map((s) => (
+                <div key={s.id} className="rounded-md border border-border bg-warm/50 p-3 text-xs space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="font-medium text-charcoal">{s.question_text}</span>
+                    <Badge variant="outline" className="text-[10px]">{s.status}</Badge>
+                  </div>
+                  <p className="whitespace-pre-wrap text-charcoal/90">{s.summary_text}</p>
+                  {s.source_event_ids.length > 0 && (
+                    <p className="text-[10px] font-mono text-muted-foreground">
+                      Citations: {s.source_event_ids.join(", ")}
+                    </p>
+                  )}
+                </div>
+              ))}
             </CardContent>
           </Card>
         </TabsContent>
       </Tabs>
 
-      <AddEventDialog
-        open={addEventOpen}
-        onOpenChange={setAddEventOpen}
-        defaultAnimalId={animal.id}
-      />
+      {/* Dialogs */}
+      <Dialog open={editOpen} onOpenChange={setEditOpen}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Edit Animal Profile</DialogTitle></DialogHeader>
+          <form onSubmit={handleUpdate} className="space-y-3">
+            <div className="space-y-1.5">
+              <Label>Display Name</Label>
+              <Input value={editName} onChange={(e) => setEditName(e.target.value)} />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Breed</Label>
+              <Input value={editBreed} onChange={(e) => setEditBreed(e.target.value)} />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setEditOpen(false)}>Cancel</Button>
+              <Button type="submit" className="bg-forest text-white">Save</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={itvOpen} onOpenChange={setItvOpen}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Record Intervention</DialogTitle></DialogHeader>
+          <form onSubmit={handleCreateIntervention} className="space-y-3">
+            <div className="space-y-1.5">
+              <Label>Intervention Type *</Label>
+              <Input required value={itvType} onChange={(e) => setItvType(e.target.value)} placeholder="e.g. Post-calving clinical exam" />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Clinical Reason *</Label>
+              <Textarea required value={itvReason} onChange={(e) => setItvReason(e.target.value)} />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Outcome</Label>
+              <Input value={itvOutcome} onChange={(e) => setItvOutcome(e.target.value)} />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setItvOpen(false)}>Cancel</Button>
+              <Button type="submit" className="bg-forest text-white">Record</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={transferOpen} onOpenChange={setTransferOpen}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Initiate Animal Transfer</DialogTitle></DialogHeader>
+          <form onSubmit={handleInitiateTransfer} className="space-y-3">
+            <div className="space-y-1.5">
+              <Label>Destination Farm UUID *</Label>
+              <Input required value={toFarmId} onChange={(e) => setToFarmId(e.target.value)} placeholder="UUID" />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Notes</Label>
+              <Textarea value={transferNotes} onChange={(e) => setTransferNotes(e.target.value)} />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setTransferOpen(false)}>Cancel</Button>
+              <Button type="submit" className="bg-forest text-white">Initiate</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={deathOpen} onOpenChange={setDeathOpen}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Report Animal Death</DialogTitle></DialogHeader>
+          <form onSubmit={handleReportDeath} className="space-y-3">
+            <div className="space-y-1.5">
+              <Label>Date &amp; Time *</Label>
+              <Input type="datetime-local" required value={deathDate} onChange={(e) => setDeathDate(e.target.value)} />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Note</Label>
+              <Textarea value={deathNote} onChange={(e) => setDeathNote(e.target.value)} />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setDeathOpen(false)}>Cancel</Button>
+              <Button type="submit" variant="destructive">Report Death</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

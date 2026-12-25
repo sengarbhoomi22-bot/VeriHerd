@@ -1,334 +1,806 @@
 "use client";
 
-import React, { useState } from "react";
-import Link from "next/link";
-import {
-  HeartHandshake,
-  Baby,
-  CheckCircle2,
-  ClipboardList,
-  MapPin,
-  ShieldCheck,
-} from "lucide-react";
-import { useVeriHerd } from "@/hooks/use-veriherd-store";
-import { PageHeader } from "@/components/shared/page-header";
-import { EthicalNotice } from "@/components/shared/ethical-notice";
-import { StatCard } from "@/components/shared/stat-card";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import {
-  AdoptionStatusBadge,
-  VerificationBadge,
-} from "@/components/shared/status-badge";
-import { AdoptionDialog } from "@/components/calfcare/adoption-dialog";
-import { formatAgeFromMonths, formatDate } from "@/lib/utils";
+import React, { useCallback, useEffect, useState } from "react";
+import { HeartHandshake, Building, CheckCircle2, Users } from "lucide-react";
 import { toast } from "sonner";
-import type { AdoptionStatus, MaleCalf } from "@/types";
+import { useAuth } from "@/contexts/auth-context";
+import { ApiError } from "@/lib/api-client";
+import { veriherdApi } from "@/services/veriherd-api";
+import type {
+  AnimalResponse,
+  CalfAdoptionResponse,
+  CalfResponse,
+  NgoMembershipResponse,
+  NgoOrganizationResponse,
+} from "@/types/api";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  EmptyFarmState,
+  ErrorState,
+  LoadingState,
+  PermissionNotice,
+} from "@/components/shared/state-views";
 
 export default function CalfCarePage() {
-  const {
-    maleCalves,
-    adoptionApplications,
-    getFarmById,
-    getAnimalById,
-    updateAdoptionStatus,
-  } = useVeriHerd();
+  const { selectedFarmId, selectedFarmRole, isPlatformAdmin } = useAuth();
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [calves, setCalves] = useState<CalfResponse[]>([]);
+  const [animals, setAnimals] = useState<AnimalResponse[]>([]);
+  const [adoptions, setAdoptions] = useState<CalfAdoptionResponse[]>([]);
+  const [ngos, setNgos] = useState<NgoOrganizationResponse[]>([]);
 
-  const [applyCalf, setApplyCalf] = useState<MaleCalf | null>(null);
-  const [statusFilter, setStatusFilter] = useState<string>("all");
+  // Register calf form
+  const [motherId, setMotherId] = useState("");
+  const [calfSex, setCalfSex] = useState<"male" | "female" | "unknown">("male");
+  const [bornAt, setBornAt] = useState("");
 
-  const filteredCalves =
-    statusFilter === "all"
-      ? maleCalves
-      : maleCalves.filter((c) => c.adoptionStatus === statusFilter);
+  // Register NGO form
+  const [ngoName, setNgoName] = useState("");
+  const [ngoRegion, setNgoRegion] = useState("");
 
-  const activeApplications = adoptionApplications.filter(
-    (a) => a.status !== "Adopted"
+  // H-4 Adoption action dialogs
+  const [claimTarget, setClaimTarget] = useState<CalfAdoptionResponse | null>(null);
+  const [claimNgoId, setClaimNgoId] = useState("");
+  const [claimNotes, setClaimNotes] = useState("");
+
+  const [handoverTarget, setHandoverTarget] = useState<CalfAdoptionResponse | null>(null);
+  const [handoverNotes, setHandoverNotes] = useState("");
+
+  const [survivalTarget, setSurvivalTarget] = useState<CalfAdoptionResponse | null>(null);
+  const [survivalStatus, setSurvivalStatus] = useState<
+    "confirmed_alive" | "not_verified" | "concern_flagged"
+  >("confirmed_alive");
+  const [survivalNotes, setSurvivalNotes] = useState("");
+
+  // H-4 NGO membership dialog
+  const [memberNgo, setMemberNgo] = useState<NgoOrganizationResponse | null>(null);
+  const [ngoMembers, setNgoMembers] = useState<NgoMembershipResponse[]>([]);
+  const [memberUserId, setMemberUserId] = useState("");
+  const [memberRole, setMemberRole] = useState<"ngo_admin" | "ngo_staff">("ngo_staff");
+
+  const canRegisterCalf =
+    selectedFarmRole === "owner" ||
+    selectedFarmRole === "farmer" ||
+    selectedFarmRole === "veterinarian";
+  const isOwner = selectedFarmRole === "owner";
+
+  // H-1: Reset farm-scoped selections immediately when selectedFarmId changes
+  useEffect(() => {
+    setCalves([]);
+    setAnimals([]);
+    setMotherId("");
+    setBornAt("");
+    setError(null);
+  }, [selectedFarmId]);
+
+  const loadCalfCare = useCallback(
+    async (signal?: AbortSignal) => {
+      if (!selectedFarmId) return;
+      setLoading(true);
+      setError(null);
+      try {
+        const [cRes, aRes, adRes, nRes] = await Promise.all([
+          veriherdApi.calfcare.listFarmCalves(
+            selectedFarmId,
+            { limit: 50, offset: 0 },
+            signal
+          ),
+          veriherdApi.animals.listForFarm(
+            selectedFarmId,
+            { limit: 100, offset: 0 },
+            signal
+          ),
+          veriherdApi.calfcare.listAdoptions({ limit: 50, offset: 0 }, signal),
+          veriherdApi.calfcare.listNgos({ limit: 50, offset: 0 }, signal),
+        ]);
+        if (signal?.aborted) return;
+        setCalves(cRes.items);
+        setAnimals(aRes.items);
+        setAdoptions(adRes.items);
+        setNgos(nRes.items);
+        const femaleAnimals = aRes.items.filter((a) => a.sex === "female");
+        setMotherId((prev) =>
+          prev && femaleAnimals.some((a) => a.id === prev)
+            ? prev
+            : femaleAnimals[0]?.id ?? ""
+        );
+        const verifiedNgos = nRes.items.filter(
+          (n) => n.verification_status === "verified"
+        );
+        if (verifiedNgos.length > 0 && !claimNgoId) {
+          setClaimNgoId(verifiedNgos[0].id);
+        }
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        setError(
+          err instanceof ApiError
+            ? err.detail
+            : "Failed to load Calf Care records."
+        );
+      } finally {
+        if (!signal?.aborted) setLoading(false);
+      }
+    },
+    [claimNgoId, selectedFarmId]
   );
-  const adoptionHistory = adoptionApplications.filter(
-    (a) => a.status === "Adopted"
-  );
 
-  const advanceStatus = (
-    appId: string,
-    current: AdoptionStatus
-  ) => {
-    const order: AdoptionStatus[] = [
-      "Application received",
-      "Under review",
-      "Approved",
-      "Adopted",
-    ];
-    const idx = order.indexOf(current);
-    if (idx === -1 || idx >= order.length - 1) return;
-    const next = order[idx + 1];
-    updateAdoptionStatus(appId, next, `Transitioned to "${next}" via cooperative review.`);
-    toast.success(`Application ${appId} moved to ${next}`);
+  useEffect(() => {
+    const ac = new AbortController();
+    void loadCalfCare(ac.signal);
+    return () => ac.abort();
+  }, [loadCalfCare]);
+
+  const handleRegisterCalf = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedFarmId || !motherId || !bornAt) return;
+    try {
+      await veriherdApi.calfcare.registerCalf(selectedFarmId, {
+        mother_animal_id: motherId,
+        sex: calfSex,
+        born_at: new Date(bornAt).toISOString(),
+      });
+      toast.success("Calf registered");
+      await loadCalfCare();
+    } catch (err) {
+      toast.error(
+        err instanceof ApiError ? err.detail : "Failed to register calf."
+      );
+    }
   };
 
+  const handleListAdoption = async (calfId: string) => {
+    try {
+      await veriherdApi.calfcare.listCalfForAdoption(calfId, {});
+      toast.success("Calf listed for NGO adoption");
+      await loadCalfCare();
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.detail : "Failed to list calf.");
+    }
+  };
+
+  const handleClaimAdoption = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!claimTarget || !claimNgoId) return;
+    try {
+      await veriherdApi.calfcare.claimAdoption(claimTarget.id, {
+        ngo_organization_id: claimNgoId,
+        version: claimTarget.version,
+        transport_notes: claimNotes.trim() || null,
+      });
+      toast.success("Adoption claimed by verified NGO");
+      setClaimTarget(null);
+      setClaimNotes("");
+      await loadCalfCare();
+    } catch (err) {
+      toast.error(
+        err instanceof ApiError ? err.detail : "Failed to claim adoption."
+      );
+    }
+  };
+
+  const handleRecordHandover = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!handoverTarget) return;
+    try {
+      await veriherdApi.calfcare.recordHandover(handoverTarget.id, {
+        version: handoverTarget.version,
+        handover_at: new Date().toISOString(),
+        transport_notes: handoverNotes.trim() || null,
+      });
+      toast.success("Calf handover recorded");
+      setHandoverTarget(null);
+      setHandoverNotes("");
+      await loadCalfCare();
+    } catch (err) {
+      toast.error(
+        err instanceof ApiError ? err.detail : "Failed to record handover."
+      );
+    }
+  };
+
+  const handleRecordSurvival = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!survivalTarget) return;
+    try {
+      await veriherdApi.calfcare.recordSurvivalCheck(survivalTarget.id, {
+        version: survivalTarget.version,
+        survival_check_status: survivalStatus,
+        survival_checked_at: new Date().toISOString(),
+        survival_notes: survivalNotes.trim() || null,
+      });
+      toast.success("Survival check recorded");
+      setSurvivalTarget(null);
+      setSurvivalNotes("");
+      await loadCalfCare();
+    } catch (err) {
+      toast.error(
+        err instanceof ApiError ? err.detail : "Failed to record survival check."
+      );
+    }
+  };
+
+  const handleRegisterNgo = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!ngoName.trim()) return;
+    try {
+      await veriherdApi.calfcare.registerNgo({
+        name: ngoName.trim(),
+        region: ngoRegion.trim() || null,
+      });
+      toast.success("NGO registered (pending platform_admin verification)");
+      setNgoName("");
+      setNgoRegion("");
+      await loadCalfCare();
+    } catch (err) {
+      toast.error(
+        err instanceof ApiError ? err.detail : "Failed to register NGO."
+      );
+    }
+  };
+
+  const handleVerifyNgo = async (ngoId: string) => {
+    try {
+      await veriherdApi.calfcare.verifyNgo(ngoId, {
+        verification_status: "verified",
+      });
+      toast.success("NGO verified");
+      await loadCalfCare();
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.detail : "Failed to verify NGO.");
+    }
+  };
+
+  const openNgoMembers = async (ngo: NgoOrganizationResponse) => {
+    setMemberNgo(ngo);
+    setNgoMembers([]);
+    try {
+      const res = await veriherdApi.calfcare.listNgoMemberships(ngo.id, {
+        limit: 50,
+        offset: 0,
+      });
+      setNgoMembers(res.items);
+    } catch (err) {
+      toast.error(
+        err instanceof ApiError
+          ? err.detail
+          : "Unable to load NGO memberships."
+      );
+    }
+  };
+
+  const handleAddNgoMember = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!memberNgo || !memberUserId.trim()) return;
+    try {
+      await veriherdApi.calfcare.addNgoMembership(memberNgo.id, {
+        user_id: memberUserId.trim(),
+        membership_role: memberRole,
+      });
+      toast.success("NGO membership added");
+      setMemberUserId("");
+      await openNgoMembers(memberNgo);
+    } catch (err) {
+      toast.error(
+        err instanceof ApiError ? err.detail : "Failed to add NGO membership."
+      );
+    }
+  };
+
+  if (!selectedFarmId) return <EmptyFarmState />;
+  if (loading && calves.length === 0)
+    return <LoadingState label="Loading Calf Care & NGO workflows..." />;
+
+  const verifiedNgos = ngos.filter((n) => n.verification_status === "verified");
+
   return (
-    <div className="space-y-5">
-      <PageHeader
-        title="CalfCare — Male Calf Welfare & Adoption"
-        description="Responsible early-life care milestones and verified non-commercial adoption pathways for male dairy calves."
-      />
-
-      <EthicalNotice title="Ethical Care Commitment">
-        CalfCare prioritizes animal dignity, timely colostrum feeding, and verified shelter placement — never commercial calf trading or auctioning. Missing records are labelled <span className="font-semibold">Not Recorded</span> until a veterinary visit completes verification.
-      </EthicalNotice>
-
-      {/* Summary KPIs */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard
-          label="Registered Male Calves"
-          value={maleCalves.length}
-          helper="Tracked with maternal linkage"
-          icon={Baby}
-          tone="forest"
-        />
-        <StatCard
-          label="Available for Adoption"
-          value={maleCalves.filter((c) => c.adoptionStatus === "Available").length}
-          helper="Open for sanctuary & farm care"
-          icon={HeartHandshake}
-        />
-        <StatCard
-          label="Active Applications"
-          value={activeApplications.length}
-          helper="Received, under review, or approved"
-          icon={ClipboardList}
-          tone="warning"
-        />
-        <StatCard
-          label="Successfully Adopted"
-          value={maleCalves.filter((c) => c.adoptionStatus === "Adopted").length}
-          helper="With post-adoption check tracking"
-          icon={CheckCircle2}
-        />
-      </div>
+    <div className="space-y-4">
+      {error && (
+        <ErrorState message={error} onRetry={() => void loadCalfCare()} />
+      )}
 
       <Tabs defaultValue="calves">
         <TabsList>
-          <TabsTrigger value="calves">Calf Profiles ({maleCalves.length})</TabsTrigger>
-          <TabsTrigger value="applications">
-            Adoption Applications ({activeApplications.length})
+          <TabsTrigger value="calves">Farm Calves ({calves.length})</TabsTrigger>
+          <TabsTrigger value="adoptions">
+            Adoptions ({adoptions.length})
           </TabsTrigger>
-          <TabsTrigger value="history">
-            Adoption History ({adoptionHistory.length})
+          <TabsTrigger value="ngos">
+            NGO Organizations ({ngos.length})
           </TabsTrigger>
         </TabsList>
 
-        {/* Calf Profiles */}
-        <TabsContent value="calves" className="space-y-4">
-          <div className="flex flex-wrap items-center gap-2">
-            {(
-              [
-                "all",
-                "Available",
-                "Application received",
-                "Under review",
-                "Approved",
-                "Adopted",
-              ] as const
-            ).map((status) => (
-              <button
-                key={status}
-                type="button"
-                onClick={() => setStatusFilter(status)}
-                className={`rounded-md border px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
-                  statusFilter === status
-                    ? "border-forest bg-forest text-white"
-                    : "border-border bg-white text-charcoal hover:bg-muted"
-                }`}
-              >
-                {status === "all" ? "All Statuses" : status}
-              </button>
-            ))}
-          </div>
+        <TabsContent
+          value="calves"
+          className="pt-3 grid grid-cols-1 gap-4 lg:grid-cols-3"
+        >
+          <Card className="border-border bg-white">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm flex items-center gap-2">
+                <HeartHandshake className="h-4 w-4 text-forest" />
+                Register Calf
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              {!canRegisterCalf ? (
+                <PermissionNotice
+                  requiredRole="owner, farmer, or veterinarian"
+                  currentRole={selectedFarmRole}
+                />
+              ) : (
+                <form onSubmit={handleRegisterCalf} className="space-y-2.5">
+                  <div className="space-y-1">
+                    <Label className="text-xs">Mother Animal *</Label>
+                    <Select value={motherId} onValueChange={setMotherId}>
+                      <SelectTrigger className="text-xs">
+                        <SelectValue placeholder="Select dam" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {animals
+                          .filter((a) => a.sex === "female")
+                          .map((a) => (
+                            <SelectItem key={a.id} value={a.id}>
+                              {a.display_name ||
+                                a.pashu_aadhaar_tag ||
+                                a.id.slice(0, 8)}
+                            </SelectItem>
+                          ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs">Sex *</Label>
+                    <Select
+                      value={calfSex}
+                      onValueChange={(v) => setCalfSex(v as typeof calfSex)}
+                    >
+                      <SelectTrigger className="text-xs">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="male">Male</SelectItem>
+                        <SelectItem value="female">Female</SelectItem>
+                        <SelectItem value="unknown">Unknown</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs">Born At *</Label>
+                    <Input
+                      type="datetime-local"
+                      required
+                      value={bornAt}
+                      onChange={(e) => setBornAt(e.target.value)}
+                    />
+                  </div>
+                  <Button
+                    type="submit"
+                    size="sm"
+                    className="w-full bg-forest text-white"
+                    disabled={!motherId}
+                  >
+                    Register Calf
+                  </Button>
+                </form>
+              )}
+            </CardContent>
+          </Card>
 
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {filteredCalves.map((calf) => {
-              const farm = getFarmById(calf.farmId);
-              const dam = calf.damAnimalId ? getAnimalById(calf.damAnimalId) : undefined;
-              return (
-                <Card key={calf.id} className="flex flex-col">
-                  <CardHeader className="pb-3">
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <span className="font-mono text-[10px] font-semibold text-forest">
-                          {calf.id} · Tag {calf.earTagId}
-                        </span>
-                        <CardTitle className="mt-0.5">{calf.name}</CardTitle>
-                        <CardDescription>
-                          {calf.breed} ({calf.species}) · {formatAgeFromMonths(calf.ageMonths)}
-                        </CardDescription>
-                      </div>
-                      <AdoptionStatusBadge status={calf.adoptionStatus} />
-                    </div>
-                  </CardHeader>
-                  <CardContent className="flex-1 flex flex-col justify-between gap-3 text-xs">
-                    <div className="space-y-2.5">
-                      <p className="text-charcoal/90 leading-relaxed">
-                        {calf.careSummary}
+          <Card className="border-border bg-white lg:col-span-2">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm">Registered Calves</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2">
+              {calves.length === 0 ? (
+                <p className="text-xs text-muted-foreground">
+                  No calves recorded for this farm.
+                </p>
+              ) : (
+                calves.map((c) => (
+                  <div
+                    key={c.id}
+                    className="rounded-md border border-border p-3 text-xs flex justify-between items-center gap-2"
+                  >
+                    <div>
+                      <p className="font-medium capitalize">
+                        {c.sex} calf · Born{" "}
+                        {new Date(c.born_at).toLocaleDateString()}
                       </p>
-                      <div className="grid grid-cols-2 gap-2 rounded-lg border border-border bg-[#FAFAF6] p-3 text-[11px]">
-                        <div>
-                          <span className="text-muted-foreground block">Weight</span>
-                          <span className="font-medium text-charcoal">
-                            {calf.weightKg ? `${calf.weightKg} kg` : "Not Recorded"}
-                          </span>
-                        </div>
-                        <div>
-                          <span className="text-muted-foreground block">Colostrum Log</span>
-                          <span className="font-medium text-charcoal">
-                            {calf.colostrumFedRecorded ? "Recorded" : "Not Recorded"}
-                          </span>
-                        </div>
-                        <div>
-                          <span className="text-muted-foreground block">Vaccination</span>
-                          <span className="font-medium text-charcoal">
-                            {calf.vaccinationStatus}
-                          </span>
-                        </div>
-                        <div>
-                          <span className="text-muted-foreground block">Dam</span>
-                          {dam ? (
-                            <Link
-                              href={`/animals/${dam.id}`}
-                              className="font-medium text-forest hover:underline"
-                            >
-                              {dam.name}
-                            </Link>
-                          ) : (
-                            <span>Not Recorded</span>
-                          )}
-                        </div>
-                      </div>
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
-                        <span className="inline-flex items-center gap-1 truncate">
-                          <MapPin className="h-3 w-3 shrink-0" />
-                          {farm?.name}
-                        </span>
-                        <VerificationBadge status={calf.healthRecordStatus} />
-                      </div>
+                      <p className="text-muted-foreground">
+                        Status: {c.registration_status.replace(/_/g, " ")}
+                      </p>
                     </div>
+                    {isOwner && c.registration_status === "registered" && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-7 text-xs"
+                        onClick={() => void handleListAdoption(c.id)}
+                      >
+                        List for Adoption
+                      </Button>
+                    )}
+                  </div>
+                ))
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
 
-                    <div className="pt-2 border-t border-border/60 flex items-center justify-between gap-2">
-                      <span className="text-[10px] text-muted-foreground">
-                        Temperament: {calf.temperament}
-                      </span>
-                      {calf.adoptionStatus === "Available" ? (
-                        <Button size="sm" onClick={() => setApplyCalf(calf)}>
-                          Apply to Adopt
+        <TabsContent value="adoptions" className="pt-3">
+          <Card className="border-border bg-white">
+            <CardContent className="p-4 space-y-2">
+              {adoptions.length === 0 ? (
+                <p className="text-xs text-muted-foreground">
+                  No visible adoption records.
+                </p>
+              ) : (
+                adoptions.map((a) => (
+                  <div
+                    key={a.id}
+                    className="rounded-md border border-border p-3 text-xs flex flex-wrap justify-between items-center gap-2"
+                  >
+                    <div>
+                      <p className="font-medium">
+                        Calf {a.calf_id.slice(0, 8)} · Listing:{" "}
+                        {a.listing_status.replace(/_/g, " ")}
+                      </p>
+                      <p className="text-muted-foreground">
+                        Survival check:{" "}
+                        {a.survival_check_status.replace(/_/g, " ")}
+                        {a.claiming_ngo_id
+                          ? ` · NGO ${a.claiming_ngo_id.slice(0, 8)}`
+                          : ""}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <Badge variant="outline">{a.listing_status}</Badge>
+                      {a.listing_status === "listed" && verifiedNgos.length > 0 && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-7 text-xs"
+                          onClick={() => setClaimTarget(a)}
+                        >
+                          Claim (NGO)
                         </Button>
-                      ) : (
-                        <Button variant="outline" size="sm" disabled>
-                          {calf.adoptionStatus}
+                      )}
+                      {a.listing_status === "claimed" && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-7 text-xs"
+                          onClick={() => setHandoverTarget(a)}
+                        >
+                          Record Handover
+                        </Button>
+                      )}
+                      {a.listing_status === "handover_completed" && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-7 text-xs"
+                          onClick={() => setSurvivalTarget(a)}
+                        >
+                          Record Survival Check
                         </Button>
                       )}
                     </div>
-                  </CardContent>
-                </Card>
-              );
-            })}
-          </div>
+                  </div>
+                ))
+              )}
+            </CardContent>
+          </Card>
         </TabsContent>
 
-        {/* Active Applications */}
-        <TabsContent value="applications" className="space-y-3">
-          {activeApplications.length === 0 ? (
-            <Card className="p-8 text-center text-xs text-muted-foreground">
-              No active adoption applications right now.
-            </Card>
-          ) : (
-            activeApplications.map((app) => {
-              const calf = maleCalves.find((c) => c.id === app.calfId);
-              return (
-                <Card key={app.id} className="p-4">
-                  <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-                    <div className="space-y-1.5">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono text-xs font-semibold text-forest">
-                          {app.id}
-                        </span>
-                        <AdoptionStatusBadge status={app.status} />
-                        <Badge variant={app.shelterVerified ? "success" : "warning"}>
-                          <ShieldCheck className="h-3 w-3" />
-                          {app.shelterVerified ? "Shelter Verified" : "Shelter Check Pending"}
-                        </Badge>
-                      </div>
-                      <h3 className="text-sm font-semibold text-charcoal">
-                        {app.applicantName} — {app.organization}
-                      </h3>
-                      <p className="text-xs text-muted-foreground">
-                        For calf{" "}
-                        <span className="font-semibold text-charcoal">
-                          {calf ? `${calf.name} (${calf.id})` : app.calfId}
-                        </span>{" "}
-                        · {app.intendedPurpose} · {app.location} · Submitted{" "}
-                        {formatDate(app.submittedDate)}
-                      </p>
-                      <p className="text-xs text-charcoal/85 bg-[#FAFAF6] border border-border/60 rounded-md px-3 py-2">
-                        {app.reviewerNote}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
+        <TabsContent
+          value="ngos"
+          className="pt-3 grid grid-cols-1 gap-4 lg:grid-cols-3"
+        >
+          <Card className="border-border bg-white">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm flex items-center gap-2">
+                <Building className="h-4 w-4 text-forest" />
+                Register NGO Organization
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <form onSubmit={handleRegisterNgo} className="space-y-2.5">
+                <Input
+                  required
+                  value={ngoName}
+                  onChange={(e) => setNgoName(e.target.value)}
+                  placeholder="NGO name"
+                  className="text-xs"
+                />
+                <Input
+                  value={ngoRegion}
+                  onChange={(e) => setNgoRegion(e.target.value)}
+                  placeholder="Region / District"
+                  className="text-xs"
+                />
+                <Button
+                  type="submit"
+                  size="sm"
+                  className="w-full bg-forest text-white"
+                >
+                  Register NGO
+                </Button>
+              </form>
+            </CardContent>
+          </Card>
+
+          <Card className="border-border bg-white lg:col-span-2">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm">Registered NGOs</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2">
+              {ngos.map((n) => (
+                <div
+                  key={n.id}
+                  className="rounded-md border border-border p-3 text-xs flex flex-wrap justify-between items-center gap-2"
+                >
+                  <div>
+                    <p className="font-medium">{n.name}</p>
+                    <p className="text-muted-foreground">
+                      {n.region || "Region not recorded"}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Badge variant="outline">{n.verification_status}</Badge>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-7 text-xs"
+                      onClick={() => void openNgoMembers(n)}
+                    >
+                      <Users className="h-3.5 w-3.5 mr-1" />
+                      Members
+                    </Button>
+                    {isPlatformAdmin && n.verification_status === "pending" && (
                       <Button
                         size="sm"
-                        onClick={() => advanceStatus(app.id, app.status)}
+                        variant="outline"
+                        className="h-7 text-xs"
+                        onClick={() => void handleVerifyNgo(n.id)}
                       >
-                        Advance Workflow
+                        <CheckCircle2 className="h-3.5 w-3.5 mr-1 text-forest" />{" "}
+                        Verify
                       </Button>
-                    </div>
+                    )}
                   </div>
-                </Card>
-              );
-            })
-          )}
-        </TabsContent>
-
-        {/* Adoption History */}
-        <TabsContent value="history" className="space-y-3">
-          {adoptionHistory.map((app) => {
-            const calf = maleCalves.find((c) => c.id === app.calfId);
-            return (
-              <Card key={app.id} className="p-4">
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono text-xs font-semibold text-forest">
-                        {app.id}
-                      </span>
-                      <AdoptionStatusBadge status={app.status} />
-                    </div>
-                    <p className="text-sm font-semibold text-charcoal">
-                      {calf ? `${calf.name} (${calf.id})` : app.calfId} →{" "}
-                      {app.applicantName}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {app.organization} · {app.location} · {app.intendedPurpose}
-                    </p>
-                    <p className="text-xs text-charcoal/80">{app.reviewerNote}</p>
-                  </div>
-                  <span className="text-[11px] text-muted-foreground tabular-nums">
-                    Applied {formatDate(app.submittedDate)}
-                  </span>
                 </div>
-              </Card>
-            );
-          })}
+              ))}
+            </CardContent>
+          </Card>
         </TabsContent>
       </Tabs>
 
-      <AdoptionDialog calf={applyCalf} onClose={() => setApplyCalf(null)} />
+      {/* Claim Adoption Dialog */}
+      <Dialog
+        open={claimTarget !== null}
+        onOpenChange={(o) => {
+          if (!o) setClaimTarget(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Claim Calf Adoption (Verified NGO)</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleClaimAdoption} className="space-y-3">
+            <div className="space-y-1.5">
+              <Label>Verified NGO Organization *</Label>
+              <Select value={claimNgoId} onValueChange={setClaimNgoId}>
+                <SelectTrigger className="text-xs">
+                  <SelectValue placeholder="Select verified NGO" />
+                </SelectTrigger>
+                <SelectContent>
+                  {verifiedNgos.map((n) => (
+                    <SelectItem key={n.id} value={n.id}>
+                      {n.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label>Transport Notes</Label>
+              <Textarea
+                value={claimNotes}
+                onChange={(e) => setClaimNotes(e.target.value)}
+                rows={2}
+              />
+            </div>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setClaimTarget(null)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                className="bg-forest text-white"
+                disabled={!claimNgoId}
+              >
+                Claim Adoption
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Handover Dialog */}
+      <Dialog
+        open={handoverTarget !== null}
+        onOpenChange={(o) => {
+          if (!o) setHandoverTarget(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Record Calf Handover</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleRecordHandover} className="space-y-3">
+            <div className="space-y-1.5">
+              <Label>Handover / Transport Notes</Label>
+              <Textarea
+                value={handoverNotes}
+                onChange={(e) => setHandoverNotes(e.target.value)}
+                rows={2}
+              />
+            </div>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setHandoverTarget(null)}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" className="bg-forest text-white">
+                Confirm Handover
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Survival Check Dialog */}
+      <Dialog
+        open={survivalTarget !== null}
+        onOpenChange={(o) => {
+          if (!o) setSurvivalTarget(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Record Calf Survival Check</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleRecordSurvival} className="space-y-3">
+            <div className="space-y-1.5">
+              <Label>Survival Status *</Label>
+              <Select
+                value={survivalStatus}
+                onValueChange={(v) =>
+                  setSurvivalStatus(v as typeof survivalStatus)
+                }
+              >
+                <SelectTrigger className="text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="confirmed_alive">
+                    Confirmed Alive
+                  </SelectItem>
+                  <SelectItem value="not_verified">Not Verified</SelectItem>
+                  <SelectItem value="concern_flagged">
+                    Concern Flagged
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label>Survival Notes</Label>
+              <Textarea
+                value={survivalNotes}
+                onChange={(e) => setSurvivalNotes(e.target.value)}
+                rows={2}
+              />
+            </div>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setSurvivalTarget(null)}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" className="bg-forest text-white">
+                Save Survival Check
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* NGO Memberships Dialog */}
+      <Dialog
+        open={memberNgo !== null}
+        onOpenChange={(o) => {
+          if (!o) setMemberNgo(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>NGO Memberships — {memberNgo?.name}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 text-xs">
+            <form onSubmit={handleAddNgoMember} className="space-y-2 border-b border-border pb-3">
+              <Input
+                required
+                value={memberUserId}
+                onChange={(e) => setMemberUserId(e.target.value)}
+                placeholder="User UUID"
+                className="text-xs font-mono"
+              />
+              <div className="flex gap-2">
+                <Select
+                  value={memberRole}
+                  onValueChange={(v) => setMemberRole(v as typeof memberRole)}
+                >
+                  <SelectTrigger className="text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="ngo_staff">ngo_staff</SelectItem>
+                    <SelectItem value="ngo_admin">ngo_admin</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Button type="submit" size="sm" className="bg-forest text-white">
+                  Add Member
+                </Button>
+              </div>
+            </form>
+            {ngoMembers.length === 0 ? (
+              <p className="text-muted-foreground">
+                No memberships visible (requires ngo_admin/member or platform_admin).
+              </p>
+            ) : (
+              ngoMembers.map((m) => (
+                <div
+                  key={m.id}
+                  className="flex justify-between rounded border border-border px-2.5 py-1.5"
+                >
+                  <span className="font-mono text-[11px]">{m.user_id}</span>
+                  <Badge variant="outline">{m.membership_role}</Badge>
+                </div>
+              ))
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -1,140 +1,450 @@
 "use client";
 
-import React from "react";
-import { RotateCcw, Server, ShieldCheck, UserCog } from "lucide-react";
-import { useVeriHerd } from "@/hooks/use-veriherd-store";
-import { veriHerdService } from "@/lib/services/api";
-import { PageHeader } from "@/components/shared/page-header";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import React, { useCallback, useEffect, useState } from "react";
+import { Building2, Plus, UserCheck, Save, UserPlus } from "lucide-react";
 import { toast } from "sonner";
+import { useAuth } from "@/contexts/auth-context";
+import { ApiError } from "@/lib/api-client";
+import { veriherdApi } from "@/services/veriherd-api";
+import type { FarmMembershipResponse, FarmResponse } from "@/types/api";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { ErrorState, PermissionNotice } from "@/components/shared/state-views";
 
 export default function SettingsPage() {
-  const { activeRole, setActiveRole, resetDemoData } = useVeriHerd();
-  const cfg = veriHerdService.getConfig();
+  const {
+    user,
+    selectedFarmId,
+    selectedFarmRole,
+    isPlatformAdmin,
+    refreshMe,
+    selectFarm,
+  } = useAuth();
+
+  const [farm, setFarm] = useState<FarmResponse | null>(null);
+  const [memberships, setMemberships] = useState<FarmMembershipResponse[]>([]);
+  const [error, setError] = useState<string | null>(null);
+
+  // Create new farm
+  const [newFarmName, setNewFarmName] = useState("");
+  const [newFarmRegion, setNewFarmRegion] = useState("");
+  const [housingType, setHousingType] = useState<
+    "tied" | "loose" | "mixed" | "unknown"
+  >("loose");
+
+  // M-5: Edit selected farm (owner only)
+  const [editName, setEditName] = useState("");
+  const [editRegion, setEditRegion] = useState("");
+  const [editAddress, setEditAddress] = useState("");
+  const [editHousing, setEditHousing] = useState<
+    "tied" | "loose" | "mixed" | "unknown"
+  >("loose");
+
+  // M-5: Add farm membership (owner or platform_admin)
+  const [memberUserId, setMemberUserId] = useState("");
+  const [memberRole, setMemberRole] = useState<
+    "owner" | "farmer" | "veterinarian" | "inspector" | "viewer"
+  >("farmer");
+
+  const isOwner = selectedFarmRole === "owner";
+  const canManageMemberships = isOwner || isPlatformAdmin;
+
+  const loadFarmDetails = useCallback(
+    async (signal?: AbortSignal) => {
+      if (!selectedFarmId) {
+        setFarm(null);
+        setMemberships([]);
+        return;
+      }
+      setError(null);
+      try {
+        const f = await veriherdApi.farms.get(selectedFarmId, signal);
+        if (signal?.aborted) return;
+        setFarm(f);
+        setEditName(f.name);
+        setEditRegion(f.region ?? "");
+        setEditAddress(f.address_text ?? "");
+        setEditHousing(f.housing_type);
+        if (canManageMemberships) {
+          const m = await veriherdApi.farms.listMemberships(
+            selectedFarmId,
+            { limit: 50, offset: 0 },
+            signal
+          );
+          if (!signal?.aborted) setMemberships(m.items);
+        } else {
+          setMemberships([]);
+        }
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        setError(
+          err instanceof ApiError ? err.detail : "Failed to load farm settings."
+        );
+      }
+    },
+    [canManageMemberships, selectedFarmId]
+  );
+
+  useEffect(() => {
+    const ac = new AbortController();
+    void loadFarmDetails(ac.signal);
+    return () => ac.abort();
+  }, [loadFarmDetails]);
+
+  const handleCreateFarm = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newFarmName.trim()) return;
+    try {
+      const created = await veriherdApi.farms.create({
+        name: newFarmName.trim(),
+        region: newFarmRegion.trim() || null,
+        housing_type: housingType,
+      });
+      toast.success(`Farm "${created.name}" created`);
+      setNewFarmName("");
+      setNewFarmRegion("");
+      await refreshMe();
+      selectFarm(created.id);
+    } catch (err) {
+      toast.error(
+        err instanceof ApiError ? err.detail : "Failed to create farm."
+      );
+    }
+  };
+
+  const handleUpdateFarm = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedFarmId || !editName.trim()) return;
+    try {
+      await veriherdApi.farms.update(selectedFarmId, {
+        name: editName.trim(),
+        region: editRegion.trim() || null,
+        address_text: editAddress.trim() || null,
+        housing_type: editHousing,
+      });
+      toast.success("Farm profile updated");
+      await refreshMe();
+      await loadFarmDetails();
+    } catch (err) {
+      toast.error(
+        err instanceof ApiError ? err.detail : "Failed to update farm."
+      );
+    }
+  };
+
+  const handleAddMembership = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedFarmId || !memberUserId.trim()) return;
+    try {
+      await veriherdApi.farms.createMembership(selectedFarmId, {
+        user_id: memberUserId.trim(),
+        membership_role: memberRole,
+        status: "active",
+      });
+      toast.success("Farm membership created");
+      setMemberUserId("");
+      await loadFarmDetails();
+    } catch (err) {
+      toast.error(
+        err instanceof ApiError ? err.detail : "Failed to create membership."
+      );
+    }
+  };
+
+  const handleUpdateMembershipStatus = async (
+    m: FarmMembershipResponse,
+    newStatus: "active" | "suspended" | "revoked"
+  ) => {
+    if (!selectedFarmId) return;
+    try {
+      await veriherdApi.farms.updateMembership(selectedFarmId, m.id, {
+        status: newStatus,
+      });
+      toast.success(`Membership updated to ${newStatus}`);
+      await loadFarmDetails();
+    } catch (err) {
+      toast.error(
+        err instanceof ApiError ? err.detail : "Failed to update membership."
+      );
+    }
+  };
 
   return (
-    <div className="space-y-5 max-w-4xl">
-      <PageHeader
-        title="Settings & Platform Configuration"
-        description="Prototype preferences, role perspective preview, and future FastAPI backend integration readiness."
-      />
+    <div className="space-y-4">
+      {error && (
+        <ErrorState message={error} onRetry={() => void loadFarmDetails()} />
+      )}
 
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="flex items-center gap-2">
-            <UserCog className="h-4 w-4 text-forest" />
-            Role Perspective Preview
-          </CardTitle>
-          <CardDescription>
-            Preview how VeriHerd labels actions and records across primary user roles.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-wrap gap-2">
-          {(
-            [
-              "Cooperative Admin",
-              "Veterinarian",
-              "Dairy Farmer",
-              "Welfare Inspector",
-            ] as const
-          ).map((role) => (
-            <Button
-              key={role}
-              variant={activeRole === role ? "default" : "outline"}
-              size="sm"
-              onClick={() => {
-                setActiveRole(role);
-                toast.success(`Switched demo role perspective to ${role}`);
-              }}
-            >
-              {role}
-            </Button>
-          ))}
-        </CardContent>
-      </Card>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <Card className="border-border bg-white">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm flex items-center gap-2">
+              <UserCheck className="h-4 w-4 text-forest" />
+              Authenticated User Profile
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="text-xs space-y-1.5">
+            <p>
+              <span className="text-muted-foreground">Name:</span>{" "}
+              {user?.full_name || "Not Recorded"}
+            </p>
+            <p>
+              <span className="text-muted-foreground">Email:</span>{" "}
+              {user?.email || "Not Recorded"}
+            </p>
+            <p>
+              <span className="text-muted-foreground">Platform Role:</span>{" "}
+              {user?.platform_role || "standard"}
+            </p>
+            <p className="font-mono text-[11px] text-muted-foreground">
+              User ID: {user?.id}
+            </p>
+          </CardContent>
+        </Card>
 
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="flex items-center gap-2">
-            <Server className="h-4 w-4 text-forest" />
-            Future FastAPI Integration Settings
-          </CardTitle>
-          <CardDescription>
-            Environment-driven placeholders ready for Phase 1 API connection. No fake HTTP requests are made during this stage.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3 text-xs">
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="rounded-lg border border-border bg-[#FAFAF6] p-3">
-              <p className="text-[11px] text-muted-foreground">Configured API Base URL</p>
-              <p className="font-mono font-medium text-charcoal mt-0.5 break-all">
-                {cfg.apiBaseUrl}
-              </p>
-            </div>
-            <div className="rounded-lg border border-border bg-[#FAFAF6] p-3">
-              <p className="text-[11px] text-muted-foreground">Runtime Mode</p>
-              <div className="mt-1">
-                <Badge variant="warning">
-                  {cfg.mode.toUpperCase()} — Local Mock Store
-                </Badge>
+        <Card className="border-border bg-white">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm flex items-center gap-2">
+              <Plus className="h-4 w-4 text-forest" />
+              Register New Farm
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleCreateFarm} className="space-y-2.5 text-xs">
+              <div className="space-y-1">
+                <Label className="text-xs">Farm Name *</Label>
+                <Input
+                  required
+                  value={newFarmName}
+                  onChange={(e) => setNewFarmName(e.target.value)}
+                  placeholder="e.g. Nandini Dairy Farm"
+                />
               </div>
-            </div>
-          </div>
-          <p className="text-[11px] text-muted-foreground">
-            Copy <code className="text-forest">frontend/.env.example</code> to{" "}
-            <code className="text-forest">frontend/.env.local</code> when connecting to the FastAPI backend (<code className="text-forest">GET {cfg.healthEndpoint}</code>).
-          </p>
-        </CardContent>
-      </Card>
+              <div className="grid grid-cols-2 gap-2">
+                <Input
+                  value={newFarmRegion}
+                  onChange={(e) => setNewFarmRegion(e.target.value)}
+                  placeholder="Region / District"
+                />
+                <Select
+                  value={housingType}
+                  onValueChange={(v) =>
+                    setHousingType(v as typeof housingType)
+                  }
+                >
+                  <SelectTrigger className="text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="loose">Loose Housing</SelectItem>
+                    <SelectItem value="tied">Tied</SelectItem>
+                    <SelectItem value="mixed">Mixed</SelectItem>
+                    <SelectItem value="unknown">Unknown</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <Button type="submit" size="sm" className="bg-forest text-white">
+                Create Farm
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+      </div>
 
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="flex items-center gap-2">
-            <ShieldCheck className="h-4 w-4 text-forest" />
-            Non-Negotiable Ethical Boundaries
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <ul className="grid gap-2 sm:grid-cols-2 text-xs text-charcoal/90 list-disc pl-5 leading-relaxed">
-            <li>Does not optimize milk extraction.</li>
-            <li>Does not diagnose diseases or prescribe treatments.</li>
-            <li>Does not automatically accuse farmers of cruelty.</li>
-            <li>Never lowers animal welfare scores simply for illness.</li>
-            <li>Marks missing fields as &ldquo;Not Recorded&rdquo; or &ldquo;Not Verified&rdquo;.</li>
-            <li>Separates simulated, manual, camera-observed, and verified records.</li>
-          </ul>
-        </CardContent>
-      </Card>
+      {farm && (
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <Card className="border-border bg-white">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm flex items-center gap-2">
+                <Building2 className="h-4 w-4 text-forest" />
+                Selected Farm: {farm.name}
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3 text-xs">
+              {!isOwner ? (
+                <>
+                  <p className="text-muted-foreground">
+                    Region: {farm.region || "Not Recorded"} · Housing:{" "}
+                    {farm.housing_type} · Active:{" "}
+                    {farm.is_active ? "Yes" : "No"}
+                  </p>
+                  <PermissionNotice
+                    requiredRole="owner"
+                    currentRole={selectedFarmRole}
+                  />
+                </>
+              ) : (
+                <form onSubmit={handleUpdateFarm} className="space-y-2.5">
+                  <div className="space-y-1">
+                    <Label className="text-xs">Farm Name *</Label>
+                    <Input
+                      required
+                      value={editName}
+                      onChange={(e) => setEditName(e.target.value)}
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="space-y-1">
+                      <Label className="text-xs">Region</Label>
+                      <Input
+                        value={editRegion}
+                        onChange={(e) => setEditRegion(e.target.value)}
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-xs">Housing Type</Label>
+                      <Select
+                        value={editHousing}
+                        onValueChange={(v) =>
+                          setEditHousing(v as typeof editHousing)
+                        }
+                      >
+                        <SelectTrigger className="text-xs">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="loose">Loose Housing</SelectItem>
+                          <SelectItem value="tied">Tied</SelectItem>
+                          <SelectItem value="mixed">Mixed</SelectItem>
+                          <SelectItem value="unknown">Unknown</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs">Address</Label>
+                    <Input
+                      value={editAddress}
+                      onChange={(e) => setEditAddress(e.target.value)}
+                    />
+                  </div>
+                  <Button
+                    type="submit"
+                    size="sm"
+                    className="bg-forest text-white"
+                  >
+                    <Save className="h-3.5 w-3.5 mr-1.5" /> Save Farm Settings
+                  </Button>
+                </form>
+              )}
+            </CardContent>
+          </Card>
 
-      <Card className="border-[#E7BEB9]">
-        <CardHeader className="pb-3">
-          <CardTitle>Reset Local Demo State</CardTitle>
-          <CardDescription>
-            Restores animals, reproductive events, recovery cases, alerts, and adoption applications back to the default graph-consistent mock dataset.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              resetDemoData();
-              toast.success("Demo workspace reset to initial records");
-            }}
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-            Reset Demo Data
-          </Button>
-        </CardContent>
-      </Card>
+          <Card className="border-border bg-white">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm flex items-center gap-2">
+                <UserPlus className="h-4 w-4 text-forest" />
+                Farm Memberships ({memberships.length})
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3 text-xs">
+              {!canManageMemberships ? (
+                <PermissionNotice
+                  requiredRole="owner or platform_admin"
+                  currentRole={selectedFarmRole}
+                />
+              ) : (
+                <>
+                  <form
+                    onSubmit={handleAddMembership}
+                    className="space-y-2 border-b border-border pb-3"
+                  >
+                    <Input
+                      required
+                      value={memberUserId}
+                      onChange={(e) => setMemberUserId(e.target.value)}
+                      placeholder="User UUID"
+                      className="font-mono text-xs"
+                    />
+                    <div className="flex gap-2">
+                      <Select
+                        value={memberRole}
+                        onValueChange={(v) =>
+                          setMemberRole(v as typeof memberRole)
+                        }
+                      >
+                        <SelectTrigger className="text-xs">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="farmer">farmer</SelectItem>
+                          <SelectItem value="owner">owner</SelectItem>
+                          <SelectItem value="viewer">viewer</SelectItem>
+                          {isPlatformAdmin && (
+                            <>
+                              <SelectItem value="veterinarian">
+                                veterinarian
+                              </SelectItem>
+                              <SelectItem value="inspector">inspector</SelectItem>
+                            </>
+                          )}
+                        </SelectContent>
+                      </Select>
+                      <Button
+                        type="submit"
+                        size="sm"
+                        className="bg-forest text-white shrink-0"
+                      >
+                        Add Member
+                      </Button>
+                    </div>
+                  </form>
+
+                  <div className="space-y-1.5">
+                    {memberships.map((m) => (
+                      <div
+                        key={m.id}
+                        className="flex flex-wrap justify-between items-center gap-2 rounded border border-border px-3 py-1.5"
+                      >
+                        <span className="font-mono text-[11px]">
+                          {m.user_id}
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <Badge variant="outline">{m.membership_role}</Badge>
+                          <Badge variant="outline">{m.status}</Badge>
+                          {m.status === "active" ? (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="h-6 text-[10px] text-red-muted"
+                              onClick={() =>
+                                void handleUpdateMembershipStatus(m, "suspended")
+                              }
+                            >
+                              Suspend
+                            </Button>
+                          ) : (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="h-6 text-[10px]"
+                              onClick={() =>
+                                void handleUpdateMembershipStatus(m, "active")
+                              }
+                            >
+                              Activate
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      )}
     </div>
   );
 }

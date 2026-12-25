@@ -4,10 +4,16 @@ export interface RouteMeta {
 }
 
 export function getRouteMeta(pathname: string): RouteMeta {
+  if (pathname === "/login") {
+    return {
+      title: "Sign In",
+      breadcrumbs: [{ label: "VeriHerd" }, { label: "Sign In" }],
+    };
+  }
   if (pathname === "/dashboard" || pathname === "/") {
     return {
-      title: "Dashboard",
-      breadcrumbs: [{ label: "VeriHerd" }, { label: "Dashboard" }],
+      title: "Today",
+      breadcrumbs: [{ label: "VeriHerd" }, { label: "Today" }],
     };
   }
   if (pathname === "/animals") {
@@ -23,16 +29,40 @@ export function getRouteMeta(pathname: string): RouteMeta {
       breadcrumbs: [
         { label: "VeriHerd", href: "/dashboard" },
         { label: "Animals", href: "/animals" },
-        { label: id },
+        { label: id.slice(0, 8) },
       ],
+    };
+  }
+  if (pathname === "/welfare") {
+    return {
+      title: "Welfare",
+      breadcrumbs: [{ label: "VeriHerd", href: "/dashboard" }, { label: "Welfare" }],
     };
   }
   if (pathname === "/reproductive-care") {
     return {
-      title: "Reproductive Care",
+      title: "Breeding & Reproductive Care",
       breadcrumbs: [
         { label: "VeriHerd", href: "/dashboard" },
-        { label: "Reproductive Care" },
+        { label: "Breeding" },
+      ],
+    };
+  }
+  if (pathname === "/recovery" || pathname === "/alerts") {
+    return {
+      title: "Recovery & Interventions",
+      breadcrumbs: [
+        { label: "VeriHerd", href: "/dashboard" },
+        { label: "Recovery" },
+      ],
+    };
+  }
+  if (pathname === "/calfcare") {
+    return {
+      title: "Calf Care",
+      breadcrumbs: [
+        { label: "VeriHerd", href: "/dashboard" },
+        { label: "Calf Care" },
       ],
     };
   }
@@ -45,27 +75,6 @@ export function getRouteMeta(pathname: string): RouteMeta {
       ],
     };
   }
-  if (pathname === "/welfare") {
-    return {
-      title: "Welfare",
-      breadcrumbs: [{ label: "VeriHerd", href: "/dashboard" }, { label: "Welfare" }],
-    };
-  }
-  if (pathname === "/alerts") {
-    return {
-      title: "Alerts & Follow-ups",
-      breadcrumbs: [
-        { label: "VeriHerd", href: "/dashboard" },
-        { label: "Alerts & Follow-ups" },
-      ],
-    };
-  }
-  if (pathname === "/calfcare") {
-    return {
-      title: "CalfCare",
-      breadcrumbs: [{ label: "VeriHerd", href: "/dashboard" }, { label: "CalfCare" }],
-    };
-  }
   if (pathname === "/traceability") {
     return {
       title: "Traceability",
@@ -76,13 +85,13 @@ export function getRouteMeta(pathname: string): RouteMeta {
     };
   }
   if (pathname.startsWith("/traceability/")) {
-    const batchId = pathname.split("/")[2];
+    const code = pathname.split("/")[2];
     return {
-      title: "Consumer Batch View",
+      title: "Milk Batch Verification",
       breadcrumbs: [
         { label: "VeriHerd", href: "/dashboard" },
         { label: "Traceability", href: "/traceability" },
-        { label: batchId },
+        { label: decodeURIComponent(code) },
       ],
     };
   }
