@@ -106,19 +106,20 @@ def test_readiness_does_not_expose_connection_details(client: TestClient) -> Non
         assert "localhost" not in response_text
 
 
-def test_liveness_does_not_require_database(client: TestClient) -> None:
+def test_liveness_does_not_require_database() -> None:
     """Liveness /health should work even without database configured."""
-    # This tests that health endpoint works without DATABASE_URL
-    # by mocking the settings to report database not configured
-    with patch("app.main.get_settings") as mock_settings:
-        mock_settings.return_value.is_database_configured = False
-        mock_settings.return_value.is_supabase_configured = False
+    from app.core.config import Settings
+    from app.main import create_application
 
-        response = client.get("/api/v1/health")
+    empty_settings = Settings(_env_file=None, DATABASE_URL="", SUPABASE_URL="", SUPABASE_ANON_KEY="")
+    with patch("app.main.get_settings", return_value=empty_settings):
+        local_client = TestClient(create_application())
+        response = local_client.get("/api/v1/health")
 
         assert response.status_code == 200
         payload = response.json()
         assert payload["database_configured"] is False
+        assert payload["supabase_configured"] is False
 
 
 def test_openapi_schema_exposes_health_and_ready_endpoints(client: TestClient) -> None:
