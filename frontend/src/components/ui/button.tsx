@@ -4,25 +4,37 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 cursor-pointer",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-sm text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-canvas disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 cursor-pointer",
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground shadow-xs hover:bg-deep-green",
-        destructive:
-          "bg-destructive text-destructive-foreground shadow-xs hover:bg-destructive/90",
+        /* design_new.md primary action: dark ink fill, light text */
+        default:
+          "border-2 border-ink bg-ink text-surface hover:bg-[#3F2A22] active:bg-[#1E130F]",
+        /* Secondary high-emphasis outlined action: warm surface, 2px dark border */
         outline:
-          "border border-border bg-white text-foreground shadow-2xs hover:bg-muted/70",
+          "border-2 border-ink bg-surface text-ink hover:bg-secondary active:bg-[#E7DEC9]",
+        /* Forest green utility action */
+        forest:
+          "border-2 border-deep-green bg-header text-surface hover:bg-deep-green active:bg-[#1A3525]",
+        /* Golden-yellow priority highlight action */
+        accent:
+          "border-2 border-ink bg-accent-gold text-ink hover:bg-[#E0A714] active:bg-[#CA9610]",
+        /* Urgent / destructive action */
+        destructive:
+          "border-2 border-urgent bg-urgent text-surface hover:bg-[#8E3224] active:bg-[#77281C]",
         secondary:
-          "bg-secondary text-secondary-foreground hover:bg-secondary/80",
-        ghost: "hover:bg-muted text-foreground",
-        link: "text-primary underline-offset-4 hover:underline",
+          "border border-rule-strong bg-secondary text-ink hover:bg-[#E6DCCB]",
+        ghost:
+          "border border-transparent text-ink hover:bg-secondary/80",
+        link: "text-header underline underline-offset-4 hover:text-ink font-semibold",
       },
       size: {
-        default: "h-9 px-3.5 py-2",
-        sm: "h-8 rounded-md px-3 text-xs",
-        lg: "h-10 rounded-md px-5",
-        icon: "h-9 w-9",
+        default: "h-10 px-4 py-2",
+        sm: "h-9 px-3 text-xs",
+        lg: "min-h-[44px] h-11 px-5 text-sm",
+        touch: "min-h-[44px] px-4 py-2.5 text-sm",
+        icon: "min-h-[40px] min-w-[40px] h-10 w-10",
       },
     },
     defaultVariants: {

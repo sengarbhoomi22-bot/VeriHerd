@@ -22,43 +22,54 @@ export function StatCard({
   href,
   trend,
 }: StatCardProps) {
+  const accentBorder = {
+    default: "border-l-rule-strong",
+    forest: "border-l-header",
+    warning: "border-l-accent-gold",
+    danger: "border-l-urgent",
+  }[tone];
+
   const iconTone = {
-    default: "bg-sage-soft text-forest",
-    forest: "bg-forest text-white",
-    warning: "bg-amber-soft text-amber-muted",
-    danger: "bg-red-soft text-red-muted",
+    default: "bg-sidebar text-header border-ink/20",
+    forest: "bg-header text-surface border-deep-green",
+    warning: "bg-accent-gold text-ink border-ink",
+    danger: "bg-urgent text-surface border-ink",
   }[tone];
 
   const inner = (
     <div
       className={cn(
-        "group relative flex h-full flex-col justify-between rounded-xl border border-border bg-white p-5 shadow-[0_1px_2px_rgba(16,57,46,0.04)] transition-all",
-        href && "hover:border-sage hover:shadow-[0_4px_12px_rgba(16,57,46,0.06)] cursor-pointer"
+        "group relative flex h-full flex-col justify-between rounded-md border border-rule-strong border-l-4 bg-surface p-4 transition-colors",
+        accentBorder,
+        href && "hover:border-ink hover:bg-[#FFFBF2] cursor-pointer"
       )}
     >
       <div className="flex items-start justify-between gap-3">
-        <div className="space-y-1">
-          <p className="text-xs font-medium text-muted-foreground">{label}</p>
-          <p className="text-2xl font-semibold tracking-tight text-charcoal tabular-nums">
+        <div className="space-y-1 min-w-0">
+          <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
+            {label}
+          </p>
+          <p className="font-display text-3xl font-extrabold leading-none tracking-tight text-ink tabular-nums">
             {value}
           </p>
         </div>
         <div
           className={cn(
-            "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg",
+            "flex h-9 w-9 shrink-0 items-center justify-center rounded-sm border",
             iconTone
           )}
+          aria-hidden="true"
         >
           <Icon className="h-4 w-4" />
         </div>
       </div>
       {(helper || trend || href) && (
-        <div className="mt-3 flex items-center justify-between gap-2 pt-2.5 border-t border-border/60">
-          <span className="text-[11px] text-muted-foreground truncate">
+        <div className="mt-3 flex items-center justify-between gap-2 pt-2 border-t border-rule">
+          <span className="text-xs text-muted-foreground truncate">
             {helper ?? trend}
           </span>
           {href && (
-            <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-forest" />
+            <ArrowUpRight className="h-4 w-4 shrink-0 text-ink/70 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-ink" />
           )}
         </div>
       )}
@@ -67,7 +78,10 @@ export function StatCard({
 
   if (href) {
     return (
-      <Link href={href} className="block h-full focus:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-xl">
+      <Link
+        href={href}
+        className="block h-full rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+      >
         {inner}
       </Link>
     );

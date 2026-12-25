@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#174B3B",
+  themeColor: "#315E43",
   width: "device-width",
   initialScale: 1,
 };
@@ -24,7 +24,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className="font-sans antialiased">
+      <body className="font-sans antialiased bg-canvas text-ink">
         <AuthProvider>
           <AppShell>{children}</AppShell>
           <Toaster
@@ -33,6 +33,10 @@ export default function RootLayout({
             toastOptions={{
               style: {
                 fontSize: "13px",
+                borderRadius: "4px",
+                border: "2px solid #2B1B16",
+                background: "#FFFDF8",
+                color: "#2B1B16",
               },
             }}
           />
