@@ -29,6 +29,8 @@ import {
   LoadingState,
 } from "@/components/shared/state-views";
 
+const REPORT_ANIMAL_PAGE_SIZE = 100;
+
 export default function ReportsPage() {
   const { selectedFarmId } = useAuth();
   const [loading, setLoading] = useState(false);
@@ -42,21 +44,96 @@ export default function ReportsPage() {
     if (!selectedFarmId) return;
     setLoading(true);
     setError(null);
+
+    const loadLatestAnimals = async () => {
+      const latestAnimals: AnimalResponse[] = [];
+      let offset = 0;
+      let total = 0;
+      let partialError: unknown = null;
+
+      do {
+        try {
+          const page = await vatasaraApi.animals.listForFarm(
+            selectedFarmId,
+            { limit: REPORT_ANIMAL_PAGE_SIZE, offset },
+            signal
+          );
+          if (signal?.aborted) return { items: latestAnimals, partialError: null };
+
+          latestAnimals.push(...page.items);
+          total = page.total;
+          offset += page.items.length;
+        } catch (err) {
+          if (err instanceof DOMException && err.name === "AbortError") {
+            return { items: latestAnimals, partialError: null };
+          }
+          partialError = err;
+          break;
+        }
+      } while (offset < total && offset > 0);
+
+      return { items: latestAnimals, partialError };
+    };
+
     try {
-      const [aRes, tRes, cRes, calfRes] = await Promise.all([
-        vatasaraApi.animals.listForFarm(selectedFarmId, { limit: 200, offset: 0 }, signal),
+      const [animalResult, tierResult, caseResult, calfResult] = await Promise.allSettled([
+        loadLatestAnimals(),
         vatasaraApi.welfare.listFarmTiers(selectedFarmId, { limit: 50, offset: 0 }, signal),
         vatasaraApi.recovery.listFarmCases(selectedFarmId, { limit: 100, offset: 0 }, signal),
         vatasaraApi.calfcare.listFarmCalves(selectedFarmId, { limit: 100, offset: 0 }, signal),
       ]);
       if (signal?.aborted) return;
-      setAnimals(aRes.items);
-      setTiers(tRes.items);
-      setCases(cRes.items);
-      setCalves(calfRes.items);
-    } catch (err) {
-      if (err instanceof DOMException && err.name === "AbortError") return;
-      setError(err instanceof ApiError ? err.detail : "Failed to load farm reports.");
+
+      const failures: string[] = [];
+
+      if (animalResult.status === "fulfilled") {
+        setAnimals(animalResult.value.items);
+        if (animalResult.value.partialError) {
+          failures.push(
+            `Showing the latest ${animalResult.value.items.length} animal record${
+              animalResult.value.items.length === 1 ? "" : "s"
+            }; additional animal records could not be loaded.`
+          );
+        }
+      } else {
+        failures.push(
+          animalResult.reason instanceof ApiError
+            ? animalResult.reason.detail
+            : "Failed to load animal records."
+        );
+      }
+
+      if (tierResult.status === "fulfilled") {
+        setTiers(tierResult.value.items);
+      } else {
+        failures.push(
+          tierResult.reason instanceof ApiError
+            ? tierResult.reason.detail
+            : "Failed to load welfare tiers."
+        );
+      }
+
+      if (caseResult.status === "fulfilled") {
+        setCases(caseResult.value.items);
+      } else {
+        failures.push(
+          caseResult.reason instanceof ApiError
+            ? caseResult.reason.detail
+            : "Failed to load recovery cases."
+        );
+      }
+
+      if (calfResult.status === "fulfilled") {
+        setCalves(calfResult.value.items);
+      } else {
+        failures.push(
+          calfResult.reason instanceof ApiError
+            ? calfResult.reason.detail
+            : "Failed to load calf records."
+        );
+      }
+
+      setError(failures.length > 0 ? failures.join(" ") : null);
     } finally {
       if (!signal?.aborted) setLoading(false);
     }
