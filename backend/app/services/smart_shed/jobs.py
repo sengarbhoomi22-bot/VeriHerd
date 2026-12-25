@@ -44,13 +44,21 @@ from app.services.smart_shed.welfare_assessment import (
 )
 from app.services.smart_shed.detector import AnimalDetectionEngine
 from app.services.smart_shed.exceptions import (
+    CorruptedVideoError,
     InvalidJobIdError,
     InvalidVideoIdError,
+    InvalidVideoMetadataError,
+    InvalidZoneConfigError,
     JobNotFoundError,
+    ModelLoadError,
     OutputNotReadyError,
     StorageError,
     TrackNotFoundError,
+    UnsupportedVideoFormatError,
+    UploadTooLargeError,
+    VideoDurationExceededError,
     VideoNotFoundError,
+    VideoProcessingError,
 )
 from app.services.smart_shed.pipeline import run_video_processing_pipeline
 from app.services.smart_shed.storage import (
@@ -88,6 +96,44 @@ class SmartShedJobManager:
         job_path = self.storage.build_job_path(job.job_id)
         with self._state_lock:
             self.storage.write_json_atomic(job_path, job.model_dump_json(indent=2))
+
+    def recover_interrupted_jobs(self) -> int:
+        """Mark orphaned `pending`/`processing` jobs as `failed` after a restart.
+
+        Smart Shed runs jobs in-process via `BackgroundTasks`, so any job still
+        in `pending` or `processing` when a new server process initializes will
+        never complete automatically. Calling this at app singleton startup
+        prevents clients from polling stuck jobs indefinitely.
+        """
+        if not self.storage.jobs_dir.is_dir():
+            return 0
+        recovered = 0
+        for job_file in sorted(self.storage.jobs_dir.glob("*.json")):
+            try:
+                job = SmartShedJobResponse.model_validate_json(
+                    job_file.read_text(encoding="utf-8")
+                )
+            except (OSError, ValidationError):
+                continue
+            if job.status not in {"pending", "processing"}:
+                continue
+            failed = job.model_copy(
+                update={
+                    "status": "failed",
+                    "completed_at": datetime.now(timezone.utc),
+                    "output_available": False,
+                    "error_message": (
+                        "Server restarted before processing completed. "
+                        "Please re-run processing for this video."
+                    ),
+                }
+            )
+            try:
+                self._save_job(failed)
+                recovered += 1
+            except StorageError:
+                logger.warning("Failed to recover interrupted Smart Shed job %s.", job.job_id)
+        return recovered
 
     def get_video_metadata(self, video_id: str) -> SmartShedVideoMetadata:
         """Load validated video metadata or raise `VideoNotFoundError`."""
@@ -170,14 +216,56 @@ class SmartShedJobManager:
                 )
                 self._save_job(completed)
                 return completed
-            except Exception as exc:
-                logger.exception("Smart Shed job %s failed: %s", safe_job_id, exc)
+            except (
+                CorruptedVideoError,
+                VideoDurationExceededError,
+                InvalidVideoMetadataError,
+                UnsupportedVideoFormatError,
+                UploadTooLargeError,
+            ) as exc:
+                logger.warning("Smart Shed job %s rejected due to input error: %s", safe_job_id, exc)
                 failed = job.model_copy(
                     update={
                         "status": "failed",
                         "completed_at": datetime.now(timezone.utc),
                         "output_available": False,
                         "error_message": str(exc),
+                    }
+                )
+                self._save_job(failed)
+                return failed
+            except ModelLoadError as exc:
+                logger.exception("Smart Shed job %s model load failed: %s", safe_job_id, exc)
+                failed = job.model_copy(
+                    update={
+                        "status": "failed",
+                        "completed_at": datetime.now(timezone.utc),
+                        "output_available": False,
+                        "error_message": "Video detection model is unavailable. Check server configuration.",
+                    }
+                )
+                self._save_job(failed)
+                return failed
+            except StorageError as exc:
+                logger.exception("Smart Shed job %s storage failed: %s", safe_job_id, exc)
+                failed = job.model_copy(
+                    update={
+                        "status": "failed",
+                        "completed_at": datetime.now(timezone.utc),
+                        "output_available": False,
+                        "error_message": "Failed to read or store video processing artifacts.",
+                    }
+                )
+                self._save_job(failed)
+                return failed
+            except (InvalidZoneConfigError, VideoProcessingError, Exception) as exc:
+                logger.exception("Smart Shed job %s failed: %s", safe_job_id, exc)
+                failed = job.model_copy(
+                    update={
+                        "status": "failed",
+                        "completed_at": datetime.now(timezone.utc),
+                        "output_available": False,
+                        "error_message": "Video processing failed due to an internal error.",
                     }
                 )
                 self._save_job(failed)

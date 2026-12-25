@@ -411,3 +411,47 @@ def test_multiple_track_ids_and_welfare_api_endpoints(tmp_path: Path) -> None:
         assert adata["status_counts"]["INSUFFICIENT_EVIDENCE"] == 1
         assert adata["status_counts"]["ATTENTION_REQUIRED"] == 1
         assert str(tmp_path) not in ra.text
+
+
+def test_recover_interrupted_jobs_marks_pending_and_processing_failed(tmp_path: Path) -> None:
+    """Orphaned in-flight jobs must transition to failed on manager recovery."""
+    settings = Settings(
+        _env_file=None,
+        SMART_SHED_ENABLED=True,
+        SMART_SHED_STORAGE_DIR=str(tmp_path / "storage"),
+    )
+    storage = LocalVideoStorage(settings.SMART_SHED_STORAGE_DIR)
+    manager = SmartShedJobManager(
+        storage=storage,
+        engine=UltralyticsYoloByteTrackEngine(),
+        settings=settings,
+    )
+    video_id = "11111111-1111-4111-8111-111111111111"
+    from uuid import uuid4
+    farm_id = uuid4()
+    now = datetime.now(timezone.utc)
+    jobs = [
+        ("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "pending"),
+        ("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", "processing"),
+        ("cccccccc-cccc-4ccc-8ccc-cccccccccccc", "completed"),
+        ("dddddddd-dddd-4ddd-8ddd-dddddddddddd", "failed"),
+    ]
+    for jid, jstatus in jobs:
+        job = SmartShedJobResponse(
+            job_id=jid,
+            video_id=video_id,
+            farm_id=farm_id,
+            status=jstatus,
+            created_at=now,
+            output_available=(jstatus == "completed"),
+        )
+        storage.write_json_atomic(storage.build_job_path(jid), job.model_dump_json(indent=2))
+
+    recovered = manager.recover_interrupted_jobs()
+    assert recovered == 2
+
+    assert manager.get_job(jobs[0][0]).status == "failed"
+    assert "restarted" in (manager.get_job(jobs[0][0]).error_message or "").lower()
+    assert manager.get_job(jobs[1][0]).status == "failed"
+    assert manager.get_job(jobs[2][0]).status == "completed"
+    assert manager.get_job(jobs[3][0]).status == "failed"
