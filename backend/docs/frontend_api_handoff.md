@@ -3,7 +3,7 @@
 **Version:** 1.0  
 **Date:** December 24, 2026  
 **Backend Branch:** `phase-1-backend`  
-**Backend Baseline Commit:** `1d45593`
+**Backend Baseline Commit:** `5148e33`
 **API Version:** v1
 
 ---
