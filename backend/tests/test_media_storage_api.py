@@ -171,7 +171,15 @@ def test_media_storage_unconfigured_and_upstream_errors() -> None:
         ).json()["id"]
 
         # Unconfigured Supabase URL/service key -> 503
-        res_503 = client.post(f"/api/v1/media/{media_id}/upload-url", headers=h_owner)
+        from app.core.config import Settings
+
+        empty_settings = Settings(
+            _env_file=None,
+            SUPABASE_URL="",
+            SUPABASE_SERVICE_ROLE_KEY="",
+        )
+        with patch.object(media_service, "get_settings", return_value=empty_settings):
+            res_503 = client.post(f"/api/v1/media/{media_id}/upload-url", headers=h_owner)
         assert res_503.status_code == 503
 
         # Upstream missing object -> 404, upstream upload error -> 502

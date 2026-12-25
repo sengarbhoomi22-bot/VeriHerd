@@ -432,7 +432,10 @@ def test_api_failed_processing_job_and_output_conflict(tmp_path: Path) -> None:
         status_res = client.get(f"/api/v1/smart-shed/jobs/{job_id}", headers=headers)
         assert status_res.status_code == 200
         assert status_res.json()["status"] == "failed"
-        assert "Simulated inference crash" in status_res.json()["error_message"]
+        error_msg = status_res.json()["error_message"] or ""
+        assert "internal error" in error_msg.lower()
+        assert "Simulated inference crash" not in error_msg
+        assert str(tmp_path) not in error_msg
         assert status_res.json()["output_available"] is False
 
         out_res = client.get(f"/api/v1/smart-shed/jobs/{job_id}/output", headers=headers)

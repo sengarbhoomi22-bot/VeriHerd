@@ -81,7 +81,9 @@ def _default_job_manager() -> SmartShedJobManager:
         target_classes=settings.SMART_SHED_TARGET_CLASSES,
         tracker_config=settings.SMART_SHED_TRACKER_CONFIG,
     )
-    return SmartShedJobManager(storage=storage, engine=engine, settings=settings)
+    manager = SmartShedJobManager(storage=storage, engine=engine, settings=settings)
+    manager.recover_interrupted_jobs()
+    return manager
 
 
 def get_job_manager() -> SmartShedJobManager:

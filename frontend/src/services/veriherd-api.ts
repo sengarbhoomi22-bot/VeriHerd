@@ -15,8 +15,18 @@ export const veriherdApi = {
   },
 
   auth: {
-    me: (signal?: AbortSignal) =>
-      apiRequest<T.CurrentUserResponse>("/auth/me", { signal }),
+    me: (signal?: AbortSignal, opts?: { skipRefresh?: boolean }) =>
+      apiRequest<T.CurrentUserResponse>("/auth/me", {
+        signal,
+        skipRefresh: opts?.skipRefresh,
+      }),
+    provision: (payload?: T.UserProvisionRequest, signal?: AbortSignal) =>
+      apiRequest<T.CurrentUserResponse>("/auth/provision", {
+        method: "POST",
+        body: payload ?? {},
+        signal,
+        skipRefresh: true,
+      }),
   },
 
   cooperatives: {

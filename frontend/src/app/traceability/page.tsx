@@ -116,8 +116,8 @@ export default function TraceabilityPage() {
         );
         if (signal?.aborted) return;
         setCoops(res.items);
-        if (res.items.length > 0 && !selectedCoopId) {
-          setSelectedCoopId(res.items[0].id);
+        if (res.items.length > 0) {
+          setSelectedCoopId((prev) => prev || res.items[0].id);
         }
       } catch (err) {
         if (err instanceof DOMException && err.name === "AbortError") return;
@@ -128,7 +128,7 @@ export default function TraceabilityPage() {
         if (!signal?.aborted) setLoading(false);
       }
     },
-    [selectedCoopId]
+    []
   );
 
   const loadCoopData = useCallback(

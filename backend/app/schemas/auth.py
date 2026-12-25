@@ -4,7 +4,30 @@ from datetime import datetime
 from typing import Literal
 import uuid
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+
+class UserProvisionRequest(BaseModel):
+    """Optional safe profile fields accepted during self-provisioning.
+
+    Security boundary: `platform_role`, `is_active`, `auth_subject`, `email`,
+    `phone`, `practitioner_license_no`, and memberships are forbidden here.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    full_name: str | None = Field(default=None, max_length=160)
+    language_pref: Literal["en", "hi", "mr"] | None = None
+
+    @field_validator("full_name")
+    @classmethod
+    def strip_full_name(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        if not cleaned:
+            return None
+        return cleaned
 
 
 class FarmMembershipSummary(BaseModel):

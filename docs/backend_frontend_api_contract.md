@@ -1,8 +1,7 @@
 # VeriHerd Authoritative Backend-to-Frontend API Contract
 
-> **Source-Verified Reference:** Extracted directly from `D:\VeriHerd` on branch `integration/phase-1-backend` at commit `f56995f` (`merge: integrate phase 1 backend with smart shed`).
-> **OpenAPI Verification:** `85` unique paths, `110` unique `(method, path)` operations, `143` OpenAPI component schemas/enums, `12` Alembic migrations (`0012_m10_idempotency_keys (head)`).
-> **Important Boundary:** The existing Next.js frontend (`frontend/src/`) is currently 100% mock-driven (`veriHerdService.getInitialDataset()` in `src/lib/services/api.ts`) with **zero** live HTTP calls. This contract defines the exact backend interface required to wire the frontend without inventing endpoints, fields, or capabilities.
+> **Source-Verified Reference:** Extracted directly from `VeriHerd` (`integration/phase-1-backend` / `main`), updated to include `POST /api/v1/auth/provision` (`86` unique paths, `111` unique `(method, path)` operations, `144` OpenAPI component schemas/enums, `12` Alembic migrations ending at `0012_m10_idempotency_keys (head)`).
+> **Integration Status:** All active Next.js routes under `frontend/src/app/` are wired directly to the FastAPI backend via `frontend/src/services/veriherd-api.ts` and `frontend/src/types/api.ts` (`0` mock data in active routes). Legacy files under `src/data/mock-data.ts` and `src/lib/services/api.ts` are unused.
 
 ---
 
@@ -49,7 +48,7 @@ The VeriHerd backend (`backend/app/`) is a **FastAPI** application combining two
 ### 3.2 Scoped RBAC & Tenant Isolation (`app/core/dependencies.py` & Service Layer)
 - **Farm Roles (`FarmMembership.membership_role`):** `owner`, `farmer`, `veterinarian`, `inspector`.
 - **Cooperative Roles (`CooperativeMembership.membership_role`):** `coop_admin`, `coop_member`.
-- **NGO Roles (`NgoMembership.membership_role`):** `ngo_admin`, `ngo_worker`.
+- **NGO Roles (`NgoMembership.membership_role`):** `ngo_admin`, `ngo_staff`.
 - **Platform Governance Role (`User.platform_role`):** `platform_admin` (strictly governance: cooperatives, complication categories, welfare rule versions, NGO verification, farm membership governance; **never** grants automatic access to farm clinical data).
 - **Anti-Leakage (`404` vs `403`):** Non-members (or inactive farms/cooperatives) receive **`404 Not Found`**, not `403`, to prevent cross-tenant resource enumeration. Active members lacking the required role receive **`403 Forbidden`**.
 
@@ -109,7 +108,23 @@ Every operation is listed individually below with its exact source-verified cont
 | **Limitations** | Readiness probe; returns 503 if PostgreSQL is unreachable. |
 
 
-### 4.2 Authentication & Current User (`app.api.v1.endpoints.auth` — 1 operations)
+### 4.2 Authentication & Current User (`app.api.v1.endpoints.auth` — 2 operations)
+
+#### `POST /api/v1/auth/provision` (`provision_current_user`)
+| Property | Details |
+|---|---|
+| **Purpose** | Idempotently provision a `standard` VeriHerd `User` row from a verified ES256 Supabase identity (`app.api.v1.endpoints.auth`) |
+| **Path Parameters** | None |
+| **Query Parameters** | None |
+| **Header Parameters** | `Authorization` (`string`, required); `X-Request-ID` (`string` \| `null`, default=`None`) |
+| **Request Body** | `application/json` (optional) -> `UserProvisionRequest` (`full_name`, `language_pref`; `extra="forbid"`) |
+| **Response Body & Success Codes** | `201` (created) or `200` (existing active user returned unchanged) -> `CurrentUserResponse` |
+| **Error Codes** | 401 (missing/invalid/expired token or inactive existing account), 409 (verified email already belongs to a different `auth_subject`), 422 (mass-assignment/validation), 503 (JWKS unconfigured/unreachable) |
+| **Authentication** | Authenticated (ES256 Bearer JWT -> `get_current_claims`) |
+| **Authorization** | None beyond verified JWT; always provisions `platform_role='standard'` with zero memberships |
+| **Persistence** | DB write (`users`, `audit_logs` on initial creation only) |
+| **Frontend Behavior** | Called by interactive sign-in / sign-up flows in `auth-context.tsx` when `GET /api/v1/auth/me` returns `401` |
+| **Limitations** | Never reactivates `is_active=False` accounts or merges accounts by email. |
 
 #### `GET /api/v1/auth/me` (`read_current_user`)
 | Property | Details |

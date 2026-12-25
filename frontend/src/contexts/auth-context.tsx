@@ -66,7 +66,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const tokenRef = useRef<string | null>(null);
   tokenRef.current = accessToken;
-  const refreshPromiseRef = useRef<Promise<boolean> | null>(null);
+  const refreshPromiseRef = useRef<Promise<string | null> | null>(null);
 
   const clearSession = useCallback((message?: string) => {
     tokenRef.current = null;
@@ -82,45 +82,66 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  const hydrateFromToken = useCallback(async (token: string) => {
-    tokenRef.current = token;
-    setAccessToken(token);
-    setAuthError(null);
-    const profile = await veriherdApi.auth.me();
-    setMe(profile);
-
-    const savedFarmId =
-      typeof window !== "undefined"
-        ? window.localStorage.getItem(FARM_STORAGE_KEY)
-        : null;
-    const memberships = profile.farm_memberships;
-    if (savedFarmId && memberships.some((m) => m.farm_id === savedFarmId)) {
-      setSelectedFarmId(savedFarmId);
-    } else if (memberships.length > 0) {
-      const firstFarmId = memberships[0].farm_id;
-      setSelectedFarmId(firstFarmId);
-      if (typeof window !== "undefined") {
-        window.localStorage.setItem(FARM_STORAGE_KEY, firstFarmId);
+  const hydrateFromToken = useCallback(
+    async (
+      token: string,
+      options?: { allowProvision?: boolean; fullName?: string }
+    ) => {
+      tokenRef.current = token;
+      setAccessToken(token);
+      setAuthError(null);
+      let profile: CurrentUserResponse;
+      try {
+        profile = await veriherdApi.auth.me(undefined, { skipRefresh: true });
+      } catch (err) {
+        if (
+          options?.allowProvision &&
+          err instanceof ApiError &&
+          err.status === 401
+        ) {
+          profile = await veriherdApi.auth.provision(
+            options.fullName ? { full_name: options.fullName } : undefined
+          );
+        } else {
+          throw err;
+        }
       }
-    } else {
-      setSelectedFarmId(null);
-    }
-  }, []);
+      setMe(profile);
 
-  const tryRefreshSession = useCallback(async (): Promise<boolean> => {
+      const savedFarmId =
+        typeof window !== "undefined"
+          ? window.localStorage.getItem(FARM_STORAGE_KEY)
+          : null;
+      const memberships = profile.farm_memberships;
+      if (savedFarmId && memberships.some((m) => m.farm_id === savedFarmId)) {
+        setSelectedFarmId(savedFarmId);
+      } else if (memberships.length > 0) {
+        const firstFarmId = memberships[0].farm_id;
+        setSelectedFarmId(firstFarmId);
+        if (typeof window !== "undefined") {
+          window.localStorage.setItem(FARM_STORAGE_KEY, firstFarmId);
+        }
+      } else {
+        setSelectedFarmId(null);
+      }
+    },
+    []
+  );
+
+  const tryRefreshSession = useCallback(async (): Promise<string | null> => {
     if (refreshPromiseRef.current) {
       return refreshPromiseRef.current;
     }
-    const run = (async () => {
+    const run = (async (): Promise<string | null> => {
       if (
         typeof window === "undefined" ||
         !APP_CONFIG.supabaseUrl ||
         !APP_CONFIG.supabaseAnonKey
       ) {
-        return false;
+        return null;
       }
       const refreshToken = window.localStorage.getItem(REFRESH_STORAGE_KEY);
-      if (!refreshToken) return false;
+      if (!refreshToken) return null;
       try {
         const res = await fetch(
           `${APP_CONFIG.supabaseUrl}/auth/v1/token?grant_type=refresh_token`,
@@ -138,16 +159,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           refresh_token?: string;
         };
         if (!res.ok || !data.access_token) {
-          return false;
+          return null;
         }
+        tokenRef.current = data.access_token;
+        setAccessToken(data.access_token);
         window.localStorage.setItem(TOKEN_STORAGE_KEY, data.access_token);
         if (data.refresh_token) {
           window.localStorage.setItem(REFRESH_STORAGE_KEY, data.refresh_token);
         }
-        await hydrateFromToken(data.access_token);
-        return true;
+        return data.access_token;
       } catch {
-        return false;
+        return null;
       }
     })();
     refreshPromiseRef.current = run;
@@ -156,19 +178,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } finally {
       refreshPromiseRef.current = null;
     }
-  }, [hydrateFromToken]);
+  }, []);
 
   useEffect(() => {
     configureApiClient({
       getToken: () => tokenRef.current,
+      onRefreshToken: tryRefreshSession,
       onUnauthorized: () => {
-        void tryRefreshSession().then((ok) => {
-          if (!ok) {
-            clearSession(
-              "Your session expired or was revoked. Please sign in again."
-            );
-          }
-        });
+        clearSession(
+          "Your session expired or was revoked. Please sign in again."
+        );
       },
     });
   }, [clearSession, tryRefreshSession]);
@@ -190,10 +209,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       } catch (err) {
         if (!active) return;
         if (err instanceof ApiError && err.status === 401) {
-          const refreshed = await tryRefreshSession();
-          if (refreshed) {
-            if (active) setIsHydrating(false);
-            return;
+          const refreshedToken = await tryRefreshSession();
+          if (refreshedToken) {
+            try {
+              await hydrateFromToken(refreshedToken);
+              if (active) setIsHydrating(false);
+              return;
+            } catch (retryErr) {
+              if (!active) return;
+              clearSession(
+                retryErr instanceof ApiError
+                  ? retryErr.detail
+                  : "Unable to verify refreshed session with backend."
+              );
+              if (active) setIsHydrating(false);
+              return;
+            }
           }
         }
         const msg =
@@ -247,9 +278,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           window.localStorage.setItem(REFRESH_STORAGE_KEY, data.refresh_token);
         }
       }
-      await hydrateFromToken(data.access_token);
+      try {
+        await hydrateFromToken(data.access_token, { allowProvision: true });
+      } catch (err) {
+        clearSession();
+        throw err;
+      }
     },
-    [hydrateFromToken]
+    [clearSession, hydrateFromToken]
   );
 
   const signUpWithPassword = useCallback(
@@ -326,7 +362,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
 
       try {
-        await hydrateFromToken(data.access_token);
+        await hydrateFromToken(data.access_token, {
+          allowProvision: true,
+          fullName,
+        });
       } catch (err) {
         clearSession();
         throw err;
@@ -352,7 +391,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         window.localStorage.setItem(TOKEN_STORAGE_KEY, cleaned);
       }
       try {
-        await hydrateFromToken(cleaned);
+        await hydrateFromToken(cleaned, { allowProvision: true });
       } catch (err) {
         clearSession();
         throw err;

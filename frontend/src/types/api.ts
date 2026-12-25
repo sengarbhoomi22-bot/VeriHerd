@@ -1238,6 +1238,11 @@ export interface TimelineEntry {
   parent_event_id?: string | null;
 }
 
+export interface UserProvisionRequest {
+  full_name?: string | null;
+  language_pref?: "en" | "hi" | "mr" | null;
+}
+
 export interface ValidationError {
   loc: Array<string | number>;
   msg: string;

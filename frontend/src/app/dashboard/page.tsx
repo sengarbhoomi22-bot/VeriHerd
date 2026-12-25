@@ -41,7 +41,7 @@ interface SectionResult<T> {
 }
 
 export default function DashboardPage() {
-  const { selectedFarmId, selectedFarmRole } = useAuth();
+  const { user, farmMemberships, selectedFarmId, selectedFarmRole } = useAuth();
   const [loading, setLoading] = useState(false);
   const [syncing, setSyncing] = useState(false);
 
@@ -126,12 +126,41 @@ export default function DashboardPage() {
   };
 
   if (!selectedFarmId) {
+    const hasNoFarms = farmMemberships.length === 0;
     return (
       <EmptyFarmState
+        title={hasNoFarms ? "Welcome to VeriHerd — no farm linked yet" : "No active farm selected"}
+        description={
+          hasNoFarms
+            ? "Your account starts with zero automatic farm or admin roles. Register your first independent farm explicitly in Settings, or share your User ID with an existing farm owner (or platform administrator for vet/inspector roles) to be granted access."
+            : "Select an accessible farm from the top bar, or register a new farm in Settings."
+        }
         action={
-          <Button asChild size="sm" className="bg-forest text-white hover:bg-deep-green">
-            <Link href="/settings">Open Farm Settings</Link>
-          </Button>
+          <div className="flex flex-col items-center gap-2.5">
+            {hasNoFarms && user?.id && (
+              <div className="flex items-center gap-2 rounded-md border border-border bg-warm/70 px-3 py-1.5 text-[11px]">
+                <span className="text-muted-foreground">Your User ID:</span>
+                <code className="font-mono text-charcoal">{user.id}</code>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="h-6 px-2 text-[11px]"
+                  onClick={() => {
+                    void navigator.clipboard?.writeText(user.id);
+                    toast.success("User ID copied");
+                  }}
+                >
+                  Copy
+                </Button>
+              </div>
+            )}
+            <Button asChild size="sm" className="bg-forest text-white hover:bg-deep-green">
+              <Link href="/settings">
+                {hasNoFarms ? "Register First Farm" : "Open Farm Settings"}
+              </Link>
+            </Button>
+          </div>
         }
       />
     );

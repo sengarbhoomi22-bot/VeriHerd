@@ -97,6 +97,10 @@ export default function AnimalsPage() {
   }, [offset, selectedFarmId, speciesFilter, statusFilter]);
 
   useEffect(() => {
+    setOffset(0);
+  }, [selectedFarmId]);
+
+  useEffect(() => {
     const ac = new AbortController();
     void loadAnimals(ac.signal);
     return () => ac.abort();

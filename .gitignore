@@ -35,6 +35,7 @@ htmlcov/
 # Type checking and linting caches
 .mypy_cache/
 .ruff_cache/
+*.tsbuildinfo
 
 # Frontend (Next.js / Node)
 node_modules/

@@ -22,6 +22,16 @@ def get_user_by_auth_subject(db: Session, auth_subject: str) -> User | None:
     ).scalar_one_or_none()
 
 
+def get_user_by_email_ci(db: Session, email: str) -> User | None:
+    """Return a user matching `email` case-insensitively (active or inactive), or None."""
+    normalized = email.strip().lower()
+    if not normalized:
+        return None
+    return db.execute(
+        select(User).where(func.lower(User.email) == normalized)
+    ).scalar_one_or_none()
+
+
 def get_active_user_by_id(db: Session, user_id: uuid.UUID) -> User | None:
     """Return an active user by primary key, or None."""
     return db.execute(

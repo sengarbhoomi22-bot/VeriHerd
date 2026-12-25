@@ -16,6 +16,7 @@ import uuid
 
 from cryptography.hazmat.primitives.asymmetric import ec
 import jwt
+from sqlalchemy.exc import IntegrityError
 
 from app.core.config import Settings
 from app.core.dependencies import get_db
@@ -206,7 +207,22 @@ class FakeSession:
         for obj in list(self._pending):
             if getattr(obj, "id", None) is None:
                 obj.id = uuid.uuid4()
-            if isinstance(obj, Farm):
+            if isinstance(obj, User):
+                for existing in self.store.users.values():
+                    if existing.id == obj.id:
+                        continue
+                    if existing.auth_subject == obj.auth_subject:
+                        raise IntegrityError("duplicate auth_subject", None, Exception("uq_users_auth_subject"))
+                    if (
+                        obj.email is not None
+                        and existing.email is not None
+                        and existing.email.lower() == obj.email.lower()
+                    ):
+                        raise IntegrityError("duplicate email", None, Exception("uq_users_email_lower_not_null"))
+                obj.created_at = obj.created_at or now
+                obj.updated_at = now
+                self.store.users[obj.id] = obj
+            elif isinstance(obj, Farm):
                 obj.created_at = obj.created_at or now
                 obj.updated_at = now
                 self.store.farms[obj.id] = obj
@@ -256,7 +272,15 @@ class _KeyRing:
             SUPABASE_JWT_AUDIENCE=TEST_AUDIENCE,
         )
 
-    def sign(self, sub: str, *, expired: bool = False, alg: str = "ES256") -> str:
+    def sign(
+        self,
+        sub: str,
+        *,
+        expired: bool = False,
+        alg: str = "ES256",
+        email: str | None = None,
+        user_metadata: dict[str, Any] | None = None,
+    ) -> str:
         now = datetime.now(timezone.utc)
         if expired:
             iat = now - timedelta(minutes=20)
@@ -264,7 +288,7 @@ class _KeyRing:
         else:
             iat = now
             exp = now + timedelta(minutes=15)
-        payload = {
+        payload: dict[str, Any] = {
             "sub": sub,
             "iss": TEST_ISSUER,
             "aud": TEST_AUDIENCE,
@@ -272,11 +296,25 @@ class _KeyRing:
             "exp": int(exp.timestamp()),
             "role": "authenticated",
         }
+        if email is not None:
+            payload["email"] = email
+        if user_metadata is not None:
+            payload["user_metadata"] = user_metadata
         key: Any = self.private_key if alg == "ES256" else "fake-hs256-secret-32-bytes-long!"
         return jwt.encode(payload, key, algorithm=alg, headers={"kid": TEST_KID})
 
-    def auth_header(self, sub: str, *, expired: bool = False, alg: str = "ES256") -> dict[str, str]:
-        return {"Authorization": f"Bearer {self.sign(sub, expired=expired, alg=alg)}"}
+    def auth_header(
+        self,
+        sub: str,
+        *,
+        expired: bool = False,
+        alg: str = "ES256",
+        email: str | None = None,
+        user_metadata: dict[str, Any] | None = None,
+    ) -> dict[str, str]:
+        return {
+            "Authorization": f"Bearer {self.sign(sub, expired=expired, alg=alg, email=email, user_metadata=user_metadata)}"
+        }
 
     def fake_jwk_client(self) -> Any:
         pub = self.public_key
@@ -334,6 +372,18 @@ def wired_app(store: InMemoryStore):
                 "get_user_by_auth_subject",
                 side_effect=lambda db, sub: next(
                     (u for u in store.users.values() if u.auth_subject == sub), None
+                ),
+            ),
+            patch.object(
+                identity_repo,
+                "get_user_by_email_ci",
+                side_effect=lambda db, email: next(
+                    (
+                        u
+                        for u in store.users.values()
+                        if u.email is not None and u.email.lower() == email.strip().lower()
+                    ),
+                    None,
                 ),
             ),
             patch.object(

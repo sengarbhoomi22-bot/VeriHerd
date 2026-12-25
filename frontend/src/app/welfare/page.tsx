@@ -86,7 +86,7 @@ export default function WelfarePage() {
       setTiers(tRes.items);
       setRules(rRes.items);
       const approved = rRes.items.find((r) => r.status === "approved");
-      if (approved && !ruleId) setRuleId(approved.id);
+      if (approved) setRuleId((prev) => prev || approved.id);
 
       if (canViewChecks) {
         const fcRes = await veriherdApi.passports.listFieldChecks(
@@ -104,7 +104,7 @@ export default function WelfarePage() {
     } finally {
       if (!signal?.aborted) setLoading(false);
     }
-  }, [canViewChecks, ruleId, selectedFarmId]);
+  }, [canViewChecks, selectedFarmId]);
 
   useEffect(() => {
     const ac = new AbortController();
