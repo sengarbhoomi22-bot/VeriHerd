@@ -19,6 +19,8 @@ import uuid
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
+from app.core.dependencies import is_demo_user
 from app.models.animals import Animal, AnimalTransfer
 from app.models.identity import Farm, FarmMembership, User
 from app.repositories import animals as animals_repo
@@ -110,6 +112,12 @@ def require_active_farm_member(
     allowed_roles: Collection[str] | None = None,
 ) -> tuple[Farm, FarmMembership]:
     """Verify active farm and active membership (zero `platform_admin` bypass)."""
+    settings = get_settings()
+    if is_demo_user(actor, settings):
+        pinned = settings.DEMO_FARM_ID.strip()
+        if pinned and str(farm_id) != pinned:
+            raise NotFoundError("Farm not found.")
+
     farm = identity_repo.get_active_farm_by_id(db, farm_id)
     if farm is None:
         raise NotFoundError("Farm not found.")

@@ -10,6 +10,8 @@ from app.core.dependencies import (
     get_current_user,
     get_db,
     get_request_id,
+    is_demo_user,
+    is_farm_in_demo_scope,
     require_farm_membership,
 )
 from app.models.identity import User
@@ -71,6 +73,9 @@ def list_farms(
     items, total = identity_repo.list_accessible_farms(
         db, current_user.id, limit=limit, offset=offset
     )
+    if is_demo_user(current_user):
+        items = [f for f in items if is_farm_in_demo_scope(current_user, f.id)]
+        total = len(items)
     return FarmListResponse(
         items=[FarmResponse.model_validate(farm) for farm in items],
         total=total,

@@ -269,6 +269,11 @@ def list_farm_memberships_for_actor(
     offset: int,
 ) -> tuple[list[FarmMembership], int]:
     """List memberships for active farm owner, or privileged roles for platform_admin."""
+    from app.core.dependencies import is_demo_user
+
+    if is_demo_user(actor):
+        raise ForbiddenError("Demo mode cannot view farm memberships.")
+
     farm = identity_repo.get_active_farm_by_id(db, farm_id)
     if farm is None:
         raise NotFoundError("Farm not found.")

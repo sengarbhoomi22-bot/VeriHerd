@@ -11,6 +11,15 @@ import React, {
 } from "react";
 import { ApiError, configureApiClient } from "@/lib/api-client";
 import { APP_CONFIG } from "@/lib/config";
+import {
+  supabaseRefreshToken,
+  supabaseRequestPasswordRecovery,
+  supabaseSignInWithPassword,
+  supabaseSignOut,
+  supabaseSignUpWithPassword,
+  supabaseUpdatePassword,
+  type SupabaseAuthConfig,
+} from "@/lib/supabase-auth";
 import { veriherdApi } from "@/services/veriherd-api";
 import type {
   CooperativeMembershipSummary,
@@ -28,6 +37,7 @@ export interface SignUpResult {
   status: "authenticated" | "confirmation_required";
   email: string;
   message: string;
+  possibleDuplicate?: boolean;
 }
 
 interface AuthContextValue {
@@ -41,21 +51,36 @@ interface AuthContextValue {
   selectedFarmMembership: FarmMembershipSummary | null;
   selectedFarmRole: FarmRole | null;
   isPlatformAdmin: boolean;
+  isDemoMode: boolean;
+  demoConfigured: boolean;
   authError: string | null;
   supabaseConfigured: boolean;
   signInWithPassword: (email: string, password: string) => Promise<void>;
+  signInAsDemo: () => Promise<void>;
   signUpWithPassword: (
     fullName: string,
     email: string,
     password: string
   ) => Promise<SignUpResult>;
-  signInWithToken: (token: string) => Promise<void>;
+  signInWithToken: (token: string, refreshToken?: string | null) => Promise<void>;
+  requestPasswordReset: (email: string) => Promise<void>;
+  completePasswordReset: (accessToken: string, newPassword: string) => Promise<void>;
   signOut: () => void;
   selectFarm: (farmId: string | null) => void;
   refreshMe: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
+
+const SUPABASE_CONFIG: SupabaseAuthConfig = {
+  supabaseUrl: APP_CONFIG.supabaseUrl,
+  supabaseAnonKey: APP_CONFIG.supabaseAnonKey,
+};
+
+function getAuthRedirectUrl(): string | undefined {
+  if (typeof window === "undefined") return undefined;
+  return `${window.location.origin}/login`;
+}
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [isHydrating, setIsHydrating] = useState(true);
@@ -67,8 +92,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const tokenRef = useRef<string | null>(null);
   tokenRef.current = accessToken;
   const refreshPromiseRef = useRef<Promise<string | null> | null>(null);
+  // Guards against duplicate concurrent interactive auth actions.
+  const actionInFlightRef = useRef(false);
+  // Monotonic counter preventing an in-flight refresh from resurrecting a signed-out session.
+  const sessionGenerationRef = useRef(0);
 
   const clearSession = useCallback((message?: string) => {
+    sessionGenerationRef.current += 1;
     tokenRef.current = null;
     setAccessToken(null);
     setMe(null);
@@ -81,6 +111,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       window.localStorage.removeItem(REFRESH_STORAGE_KEY);
     }
   }, []);
+
+  const persistTokens = useCallback(
+    (token: string, refreshToken: string | null | undefined) => {
+      if (typeof window === "undefined") return;
+      window.localStorage.setItem(TOKEN_STORAGE_KEY, token);
+      if (refreshToken) {
+        window.localStorage.setItem(REFRESH_STORAGE_KEY, refreshToken);
+      } else {
+        // Never keep a stale refresh token belonging to a previous account.
+        window.localStorage.removeItem(REFRESH_STORAGE_KEY);
+      }
+    },
+    []
+  );
 
   const hydrateFromToken = useCallback(
     async (
@@ -132,45 +176,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (refreshPromiseRef.current) {
       return refreshPromiseRef.current;
     }
+    const startGen = sessionGenerationRef.current;
     const run = (async (): Promise<string | null> => {
-      if (
-        typeof window === "undefined" ||
-        !APP_CONFIG.supabaseUrl ||
-        !APP_CONFIG.supabaseAnonKey
-      ) {
-        return null;
-      }
+      if (typeof window === "undefined") return null;
       const refreshToken = window.localStorage.getItem(REFRESH_STORAGE_KEY);
       if (!refreshToken) return null;
-      try {
-        const res = await fetch(
-          `${APP_CONFIG.supabaseUrl}/auth/v1/token?grant_type=refresh_token`,
-          {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              apikey: APP_CONFIG.supabaseAnonKey,
-            },
-            body: JSON.stringify({ refresh_token: refreshToken }),
-          }
-        );
-        const data = (await res.json()) as {
-          access_token?: string;
-          refresh_token?: string;
-        };
-        if (!res.ok || !data.access_token) {
-          return null;
-        }
-        tokenRef.current = data.access_token;
-        setAccessToken(data.access_token);
-        window.localStorage.setItem(TOKEN_STORAGE_KEY, data.access_token);
-        if (data.refresh_token) {
-          window.localStorage.setItem(REFRESH_STORAGE_KEY, data.refresh_token);
-        }
-        return data.access_token;
-      } catch {
+      const refreshed = await supabaseRefreshToken(SUPABASE_CONFIG, refreshToken);
+      if (!refreshed) return null;
+      // Abort if user signed out or cleared session while refresh was in flight.
+      if (sessionGenerationRef.current !== startGen) {
         return null;
       }
+      tokenRef.current = refreshed.accessToken;
+      setAccessToken(refreshed.accessToken);
+      persistTokens(
+        refreshed.accessToken,
+        refreshed.refreshToken ?? refreshToken
+      );
+      return refreshed.accessToken;
     })();
     refreshPromiseRef.current = run;
     try {
@@ -178,7 +201,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } finally {
       refreshPromiseRef.current = null;
     }
-  }, []);
+  }, [persistTokens]);
 
   useEffect(() => {
     configureApiClient({
@@ -210,19 +233,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (!active) return;
         if (err instanceof ApiError && err.status === 401) {
           const refreshedToken = await tryRefreshSession();
-          if (refreshedToken) {
+          if (refreshedToken && active) {
             try {
               await hydrateFromToken(refreshedToken);
-              if (active) setIsHydrating(false);
               return;
             } catch (retryErr) {
               if (!active) return;
+              const isUnprovisioned =
+                retryErr instanceof ApiError && retryErr.status === 401;
               clearSession(
-                retryErr instanceof ApiError
-                  ? retryErr.detail
-                  : "Unable to verify refreshed session with backend."
+                isUnprovisioned
+                  ? "Your account session is valid, but setup is incomplete or inactive. Please sign in again."
+                  : retryErr instanceof ApiError
+                    ? retryErr.detail
+                    : "Unable to verify refreshed session with backend."
               );
-              if (active) setIsHydrating(false);
               return;
             }
           }
@@ -244,49 +269,39 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signInWithPassword = useCallback(
     async (email: string, password: string) => {
-      if (!APP_CONFIG.supabaseUrl || !APP_CONFIG.supabaseAnonKey) {
-        throw new Error(
-          "Supabase Auth is not configured (NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY)."
-        );
+      if (actionInFlightRef.current) {
+        throw new Error("An authentication request is already in progress.");
       }
-      setAuthError(null);
-      const res = await fetch(
-        `${APP_CONFIG.supabaseUrl}/auth/v1/token?grant_type=password`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            apikey: APP_CONFIG.supabaseAnonKey,
-          },
-          body: JSON.stringify({ email, password }),
-        }
-      );
-      const data = (await res.json()) as {
-        access_token?: string;
-        refresh_token?: string;
-        error_description?: string;
-        msg?: string;
-      };
-      if (!res.ok || !data.access_token) {
-        throw new Error(
-          data.error_description || data.msg || "Invalid email or password."
-        );
-      }
-      if (typeof window !== "undefined") {
-        window.localStorage.setItem(TOKEN_STORAGE_KEY, data.access_token);
-        if (data.refresh_token) {
-          window.localStorage.setItem(REFRESH_STORAGE_KEY, data.refresh_token);
-        }
-      }
+      actionInFlightRef.current = true;
       try {
-        await hydrateFromToken(data.access_token, { allowProvision: true });
-      } catch (err) {
-        clearSession();
-        throw err;
+        setAuthError(null);
+        const session = await supabaseSignInWithPassword(
+          SUPABASE_CONFIG,
+          email,
+          password
+        );
+        persistTokens(session.accessToken, session.refreshToken);
+        try {
+          await hydrateFromToken(session.accessToken, { allowProvision: true });
+        } catch (err) {
+          clearSession();
+          throw err;
+        }
+      } finally {
+        actionInFlightRef.current = false;
       }
     },
-    [clearSession, hydrateFromToken]
+    [clearSession, hydrateFromToken, persistTokens]
   );
+
+  const signInAsDemo = useCallback(async () => {
+    if (!APP_CONFIG.demoEmail || !APP_CONFIG.demoPassword) {
+      throw new Error(
+        "Demo mode is not configured (NEXT_PUBLIC_DEMO_EMAIL / NEXT_PUBLIC_DEMO_PASSWORD)."
+      );
+    }
+    await signInWithPassword(APP_CONFIG.demoEmail, APP_CONFIG.demoPassword);
+  }, [signInWithPassword]);
 
   const signUpWithPassword = useCallback(
     async (
@@ -294,129 +309,114 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       email: string,
       password: string
     ): Promise<SignUpResult> => {
-      if (!APP_CONFIG.supabaseUrl || !APP_CONFIG.supabaseAnonKey) {
-        throw new Error(
-          "Supabase Auth is not configured (NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY)."
-        );
+      if (actionInFlightRef.current) {
+        throw new Error("An authentication request is already in progress.");
       }
-      setAuthError(null);
-      const res = await fetch(`${APP_CONFIG.supabaseUrl}/auth/v1/signup`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          apikey: APP_CONFIG.supabaseAnonKey,
-        },
-        body: JSON.stringify({
+      actionInFlightRef.current = true;
+      try {
+        setAuthError(null);
+        const outcome = await supabaseSignUpWithPassword(
+          SUPABASE_CONFIG,
+          fullName,
           email,
           password,
-          data: { full_name: fullName },
-        }),
-      });
-      const data = (await res.json().catch(() => ({}))) as {
-        access_token?: string;
-        refresh_token?: string;
-        user?: { email?: string };
-        error_description?: string;
-        msg?: string;
-        message?: string;
-        error_code?: string;
-      };
-      if (!res.ok) {
-        const rawMessage =
-          data.error_description || data.msg || data.message || "";
-        const normalized = rawMessage.toLowerCase();
-        if (
-          data.error_code === "signup_disabled" ||
-          normalized.includes("signups not allowed")
-        ) {
-          throw new Error(
-            "Public account registration is currently disabled."
-          );
+          getAuthRedirectUrl()
+        );
+        if (outcome.status === "confirmation_required") {
+          return {
+            status: "confirmation_required",
+            email: outcome.email,
+            message: outcome.message,
+            possibleDuplicate: outcome.possibleDuplicate,
+          };
         }
-        if (
-          data.error_code === "user_already_exists" ||
-          normalized.includes("already registered") ||
-          normalized.includes("already exists")
-        ) {
-          throw new Error(
-            "An account with this email already exists. Please sign in instead."
-          );
-        }
-        throw new Error(rawMessage || "Unable to create account.");
-      }
 
-      if (!data.access_token) {
+        persistTokens(outcome.accessToken, outcome.refreshToken);
+        try {
+          await hydrateFromToken(outcome.accessToken, {
+            allowProvision: true,
+            fullName,
+          });
+        } catch (err) {
+          clearSession();
+          throw err;
+        }
+
         return {
-          status: "confirmation_required",
-          email: data.user?.email || email,
-          message:
-            "Account created. Please check your email to verify your address before signing in.",
+          status: "authenticated",
+          email: outcome.email,
+          message: outcome.message,
         };
+      } finally {
+        actionInFlightRef.current = false;
       }
-
-      if (typeof window !== "undefined") {
-        window.localStorage.setItem(TOKEN_STORAGE_KEY, data.access_token);
-        if (data.refresh_token) {
-          window.localStorage.setItem(REFRESH_STORAGE_KEY, data.refresh_token);
-        }
-      }
-
-      try {
-        await hydrateFromToken(data.access_token, {
-          allowProvision: true,
-          fullName,
-        });
-      } catch (err) {
-        clearSession();
-        throw err;
-      }
-
-      return {
-        status: "authenticated",
-        email: data.user?.email || email,
-        message: "Account created and signed in.",
-      };
     },
-    [clearSession, hydrateFromToken]
+    [clearSession, hydrateFromToken, persistTokens]
   );
 
   const signInWithToken = useCallback(
-    async (token: string) => {
+    async (token: string, refreshToken?: string | null) => {
       const cleaned = token.trim();
       if (!cleaned) {
         throw new Error("Bearer token is required.");
       }
-      setAuthError(null);
-      if (typeof window !== "undefined") {
-        window.localStorage.setItem(TOKEN_STORAGE_KEY, cleaned);
+      if (actionInFlightRef.current) {
+        throw new Error("An authentication request is already in progress.");
       }
+      actionInFlightRef.current = true;
       try {
-        await hydrateFromToken(cleaned, { allowProvision: true });
-      } catch (err) {
-        clearSession();
-        throw err;
+        setAuthError(null);
+        persistTokens(cleaned, refreshToken ?? null);
+        try {
+          await hydrateFromToken(cleaned, { allowProvision: true });
+        } catch (err) {
+          clearSession();
+          throw err;
+        }
+      } finally {
+        actionInFlightRef.current = false;
       }
     },
-    [clearSession, hydrateFromToken]
+    [clearSession, hydrateFromToken, persistTokens]
+  );
+
+  const requestPasswordReset = useCallback(async (email: string) => {
+    setAuthError(null);
+    await supabaseRequestPasswordRecovery(
+      SUPABASE_CONFIG,
+      email,
+      getAuthRedirectUrl()
+    );
+  }, []);
+
+  const completePasswordReset = useCallback(
+    async (recoveryAccessToken: string, newPassword: string) => {
+      setAuthError(null);
+      await supabaseUpdatePassword(
+        SUPABASE_CONFIG,
+        recoveryAccessToken,
+        newPassword
+      );
+      clearSession();
+    },
+    [clearSession]
   );
 
   const signOut = useCallback(() => {
     const token = tokenRef.current;
-    if (
-      token &&
-      APP_CONFIG.supabaseUrl &&
-      APP_CONFIG.supabaseAnonKey &&
-      typeof window !== "undefined"
-    ) {
-      void fetch(`${APP_CONFIG.supabaseUrl}/auth/v1/logout`, {
-        method: "POST",
-        headers: {
-          apikey: APP_CONFIG.supabaseAnonKey,
-          Authorization: `Bearer ${token}`,
-        },
-      }).catch(() => undefined);
-    }
     clearSession();
+    if (typeof window !== "undefined") {
+      // Clear cached farm/Smart Shed selections so demo state never leaks to the next user.
+      window.localStorage.removeItem(FARM_STORAGE_KEY);
+      for (const key of Object.keys(window.sessionStorage)) {
+        if (key.startsWith("veriherd.smart_shed.last_job.")) {
+          window.sessionStorage.removeItem(key);
+        }
+      }
+      if (token) {
+        void supabaseSignOut(SUPABASE_CONFIG, token);
+      }
+    }
   }, [clearSession]);
 
   const selectFarm = useCallback((farmId: string | null) => {
@@ -458,13 +458,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       selectedFarmMembership,
       selectedFarmRole: selectedFarmMembership?.membership_role ?? null,
       isPlatformAdmin: me?.platform_role === "platform_admin",
+      isDemoMode: Boolean(me?.is_demo),
+      demoConfigured: Boolean(
+        APP_CONFIG.supabaseUrl &&
+          APP_CONFIG.supabaseAnonKey &&
+          APP_CONFIG.demoEmail &&
+          APP_CONFIG.demoPassword
+      ),
       authError,
       supabaseConfigured: Boolean(
         APP_CONFIG.supabaseUrl && APP_CONFIG.supabaseAnonKey
       ),
       signInWithPassword,
+      signInAsDemo,
       signUpWithPassword,
       signInWithToken,
+      requestPasswordReset,
+      completePasswordReset,
       signOut,
       selectFarm,
       refreshMe,
@@ -472,18 +482,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [
       accessToken,
       authError,
+      completePasswordReset,
       cooperativeMemberships,
       farmMemberships,
       isHydrating,
       me,
       refreshMe,
+      requestPasswordReset,
       selectFarm,
       selectedFarmId,
       selectedFarmMembership,
+      signInAsDemo,
       signInWithPassword,
-      signUpWithPassword,
       signInWithToken,
       signOut,
+      signUpWithPassword,
     ]
   );
 

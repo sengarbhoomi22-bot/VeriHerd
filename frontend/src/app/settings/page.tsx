@@ -27,6 +27,7 @@ export default function SettingsPage() {
     selectedFarmId,
     selectedFarmRole,
     isPlatformAdmin,
+    isDemoMode,
     refreshMe,
     selectFarm,
   } = useAuth();
@@ -220,6 +221,12 @@ export default function SettingsPage() {
             </CardTitle>
           </CardHeader>
           <CardContent>
+            {isDemoMode ? (
+              <PermissionNotice
+                requiredRole="non-demo account (demo mode is read-only)"
+                currentRole={selectedFarmRole}
+              />
+            ) : (
             <form onSubmit={handleCreateFarm} className="space-y-2.5 text-xs">
               <div className="space-y-1">
                 <Label className="text-xs">Farm Name *</Label>
@@ -257,6 +264,7 @@ export default function SettingsPage() {
                 Create Farm
               </Button>
             </form>
+            )}
           </CardContent>
         </Card>
       </div>

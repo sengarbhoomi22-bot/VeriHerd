@@ -13,6 +13,10 @@ import {
   MailCheck,
 } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
+import {
+  parseAuthCallbackHash,
+  sanitizeNextPath,
+} from "@/lib/supabase-auth";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -29,13 +33,6 @@ import { toast } from "sonner";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-function sanitizeNextPath(raw: string | null): string {
-  if (!raw || !raw.startsWith("/") || raw.startsWith("//") || raw.includes("\\")) {
-    return "/dashboard";
-  }
-  return raw;
-}
-
 function LoginFormInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -44,13 +41,29 @@ function LoginFormInner() {
     isAuthenticated,
     isHydrating,
     supabaseConfigured,
+    demoConfigured,
     authError,
     signInWithPassword,
+    signInAsDemo,
     signUpWithPassword,
     signInWithToken,
+    requestPasswordReset,
+    completePasswordReset,
   } = useAuth();
 
   const [authTab, setAuthTab] = useState<"signin" | "signup">("signin");
+  const [authMode, setAuthMode] = useState<"auth" | "forgot" | "reset">("auth");
+
+  // Recovery / verification callback state
+  const [recoveryToken, setRecoveryToken] = useState<string | null>(null);
+  const [forgotEmail, setForgotEmail] = useState("");
+  const [forgotSent, setForgotSent] = useState(false);
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmNewPassword, setConfirmNewPassword] = useState("");
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [callbackHandled, setCallbackHandled] = useState(false);
+  const [callbackBusy, setCallbackBusy] = useState(false);
+  const [statusNotice, setStatusNotice] = useState<string | null>(null);
 
   // Sign In state
   const [email, setEmail] = useState("");
@@ -73,11 +86,60 @@ function LoginFormInner() {
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  // Handle Supabase email-verification and password-recovery redirects from URL hash.
   useEffect(() => {
-    if (!isHydrating && isAuthenticated) {
+    if (callbackHandled || typeof window === "undefined") return;
+    const result = parseAuthCallbackHash(window.location.hash);
+    if (result.kind === "none") {
+      setCallbackHandled(true);
+      return;
+    }
+
+    // Strip tokens/errors from browser URL immediately so they never linger in history.
+    window.history.replaceState(
+      null,
+      "",
+      window.location.pathname + window.location.search
+    );
+    setCallbackHandled(true);
+
+    if (result.kind === "error") {
+      setErrorMsg(result.message);
+      return;
+    }
+
+    if (result.type === "recovery") {
+      setRecoveryToken(result.accessToken);
+      setAuthMode("reset");
+      setErrorMsg(null);
+      return;
+    }
+
+    // Email confirmation or magic-link redirect: verify session & provision idempotently.
+    setCallbackBusy(true);
+    setErrorMsg(null);
+    void signInWithToken(result.accessToken, result.refreshToken)
+      .then(() => {
+        toast.success("Email verified — signed in to VeriHerd");
+        router.replace(nextPath);
+      })
+      .catch((err) => {
+        setErrorMsg(
+          err instanceof Error
+            ? err.message
+            : "Email verification succeeded, but sign-in could not be completed. Please sign in manually."
+        );
+      })
+      .finally(() => {
+        setCallbackBusy(false);
+      });
+  }, [callbackHandled, nextPath, router, signInWithToken]);
+
+  useEffect(() => {
+    if (!isHydrating && isAuthenticated && authMode === "auth" && !callbackBusy) {
       router.replace(nextPath);
     }
-  }, [isAuthenticated, isHydrating, nextPath, router]);
+  }, [authMode, callbackBusy, isAuthenticated, isHydrating, nextPath, router]);
 
   const handlePasswordSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -172,12 +234,91 @@ function LoginFormInner() {
     }
   };
 
+  const handleForgotSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (submitting) return;
+    setErrorMsg(null);
+    setStatusNotice(null);
+    const cleanedEmail = forgotEmail.trim();
+    if (!EMAIL_RE.test(cleanedEmail)) {
+      setErrorMsg("Please enter a valid email address.");
+      return;
+    }
+    setSubmitting(true);
+    try {
+      await requestPasswordReset(cleanedEmail);
+      setForgotSent(true);
+      toast.success("Password reset email requested");
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : "Unable to send reset email."
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleResetSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (submitting) return;
+    setErrorMsg(null);
+    if (!recoveryToken) {
+      setErrorMsg("Missing or expired recovery link. Please request a new password reset.");
+      return;
+    }
+    if (newPassword.length < 8) {
+      setErrorMsg("New password must be at least 8 characters.");
+      return;
+    }
+    if (newPassword !== confirmNewPassword) {
+      setErrorMsg("Passwords do not match.");
+      return;
+    }
+    setSubmitting(true);
+    try {
+      await completePasswordReset(recoveryToken, newPassword);
+      setRecoveryToken(null);
+      setNewPassword("");
+      setConfirmNewPassword("");
+      setAuthMode("auth");
+      setAuthTab("signin");
+      setStatusNotice("Password updated successfully. Please sign in with your new password.");
+      toast.success("Password updated");
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : "Unable to update password."
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleDemoSubmit = async () => {
+    if (submitting) return;
+    setErrorMsg(null);
+    setSubmitting(true);
+    try {
+      await signInAsDemo();
+      toast.success("Entered VeriHerd Demo Mode (read-only)");
+      router.replace("/dashboard");
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : "Unable to start demo session."
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const handleReturnToSignIn = () => {
     if (confirmationNotice?.email) {
       setEmail(confirmationNotice.email);
     }
     setConfirmationNotice(null);
+    setForgotSent(false);
+    setRecoveryToken(null);
     setErrorMsg(null);
+    setAuthMode("auth");
     setAuthTab("signin");
   };
 
@@ -201,12 +342,22 @@ function LoginFormInner() {
         <Card className="border-border bg-white shadow-sm">
           <CardHeader className="pb-3">
             <CardTitle className="text-base">
-              {authTab === "signin" ? "Sign in" : "Create Account"}
+              {authMode === "forgot"
+                ? "Reset your password"
+                : authMode === "reset"
+                  ? "Choose a new password"
+                  : authTab === "signin"
+                    ? "Sign in"
+                    : "Create Account"}
             </CardTitle>
             <CardDescription className="text-xs">
-              {authTab === "signin"
-                ? "Authenticate via Supabase ES256 JWT to access your farm records."
-                : "Register a Supabase account. Farm roles require membership assignment."}
+              {authMode === "forgot"
+                ? "Enter your account email and we will send a password recovery link."
+                : authMode === "reset"
+                  ? "Enter a new password (minimum 8 characters) for your VeriHerd account."
+                  : authTab === "signin"
+                    ? "Authenticate via Supabase ES256 JWT to access your farm records."
+                    : "Register a Supabase account. Farm roles require membership assignment."}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -219,6 +370,134 @@ function LoginFormInner() {
                 <span>{errorMsg || authError}</span>
               </div>
             )}
+
+            {statusNotice && (
+              <div
+                role="status"
+                className="flex items-start gap-2 rounded-md border border-forest/30 bg-sage-soft/50 p-3 text-xs text-charcoal"
+              >
+                <MailCheck className="h-4 w-4 shrink-0 mt-0.5 text-forest" />
+                <span>{statusNotice}</span>
+              </div>
+            )}
+
+            {callbackBusy ? (
+              <p className="text-xs text-muted-foreground rounded-md border border-border bg-muted/50 p-3">
+                Verifying your email link and completing sign-in...
+              </p>
+            ) : authMode === "forgot" ? (
+              !supabaseConfigured ? (
+                <p className="text-xs text-muted-foreground rounded-md border border-border bg-muted/50 p-3">
+                  Password recovery requires{" "}
+                  <code className="font-mono">NEXT_PUBLIC_SUPABASE_URL</code> and{" "}
+                  <code className="font-mono">NEXT_PUBLIC_SUPABASE_ANON_KEY</code>.
+                </p>
+              ) : forgotSent ? (
+                <div className="space-y-3 rounded-md border border-forest/30 bg-sage-soft/50 p-4 text-xs">
+                  <p className="text-muted-foreground">
+                    If an account exists for{" "}
+                    <span className="font-mono text-charcoal">{forgotEmail.trim()}</span>,
+                    a password reset link has been sent. Please check your inbox and spam folder.
+                  </p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="w-full"
+                    onClick={handleReturnToSignIn}
+                  >
+                    Return to Sign In
+                  </Button>
+                </div>
+              ) : (
+                <form onSubmit={handleForgotSubmit} className="space-y-3">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="forgot-email">Email</Label>
+                    <Input
+                      id="forgot-email"
+                      type="email"
+                      autoComplete="email"
+                      required
+                      value={forgotEmail}
+                      onChange={(e) => setForgotEmail(e.target.value)}
+                      placeholder="farmer@cooperative.org"
+                    />
+                  </div>
+                  <Button
+                    type="submit"
+                    className="w-full bg-forest hover:bg-deep-green text-white"
+                    disabled={submitting}
+                  >
+                    {submitting ? "Sending link..." : "Send reset link"}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="w-full"
+                    onClick={handleReturnToSignIn}
+                  >
+                    Back to Sign In
+                  </Button>
+                </form>
+              )
+            ) : authMode === "reset" ? (
+              <form onSubmit={handleResetSubmit} className="space-y-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="new-password">New password</Label>
+                  <div className="relative">
+                    <Input
+                      id="new-password"
+                      type={showNewPassword ? "text" : "password"}
+                      autoComplete="new-password"
+                      required
+                      minLength={8}
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      placeholder="Minimum 8 characters"
+                      className="pr-9"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowNewPassword((prev) => !prev)}
+                      aria-label={showNewPassword ? "Hide password" : "Show password"}
+                      className="absolute right-2.5 top-2.5 text-muted-foreground hover:text-charcoal"
+                    >
+                      {showNewPassword ? (
+                        <EyeOff className="h-4 w-4" />
+                      ) : (
+                        <Eye className="h-4 w-4" />
+                      )}
+                    </button>
+                  </div>
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="confirm-new-password">Confirm new password</Label>
+                  <Input
+                    id="confirm-new-password"
+                    type={showNewPassword ? "text" : "password"}
+                    autoComplete="new-password"
+                    required
+                    minLength={8}
+                    value={confirmNewPassword}
+                    onChange={(e) => setConfirmNewPassword(e.target.value)}
+                  />
+                </div>
+                <Button
+                  type="submit"
+                  className="w-full bg-forest hover:bg-deep-green text-white"
+                  disabled={submitting}
+                >
+                  {submitting ? "Updating password..." : "Update password"}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full"
+                  onClick={handleReturnToSignIn}
+                >
+                  Cancel
+                </Button>
+              </form>
+            ) : (
 
             <Tabs
               value={authTab}
@@ -321,6 +600,21 @@ function LoginFormInner() {
                         >
                           {submitting ? "Signing in..." : "Sign in"}
                         </Button>
+                        <div className="text-center">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setForgotEmail(email);
+                              setForgotSent(false);
+                              setErrorMsg(null);
+                              setStatusNotice(null);
+                              setAuthMode("forgot");
+                            }}
+                            className="text-xs text-forest hover:underline"
+                          >
+                            Forgot password?
+                          </button>
+                        </div>
                       </form>
                     )}
                   </TabsContent>
@@ -494,8 +788,32 @@ function LoginFormInner() {
                 )}
               </TabsContent>
             </Tabs>
+            )}
           </CardContent>
         </Card>
+
+        {authMode === "auth" && (
+          <div className="rounded-md border border-border bg-white/80 p-3 flex items-center justify-between gap-3">
+            <div className="text-xs">
+              <p className="font-medium text-charcoal">Just exploring?</p>
+              <p className="text-[11px] text-muted-foreground">
+                {demoConfigured
+                  ? "View a read-only demo farm populated with illustrative backend records."
+                  : "Demo viewer credentials are not configured in this environment."}
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="shrink-0"
+              disabled={!demoConfigured || submitting}
+              onClick={() => void handleDemoSubmit()}
+            >
+              Explore Demo
+            </Button>
+          </div>
+        )}
       </div>
     </div>
   );

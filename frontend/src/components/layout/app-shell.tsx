@@ -8,6 +8,8 @@ import { useAuth } from "@/contexts/auth-context";
 import { cn } from "@/lib/utils";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { LoadingState } from "@/components/shared/state-views";
+import { sanitizeNextPath } from "@/lib/supabase-auth";
+import { Eye } from "lucide-react";
 
 function isPublicRoute(pathname: string): boolean {
   return pathname === "/login" || pathname.startsWith("/traceability/");
@@ -16,15 +18,16 @@ function isPublicRoute(pathname: string): boolean {
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { isHydrating, isAuthenticated } = useAuth();
+  const { isHydrating, isAuthenticated, isDemoMode } = useAuth();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const publicRoute = isPublicRoute(pathname);
 
   useEffect(() => {
-    if (!isHydrating && !isAuthenticated && !publicRoute) {
-      router.replace(`/login?next=${encodeURIComponent(pathname || "/dashboard")}`);
+    if (!isHydrating && isAuthenticated === false && !publicRoute) {
+      const target = sanitizeNextPath(pathname);
+      router.replace(`/login?next=${encodeURIComponent(target)}`);
     }
   }, [isAuthenticated, isHydrating, pathname, publicRoute, router]);
 
@@ -62,6 +65,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           )}
         >
           <Topbar onOpenMobileMenu={() => setMobileOpen(true)} />
+          {isDemoMode && (
+            <div
+              role="status"
+              className="border-b border-mustard/40 bg-mustard-soft/70 px-4 py-2 sm:px-6 text-xs text-charcoal no-print"
+            >
+              <div className="max-w-[1440px] mx-auto flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
+                <span className="flex items-center gap-2 font-medium">
+                  <Eye className="h-3.5 w-3.5 text-amber-muted shrink-0" />
+                  <span>
+                    <strong>DEMO MODE</strong> — Read-only preview using illustrative seeded records.
+                  </span>
+                </span>
+                <span className="text-[11px] text-muted-foreground">
+                  Modifications, deletions, uploads, and admin actions are enforced off by the backend.
+                </span>
+              </div>
+            </div>
+          )}
           <main className="flex-1 px-4 py-5 sm:px-6 sm:py-6 max-w-[1440px] w-full mx-auto">
             {children}
           </main>

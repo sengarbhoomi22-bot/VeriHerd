@@ -542,6 +542,7 @@ export interface CurrentUserResponse {
   language_pref: "en" | "hi" | "mr";
   practitioner_license_no: string | null;
   is_active: boolean;
+  is_demo?: boolean;
   created_at: string;
   farm_memberships: Array<FarmMembershipSummary>;
   cooperative_memberships: Array<CooperativeMembershipSummary>;

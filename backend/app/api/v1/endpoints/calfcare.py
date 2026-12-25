@@ -11,6 +11,8 @@ from app.core.dependencies import (
     get_current_user,
     get_db,
     get_request_id,
+    is_demo_user,
+    is_farm_in_demo_scope,
     require_farm_membership,
     require_platform_admin,
 )
@@ -266,9 +268,16 @@ def list_calf_adoptions(
     active_farms = identity_repo.list_active_farm_memberships_for_user(
         db, current_user.id
     )
-    farm_ids = {f.id for _, f in active_farms}
-    verified_ngo_ids = calf_repo.list_active_verified_ngo_ids_for_user(
-        db, current_user.id
+    demo = is_demo_user(current_user)
+    farm_ids = {
+        f.id
+        for _, f in active_farms
+        if not demo or is_farm_in_demo_scope(current_user, f.id)
+    }
+    verified_ngo_ids = (
+        set()
+        if demo
+        else calf_repo.list_active_verified_ngo_ids_for_user(db, current_user.id)
     )
     items, total = calf_repo.list_visible_adoptions(
         db,

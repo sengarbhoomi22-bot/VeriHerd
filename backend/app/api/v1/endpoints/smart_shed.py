@@ -25,7 +25,12 @@ from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
-from app.core.dependencies import get_current_user, get_db
+from app.core.dependencies import (
+    get_current_user,
+    get_db,
+    is_demo_user,
+    is_farm_in_demo_scope,
+)
 from app.models.identity import User
 from app.repositories import identity as identity_repo
 from app.schemas.smart_shed import (
@@ -585,7 +590,12 @@ def get_welfare_analytics_endpoint(
             memberships = identity_repo.list_active_farm_memberships_for_user(
                 db, current_user.id
             )
-            accessible_farm_ids = [farm.id for _, farm in memberships]
+            demo = is_demo_user(current_user)
+            accessible_farm_ids = [
+                farm.id
+                for _, farm in memberships
+                if not demo or is_farm_in_demo_scope(current_user, farm.id)
+            ]
 
         return manager.get_welfare_analytics(
             job_id=job_id,
