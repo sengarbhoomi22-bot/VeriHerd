@@ -1,0 +1,23 @@
+# Optional Phase 2 Smart Shed (CCTV detection & tracking) dependencies.
+# Install inside a Python 3.12 virtual environment ONLY when enabling the
+# recorded-video computer vision pipeline:
+#   pip install -r requirements.txt -r requirements-smart-shed.txt
+#
+# Notes:
+# - Core backend startup and health-check tests do NOT require these packages.
+# - `numpy` is capped below 2.3.0 for broad wheel compatibility with OpenCV,
+#   PyTorch, and Ultralytics on Python 3.12.
+# - `ultralytics` hard-depends on `opencv-python` (not `opencv-python-headless`),
+#   so we declare a single `opencv-python` package pinned below 4.12.0 to avoid
+#   two overlapping packages fighting over the `cv2` namespace.
+#   For headless Linux Docker images, you may swap `opencv-python` for
+#   `opencv-python-headless` after installing `ultralytics --no-deps`.
+# - For GPU acceleration, install the matching CUDA build of torch/torchvision
+#   from https://pytorch.org/get-started/locally/ before installing this file.
+
+numpy>=1.26.4,<2.3.0
+opencv-python>=4.10.0,<4.12.0
+torch>=2.5.0,<2.8.0
+torchvision>=0.20.0,<0.23.0
+ultralytics>=8.3.0,<8.4.0
+lap>=0.5.12,<0.6.0

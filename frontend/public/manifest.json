@@ -1,0 +1,9 @@
+{
+  "name": "VeriHerd – ReproCare 360",
+  "short_name": "VeriHerd",
+  "description": "Ethical dairy animal welfare, reproductive care, and milk batch traceability platform for Indian dairy cooperatives.",
+  "start_url": "/dashboard",
+  "display": "standalone",
+  "background_color": "#F7F6F0",
+  "theme_color": "#174B3B"
+}

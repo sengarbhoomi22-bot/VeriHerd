@@ -1,0 +1,450 @@
+"use client";
+
+import React, { useCallback, useEffect, useState } from "react";
+import { Building2, Plus, UserCheck, Save, UserPlus } from "lucide-react";
+import { toast } from "sonner";
+import { useAuth } from "@/contexts/auth-context";
+import { ApiError } from "@/lib/api-client";
+import { veriherdApi } from "@/services/veriherd-api";
+import type { FarmMembershipResponse, FarmResponse } from "@/types/api";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { ErrorState, PermissionNotice } from "@/components/shared/state-views";
+
+export default function SettingsPage() {
+  const {
+    user,
+    selectedFarmId,
+    selectedFarmRole,
+    isPlatformAdmin,
+    refreshMe,
+    selectFarm,
+  } = useAuth();
+
+  const [farm, setFarm] = useState<FarmResponse | null>(null);
+  const [memberships, setMemberships] = useState<FarmMembershipResponse[]>([]);
+  const [error, setError] = useState<string | null>(null);
+
+  // Create new farm
+  const [newFarmName, setNewFarmName] = useState("");
+  const [newFarmRegion, setNewFarmRegion] = useState("");
+  const [housingType, setHousingType] = useState<
+    "tied" | "loose" | "mixed" | "unknown"
+  >("loose");
+
+  // M-5: Edit selected farm (owner only)
+  const [editName, setEditName] = useState("");
+  const [editRegion, setEditRegion] = useState("");
+  const [editAddress, setEditAddress] = useState("");
+  const [editHousing, setEditHousing] = useState<
+    "tied" | "loose" | "mixed" | "unknown"
+  >("loose");
+
+  // M-5: Add farm membership (owner or platform_admin)
+  const [memberUserId, setMemberUserId] = useState("");
+  const [memberRole, setMemberRole] = useState<
+    "owner" | "farmer" | "veterinarian" | "inspector" | "viewer"
+  >("farmer");
+
+  const isOwner = selectedFarmRole === "owner";
+  const canManageMemberships = isOwner || isPlatformAdmin;
+
+  const loadFarmDetails = useCallback(
+    async (signal?: AbortSignal) => {
+      if (!selectedFarmId) {
+        setFarm(null);
+        setMemberships([]);
+        return;
+      }
+      setError(null);
+      try {
+        const f = await veriherdApi.farms.get(selectedFarmId, signal);
+        if (signal?.aborted) return;
+        setFarm(f);
+        setEditName(f.name);
+        setEditRegion(f.region ?? "");
+        setEditAddress(f.address_text ?? "");
+        setEditHousing(f.housing_type);
+        if (canManageMemberships) {
+          const m = await veriherdApi.farms.listMemberships(
+            selectedFarmId,
+            { limit: 50, offset: 0 },
+            signal
+          );
+          if (!signal?.aborted) setMemberships(m.items);
+        } else {
+          setMemberships([]);
+        }
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        setError(
+          err instanceof ApiError ? err.detail : "Failed to load farm settings."
+        );
+      }
+    },
+    [canManageMemberships, selectedFarmId]
+  );
+
+  useEffect(() => {
+    const ac = new AbortController();
+    void loadFarmDetails(ac.signal);
+    return () => ac.abort();
+  }, [loadFarmDetails]);
+
+  const handleCreateFarm = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newFarmName.trim()) return;
+    try {
+      const created = await veriherdApi.farms.create({
+        name: newFarmName.trim(),
+        region: newFarmRegion.trim() || null,
+        housing_type: housingType,
+      });
+      toast.success(`Farm "${created.name}" created`);
+      setNewFarmName("");
+      setNewFarmRegion("");
+      await refreshMe();
+      selectFarm(created.id);
+    } catch (err) {
+      toast.error(
+        err instanceof ApiError ? err.detail : "Failed to create farm."
+      );
+    }
+  };
+
+  const handleUpdateFarm = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedFarmId || !editName.trim()) return;
+    try {
+      await veriherdApi.farms.update(selectedFarmId, {
+        name: editName.trim(),
+        region: editRegion.trim() || null,
+        address_text: editAddress.trim() || null,
+        housing_type: editHousing,
+      });
+      toast.success("Farm profile updated");
+      await refreshMe();
+      await loadFarmDetails();
+    } catch (err) {
+      toast.error(
+        err instanceof ApiError ? err.detail : "Failed to update farm."
+      );
+    }
+  };
+
+  const handleAddMembership = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedFarmId || !memberUserId.trim()) return;
+    try {
+      await veriherdApi.farms.createMembership(selectedFarmId, {
+        user_id: memberUserId.trim(),
+        membership_role: memberRole,
+        status: "active",
+      });
+      toast.success("Farm membership created");
+      setMemberUserId("");
+      await loadFarmDetails();
+    } catch (err) {
+      toast.error(
+        err instanceof ApiError ? err.detail : "Failed to create membership."
+      );
+    }
+  };
+
+  const handleUpdateMembershipStatus = async (
+    m: FarmMembershipResponse,
+    newStatus: "active" | "suspended" | "revoked"
+  ) => {
+    if (!selectedFarmId) return;
+    try {
+      await veriherdApi.farms.updateMembership(selectedFarmId, m.id, {
+        status: newStatus,
+      });
+      toast.success(`Membership updated to ${newStatus}`);
+      await loadFarmDetails();
+    } catch (err) {
+      toast.error(
+        err instanceof ApiError ? err.detail : "Failed to update membership."
+      );
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      {error && (
+        <ErrorState message={error} onRetry={() => void loadFarmDetails()} />
+      )}
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <Card className="border-border bg-white">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm flex items-center gap-2">
+              <UserCheck className="h-4 w-4 text-forest" />
+              Authenticated User Profile
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="text-xs space-y-1.5">
+            <p>
+              <span className="text-muted-foreground">Name:</span>{" "}
+              {user?.full_name || "Not Recorded"}
+            </p>
+            <p>
+              <span className="text-muted-foreground">Email:</span>{" "}
+              {user?.email || "Not Recorded"}
+            </p>
+            <p>
+              <span className="text-muted-foreground">Platform Role:</span>{" "}
+              {user?.platform_role || "standard"}
+            </p>
+            <p className="font-mono text-[11px] text-muted-foreground">
+              User ID: {user?.id}
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card className="border-border bg-white">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm flex items-center gap-2">
+              <Plus className="h-4 w-4 text-forest" />
+              Register New Farm
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleCreateFarm} className="space-y-2.5 text-xs">
+              <div className="space-y-1">
+                <Label className="text-xs">Farm Name *</Label>
+                <Input
+                  required
+                  value={newFarmName}
+                  onChange={(e) => setNewFarmName(e.target.value)}
+                  placeholder="e.g. Nandini Dairy Farm"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <Input
+                  value={newFarmRegion}
+                  onChange={(e) => setNewFarmRegion(e.target.value)}
+                  placeholder="Region / District"
+                />
+                <Select
+                  value={housingType}
+                  onValueChange={(v) =>
+                    setHousingType(v as typeof housingType)
+                  }
+                >
+                  <SelectTrigger className="text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="loose">Loose Housing</SelectItem>
+                    <SelectItem value="tied">Tied</SelectItem>
+                    <SelectItem value="mixed">Mixed</SelectItem>
+                    <SelectItem value="unknown">Unknown</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <Button type="submit" size="sm" className="bg-forest text-white">
+                Create Farm
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+      </div>
+
+      {farm && (
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <Card className="border-border bg-white">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm flex items-center gap-2">
+                <Building2 className="h-4 w-4 text-forest" />
+                Selected Farm: {farm.name}
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3 text-xs">
+              {!isOwner ? (
+                <>
+                  <p className="text-muted-foreground">
+                    Region: {farm.region || "Not Recorded"} · Housing:{" "}
+                    {farm.housing_type} · Active:{" "}
+                    {farm.is_active ? "Yes" : "No"}
+                  </p>
+                  <PermissionNotice
+                    requiredRole="owner"
+                    currentRole={selectedFarmRole}
+                  />
+                </>
+              ) : (
+                <form onSubmit={handleUpdateFarm} className="space-y-2.5">
+                  <div className="space-y-1">
+                    <Label className="text-xs">Farm Name *</Label>
+                    <Input
+                      required
+                      value={editName}
+                      onChange={(e) => setEditName(e.target.value)}
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="space-y-1">
+                      <Label className="text-xs">Region</Label>
+                      <Input
+                        value={editRegion}
+                        onChange={(e) => setEditRegion(e.target.value)}
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-xs">Housing Type</Label>
+                      <Select
+                        value={editHousing}
+                        onValueChange={(v) =>
+                          setEditHousing(v as typeof editHousing)
+                        }
+                      >
+                        <SelectTrigger className="text-xs">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="loose">Loose Housing</SelectItem>
+                          <SelectItem value="tied">Tied</SelectItem>
+                          <SelectItem value="mixed">Mixed</SelectItem>
+                          <SelectItem value="unknown">Unknown</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs">Address</Label>
+                    <Input
+                      value={editAddress}
+                      onChange={(e) => setEditAddress(e.target.value)}
+                    />
+                  </div>
+                  <Button
+                    type="submit"
+                    size="sm"
+                    className="bg-forest text-white"
+                  >
+                    <Save className="h-3.5 w-3.5 mr-1.5" /> Save Farm Settings
+                  </Button>
+                </form>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card className="border-border bg-white">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm flex items-center gap-2">
+                <UserPlus className="h-4 w-4 text-forest" />
+                Farm Memberships ({memberships.length})
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3 text-xs">
+              {!canManageMemberships ? (
+                <PermissionNotice
+                  requiredRole="owner or platform_admin"
+                  currentRole={selectedFarmRole}
+                />
+              ) : (
+                <>
+                  <form
+                    onSubmit={handleAddMembership}
+                    className="space-y-2 border-b border-border pb-3"
+                  >
+                    <Input
+                      required
+                      value={memberUserId}
+                      onChange={(e) => setMemberUserId(e.target.value)}
+                      placeholder="User UUID"
+                      className="font-mono text-xs"
+                    />
+                    <div className="flex gap-2">
+                      <Select
+                        value={memberRole}
+                        onValueChange={(v) =>
+                          setMemberRole(v as typeof memberRole)
+                        }
+                      >
+                        <SelectTrigger className="text-xs">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="farmer">farmer</SelectItem>
+                          <SelectItem value="owner">owner</SelectItem>
+                          <SelectItem value="viewer">viewer</SelectItem>
+                          {isPlatformAdmin && (
+                            <>
+                              <SelectItem value="veterinarian">
+                                veterinarian
+                              </SelectItem>
+                              <SelectItem value="inspector">inspector</SelectItem>
+                            </>
+                          )}
+                        </SelectContent>
+                      </Select>
+                      <Button
+                        type="submit"
+                        size="sm"
+                        className="bg-forest text-white shrink-0"
+                      >
+                        Add Member
+                      </Button>
+                    </div>
+                  </form>
+
+                  <div className="space-y-1.5">
+                    {memberships.map((m) => (
+                      <div
+                        key={m.id}
+                        className="flex flex-wrap justify-between items-center gap-2 rounded border border-border px-3 py-1.5"
+                      >
+                        <span className="font-mono text-[11px]">
+                          {m.user_id}
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <Badge variant="outline">{m.membership_role}</Badge>
+                          <Badge variant="outline">{m.status}</Badge>
+                          {m.status === "active" ? (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="h-6 text-[10px] text-red-muted"
+                              onClick={() =>
+                                void handleUpdateMembershipStatus(m, "suspended")
+                              }
+                            >
+                              Suspend
+                            </Button>
+                          ) : (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="h-6 text-[10px]"
+                              onClick={() =>
+                                void handleUpdateMembershipStatus(m, "active")
+                              }
+                            >
+                              Activate
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      )}
+    </div>
+  );
+}
