@@ -2,6 +2,15 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { Download, FileBarChart2 } from "lucide-react";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 import { useAuth } from "@/contexts/auth-context";
 import { ApiError } from "@/lib/api-client";
 import { exportToCsv } from "@/lib/csv";
@@ -62,9 +71,68 @@ export default function ReportsPage() {
   if (!selectedFarmId) return <EmptyFarmState />;
   if (loading && animals.length === 0) return <LoadingState label="Generating farm reports from backend..." />;
 
+  const speciesCounts = Object.entries(
+    animals.reduce<Record<string, number>>((acc, a) => {
+      const k = `${a.species} (${a.sex})`;
+      acc[k] = (acc[k] ?? 0) + 1;
+      return acc;
+    }, {})
+  ).map(([label, count]) => ({ label, count }));
+
+  const caseStatusCounts = Object.entries(
+    cases.reduce<Record<string, number>>((acc, c) => {
+      acc[c.status] = (acc[c.status] ?? 0) + 1;
+      return acc;
+    }, {})
+  ).map(([label, count]) => ({ label, count }));
+
   return (
     <div className="space-y-4">
       {error && <ErrorState message={error} onRetry={() => void loadReports()} />}
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <Card className="border-border bg-white">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm">Herd Composition (Live Backend Counts)</CardTitle>
+          </CardHeader>
+          <CardContent className="h-56 text-xs">
+            {speciesCounts.length === 0 ? (
+              <p className="text-muted-foreground">No animal records available yet.</p>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={speciesCounts}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+                  <XAxis dataKey="label" tick={{ fontSize: 11 }} />
+                  <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
+                  <Tooltip />
+                  <Bar dataKey="count" fill="#2d6a4f" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card className="border-border bg-white">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm">Recovery Cases by Status</CardTitle>
+          </CardHeader>
+          <CardContent className="h-56 text-xs">
+            {caseStatusCounts.length === 0 ? (
+              <p className="text-muted-foreground">No recovery cases recorded yet.</p>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={caseStatusCounts}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+                  <XAxis dataKey="label" tick={{ fontSize: 11 }} />
+                  <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
+                  <Tooltip />
+                  <Bar dataKey="count" fill="#40916c" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            )}
+          </CardContent>
+        </Card>
+      </div>
 
       <Card className="border-border bg-white">
         <CardHeader className="pb-2">

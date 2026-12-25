@@ -36,6 +36,11 @@ class Settings(BaseSettings):
         JWT_JWKS_CACHE_SECONDS: TTL for cached JWKS key sets.
         JWT_JWKS_TIMEOUT_SECONDS: HTTP timeout for fetching JWKS keys.
         SUPABASE_STORAGE_BUCKET: Default Supabase Storage bucket name for documents/media.
+        DEMO_ENABLED: Enables dedicated read-only demo viewer mode.
+        DEMO_USER_AUTH_SUBJECT: Immutable Supabase Auth user UUID (`sub`) for demo mode.
+        DEMO_USER_EMAIL: Optional secondary email check for the demo viewer account.
+        DEMO_FARM_ID: Optional UUID pinning demo user access to a single farm.
+        DEMO_COOPERATIVE_ID: Optional UUID pinning demo user access to a single cooperative.
         SMART_SHED_ENABLED: Feature flag enabling the Phase 2 Smart Shed video pipeline.
         SMART_SHED_STORAGE_DIR: Local filesystem directory for uploaded videos and artifacts.
         SMART_SHED_MAX_UPLOAD_MB: Maximum allowed uploaded video size in megabytes.
@@ -117,6 +122,13 @@ class Settings(BaseSettings):
     JWT_JWKS_CACHE_SECONDS: int = Field(default=300, ge=0, le=3600)
     JWT_JWKS_TIMEOUT_SECONDS: float = Field(default=5.0, gt=0.0, le=30.0)
     SUPABASE_STORAGE_BUCKET: str = ""
+
+    # Read-only Demo Mode (disabled by default; uses existing viewer/coop_viewer roles)
+    DEMO_ENABLED: bool = False
+    DEMO_USER_AUTH_SUBJECT: str = ""
+    DEMO_USER_EMAIL: str = ""
+    DEMO_FARM_ID: str = ""
+    DEMO_COOPERATIVE_ID: str = ""
 
     # Phase 2 Smart Shed (recorded-video detection & tracking) configuration
     SMART_SHED_ENABLED: bool = False

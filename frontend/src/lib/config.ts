@@ -10,4 +10,6 @@ export const APP_CONFIG = {
   ).replace(/\/+$/, ""),
   supabaseUrl: (process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").replace(/\/+$/, ""),
   supabaseAnonKey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "",
+  demoEmail: process.env.NEXT_PUBLIC_DEMO_EMAIL ?? "",
+  demoPassword: process.env.NEXT_PUBLIC_DEMO_PASSWORD ?? "",
 } as const;

@@ -10,6 +10,8 @@ from app.core.dependencies import (
     get_current_user,
     get_db,
     get_request_id,
+    is_coop_in_demo_scope,
+    is_demo_user,
     require_cooperative_membership,
     require_platform_admin,
 )
@@ -69,13 +71,17 @@ def list_cooperatives(
     db: Session = Depends(get_db),
 ) -> CooperativeListResponse:
     """List active cooperatives visible to the caller (`platform_admin` sees all active)."""
+    demo = is_demo_user(current_user)
     items, total = identity_repo.list_accessible_cooperatives(
         db,
         current_user.id,
-        is_platform_admin=current_user.platform_role == "platform_admin",
+        is_platform_admin=False if demo else current_user.platform_role == "platform_admin",
         limit=limit,
         offset=offset,
     )
+    if demo:
+        items = [c for c in items if is_coop_in_demo_scope(current_user, c.id)]
+        total = len(items)
     return CooperativeListResponse(
         items=[CooperativeResponse.model_validate(c) for c in items],
         total=total,

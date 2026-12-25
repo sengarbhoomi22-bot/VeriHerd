@@ -66,6 +66,7 @@ class CurrentUserResponse(BaseModel):
     language_pref: Literal["en", "hi", "mr"]
     practitioner_license_no: str | None
     is_active: bool
+    is_demo: bool = False
     created_at: datetime
     farm_memberships: list[FarmMembershipSummary]
     cooperative_memberships: list[CooperativeMembershipSummary]

@@ -8,6 +8,10 @@ from app.core.dependencies import (
     get_current_user,
     get_db,
     get_request_id,
+    is_coop_in_demo_scope,
+    is_demo_claims,
+    is_demo_user,
+    is_farm_in_demo_scope,
 )
 from app.core.security import TokenClaims
 from app.models.identity import User
@@ -25,8 +29,17 @@ router = APIRouter(prefix="/auth", tags=["Authentication"])
 
 
 def _build_current_user_response(db: Session, user: User) -> CurrentUserResponse:
-    farm_rows = identity_repo.list_active_farm_memberships_for_user(db, user.id)
-    coop_rows = identity_repo.list_active_coop_memberships_for_user(db, user.id)
+    demo = is_demo_user(user)
+    farm_rows = [
+        (m, f)
+        for m, f in identity_repo.list_active_farm_memberships_for_user(db, user.id)
+        if not demo or is_farm_in_demo_scope(user, f.id)
+    ]
+    coop_rows = [
+        (m, c)
+        for m, c in identity_repo.list_active_coop_memberships_for_user(db, user.id)
+        if not demo or is_coop_in_demo_scope(user, c.id)
+    ]
 
     return CurrentUserResponse(
         id=user.id,
@@ -37,6 +50,7 @@ def _build_current_user_response(db: Session, user: User) -> CurrentUserResponse
         language_pref=user.language_pref,
         practitioner_license_no=user.practitioner_license_no,
         is_active=user.is_active,
+        is_demo=demo,
         created_at=user.created_at,
         farm_memberships=[
             FarmMembershipSummary(
@@ -102,6 +116,16 @@ def provision_current_user(
     request_id: str = Depends(get_request_id),
 ) -> CurrentUserResponse:
     """Idempotently provision a standard VeriHerd user from verified JWT claims."""
+    if is_demo_claims(claims):
+        existing = identity_repo.get_user_by_auth_subject(db, claims.sub)
+        if existing is None or not existing.is_active:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Demo account must be provisioned via the seed script.",
+            )
+        response.status_code = status.HTTP_200_OK
+        return _build_current_user_response(db, existing)
+
     try:
         user, created = auth_service.provision_user_from_claims(
             db,
