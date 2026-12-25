@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -15,25 +15,33 @@ import {
   FileBarChart2,
   Settings,
   LogOut,
-  PanelLeftClose,
-  PanelLeftOpen,
   X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/contexts/auth-context";
+import { FarmIdentityPlaceholder } from "@/components/shared/farm-identity-placeholder";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 
-const NAV_ITEMS = [
+interface NavItem {
+  label: string;
+  href: string;
+  icon: React.ComponentType<{ className?: string }>;
+}
+
+const DAILY_NAV_ITEMS: NavItem[] = [
   { label: "Today", href: "/dashboard", icon: CalendarCheck },
-  { label: "Animals", href: "/animals", icon: PawPrint },
   { label: "Welfare", href: "/welfare", icon: ShieldCheck },
   { label: "Breeding", href: "/reproductive-care", icon: HeartPulse },
-  { label: "Recovery", href: "/recovery", icon: Stethoscope },
   { label: "Calf Care", href: "/calfcare", icon: HeartHandshake },
+];
+
+const OPS_NAV_ITEMS: NavItem[] = [
+  { label: "Animals", href: "/animals", icon: PawPrint },
+  { label: "Recovery", href: "/recovery", icon: Stethoscope },
   { label: "Smart Shed", href: "/smart-shed", icon: Video },
   { label: "Traceability", href: "/traceability", icon: QrCode },
   { label: "Reports", href: "/reports", icon: FileBarChart2 },
@@ -41,19 +49,26 @@ const NAV_ITEMS = [
 
 interface SidebarProps {
   collapsed: boolean;
-  onToggleCollapse: () => void;
   mobileOpen: boolean;
   onCloseMobile: () => void;
 }
 
 export function Sidebar({
   collapsed,
-  onToggleCollapse,
   mobileOpen,
   onCloseMobile,
 }: SidebarProps) {
   const pathname = usePathname();
-  const { user, selectedFarmRole, signOut } = useAuth();
+  const { selectedFarmMembership, selectedFarmRole, signOut } = useAuth();
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onCloseMobile();
+    };
+    window.addEventListener("keydown", handleKey);
+    return () => window.removeEventListener("keydown", handleKey);
+  }, [mobileOpen, onCloseMobile]);
 
   const isActive = (href: string) =>
     pathname === href ||
@@ -63,22 +78,22 @@ export function Sidebar({
   const renderBrand = (isMobile = false) => (
     <div
       className={cn(
-        "flex h-14 items-center border-b border-white/10 px-4",
-        collapsed && !isMobile ? "justify-center px-2" : "justify-between"
+        "flex h-16 shrink-0 items-center border-b-2 border-ink bg-header text-surface",
+        collapsed && !isMobile ? "justify-center px-2" : "justify-between px-4"
       )}
     >
       <Link
         href="/dashboard"
-        className="flex items-center gap-2.5 overflow-hidden"
         onClick={isMobile ? onCloseMobile : undefined}
+        className="flex items-center gap-2.5 min-w-0 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-gold"
       >
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-white/12 ring-1 ring-white/20">
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-sm border-2 border-accent-gold bg-deep-green">
           <svg
             viewBox="0 0 24 24"
-            className="h-5 w-5 text-white"
+            className="h-5 w-5 text-accent-gold"
             fill="none"
             stroke="currentColor"
-            strokeWidth="1.9"
+            strokeWidth="2.1"
             strokeLinecap="round"
             strokeLinejoin="round"
             aria-hidden="true"
@@ -89,42 +104,40 @@ export function Sidebar({
         </div>
         {(!collapsed || isMobile) && (
           <div className="flex flex-col min-w-0">
-            <span className="text-[15px] font-semibold tracking-tight text-white leading-tight truncate">
+            <span className="font-display text-lg font-extrabold tracking-tight text-surface leading-none truncate">
               VeriHerd
             </span>
-            <span className="text-[10px] font-medium uppercase tracking-wider text-sage leading-tight truncate">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-[#DCE8D2] leading-tight mt-0.5 truncate">
               ReproCare 360
             </span>
           </div>
         )}
       </Link>
-      {isMobile ? (
+      {isMobile && (
         <button
           type="button"
           onClick={onCloseMobile}
-          className="rounded-md p-1 text-white/70 hover:bg-white/10 hover:text-white"
+          className="inline-flex h-10 w-10 items-center justify-center rounded-sm border-2 border-surface/65 bg-deep-green text-surface hover:bg-[#1E3D2A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-gold cursor-pointer"
           aria-label="Close navigation menu"
         >
-          <X className="h-5 w-5" />
+          <X className="h-5 w-5" aria-hidden="true" />
         </button>
-      ) : (
-        !collapsed && (
-          <button
-            type="button"
-            onClick={onToggleCollapse}
-            className="hidden lg:flex rounded-md p-1 text-white/70 hover:bg-white/10 hover:text-white transition-colors"
-            aria-label="Collapse sidebar"
-          >
-            <PanelLeftClose className="h-4 w-4" />
-          </button>
-        )
       )}
     </div>
   );
 
-  const renderNavLinks = (isMobile = false) => (
-    <nav className="flex-1 space-y-0.5 px-2.5 py-3 overflow-y-auto" aria-label="Main Navigation">
-      {NAV_ITEMS.map((item) => {
+  const renderGroup = (
+    label: string,
+    items: NavItem[],
+    isMobile: boolean
+  ) => (
+    <div className="space-y-1">
+      {(!collapsed || isMobile) && (
+        <p className="px-2.5 pb-1 text-[10px] font-bold uppercase tracking-widest text-ink/65">
+          {label}
+        </p>
+      )}
+      {items.map((item) => {
         const Icon = item.icon;
         const active = isActive(item.href);
 
@@ -133,21 +146,25 @@ export function Sidebar({
             key={item.href}
             href={item.href}
             onClick={isMobile ? onCloseMobile : undefined}
+            aria-current={active ? "page" : undefined}
             className={cn(
-              "group flex items-center gap-3 rounded-md px-3 py-2 text-[13px] font-medium transition-colors",
+              "group flex min-h-[44px] items-center gap-3 rounded-sm px-3 py-2 text-[14px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1 focus-visible:ring-offset-sidebar",
               active
-                ? "bg-white/15 text-white border-l-2 border-mustard"
-                : "text-white/75 hover:bg-white/8 hover:text-white",
+                ? "border-2 border-ink bg-accent-gold font-bold text-ink"
+                : "border-2 border-transparent font-semibold text-ink hover:border-ink/25 hover:bg-[#CCE0BE]",
               collapsed && !isMobile && "justify-center px-2"
             )}
           >
             <Icon
               className={cn(
                 "h-4 w-4 shrink-0",
-                active ? "text-white" : "text-sage group-hover:text-white"
+                active ? "text-ink" : "text-header"
               )}
+              aria-hidden="true"
             />
-            {(!collapsed || isMobile) && <span className="flex-1 truncate">{item.label}</span>}
+            {(!collapsed || isMobile) && (
+              <span className="flex-1 truncate">{item.label}</span>
+            )}
           </Link>
         );
 
@@ -161,80 +178,98 @@ export function Sidebar({
         }
         return linkEl;
       })}
-    </nav>
-  );
-
-  const renderFooter = (isMobile = false) => (
-    <div className="border-t border-white/10 p-2.5 space-y-1">
-      {collapsed && !isMobile && (
-        <button
-          type="button"
-          onClick={onToggleCollapse}
-          className="hidden lg:flex w-full items-center justify-center rounded-md p-2 text-white/70 hover:bg-white/10 hover:text-white transition-colors"
-          aria-label="Expand sidebar"
-        >
-          <PanelLeftOpen className="h-4 w-4" />
-        </button>
-      )}
-      <Link
-        href="/settings"
-        onClick={isMobile ? onCloseMobile : undefined}
-        className={cn(
-          "flex items-center gap-3 rounded-md px-3 py-2 text-[13px] font-medium transition-colors",
-          pathname === "/settings"
-            ? "bg-white/15 text-white"
-            : "text-white/75 hover:bg-white/8 hover:text-white",
-          collapsed && !isMobile && "justify-center px-2"
-        )}
-      >
-        <Settings className="h-4 w-4 shrink-0 text-sage" />
-        {(!collapsed || isMobile) && <span>Settings</span>}
-      </Link>
-
-      <button
-        type="button"
-        onClick={() => {
-          if (isMobile) onCloseMobile();
-          signOut();
-        }}
-        className={cn(
-          "flex w-full items-center gap-3 rounded-md px-3 py-2 text-[13px] font-medium text-white/70 hover:bg-white/8 hover:text-white transition-colors",
-          collapsed && !isMobile && "justify-center px-2"
-        )}
-      >
-        <LogOut className="h-4 w-4 shrink-0 text-sage/80" />
-        {(!collapsed || isMobile) && (
-          <span className="truncate">
-            Sign out {selectedFarmRole ? `(${selectedFarmRole})` : user?.full_name ? "" : ""}
-          </span>
-        )}
-      </button>
     </div>
   );
 
+  const renderContent = (isMobile = false) => (
+    <div className="flex flex-1 flex-col overflow-y-auto px-3 py-4 gap-5">
+      <nav className="space-y-5" aria-label="Main Navigation">
+        {renderGroup("Daily Care", DAILY_NAV_ITEMS, isMobile)}
+        <div className="border-t border-sidebar-border" />
+        {renderGroup("Operations", OPS_NAV_ITEMS, isMobile)}
+      </nav>
+
+      {(!collapsed || isMobile) && (
+        <div className="mt-auto pt-2">
+          <FarmIdentityPlaceholder
+            farmName={selectedFarmMembership?.farm_name}
+            roleLabel={selectedFarmRole}
+          />
+        </div>
+      )}
+    </div>
+  );
+
+  const renderFooter = (isMobile = false) => {
+    const settingsActive = pathname === "/settings";
+    return (
+      <div className="shrink-0 border-t-2 border-sidebar-border bg-[#D1E0C6] p-2.5 space-y-1">
+        <Link
+          href="/settings"
+          onClick={isMobile ? onCloseMobile : undefined}
+          aria-current={settingsActive ? "page" : undefined}
+          className={cn(
+            "flex min-h-[42px] items-center gap-3 rounded-sm px-3 py-2 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink",
+            settingsActive
+              ? "border-2 border-ink bg-accent-gold font-bold text-ink"
+              : "border-2 border-transparent font-semibold text-ink hover:border-ink/25 hover:bg-[#C3D6B4]",
+            collapsed && !isMobile && "justify-center px-2"
+          )}
+        >
+          <Settings className="h-4 w-4 shrink-0 text-header" aria-hidden="true" />
+          {(!collapsed || isMobile) && <span>Settings</span>}
+        </Link>
+
+        <button
+          type="button"
+          onClick={() => {
+            if (isMobile) onCloseMobile();
+            signOut();
+          }}
+          className={cn(
+            "flex min-h-[42px] w-full items-center gap-3 rounded-sm border-2 border-transparent px-3 py-2 text-[13px] font-semibold text-ink transition-colors hover:border-ink/25 hover:bg-[#C3D6B4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink cursor-pointer",
+            collapsed && !isMobile && "justify-center px-2"
+          )}
+        >
+          <LogOut className="h-4 w-4 shrink-0 text-urgent" aria-hidden="true" />
+          {(!collapsed || isMobile) && (
+            <span className="truncate">Sign out</span>
+          )}
+        </button>
+      </div>
+    );
+  };
+
   return (
     <>
+      {/* Desktop persistent collapsible sage-green sidebar */}
       <aside
         className={cn(
-          "hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:flex-col bg-deep-green text-white transition-[width] duration-200 ease-in-out no-print",
-          collapsed ? "lg:w-[68px]" : "lg:w-[240px]"
+          "hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:flex-col border-r-2 border-ink bg-sidebar text-ink transition-[width] duration-200 ease-in-out no-print",
+          collapsed ? "lg:w-[72px]" : "lg:w-[248px]"
         )}
       >
         {renderBrand(false)}
-        {renderNavLinks(false)}
+        {renderContent(false)}
         {renderFooter(false)}
       </aside>
 
+      {/* Mobile slide-over drawer */}
       {mobileOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden no-print">
+        <div
+          className="fixed inset-0 z-50 lg:hidden no-print"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Navigation menu"
+        >
           <div
-            className="fixed inset-0 bg-charcoal/50 backdrop-blur-[1px]"
+            className="fixed inset-0 bg-ink/50"
             onClick={onCloseMobile}
             aria-hidden="true"
           />
-          <aside className="fixed inset-y-0 left-0 flex w-[256px] flex-col bg-deep-green text-white shadow-xl">
+          <aside className="fixed inset-y-0 left-0 flex w-[272px] max-w-[85vw] flex-col border-r-2 border-ink bg-sidebar text-ink">
             {renderBrand(true)}
-            {renderNavLinks(true)}
+            {renderContent(true)}
             {renderFooter(true)}
           </aside>
         </div>
