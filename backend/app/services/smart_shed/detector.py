@@ -286,6 +286,22 @@ class UltralyticsYoloByteTrackEngine:
         iou = iou_threshold if iou_threshold is not None else self.iou_threshold
         imgsz = image_size if image_size is not None else self.image_size
 
+        # Guard against an empty cached `trackers` attribute left behind by any
+        # prior error or reset: Ultralytics `on_predict_start` returns early when
+        # `hasattr(predictor, "trackers") and persist=True`, which would crash
+        # with `IndexError: list index out of range` in `on_predict_postprocess_end`.
+        predictor = getattr(model, "predictor", None)
+        if predictor is not None and hasattr(predictor, "trackers") and not predictor.trackers:
+            try:
+                delattr(predictor, "trackers")
+            except Exception:
+                pass
+            if hasattr(predictor, "vid_path"):
+                try:
+                    delattr(predictor, "vid_path")
+                except Exception:
+                    pass
+
         try:
             results = model.track(
                 source=frame,
@@ -332,15 +348,16 @@ class UltralyticsYoloByteTrackEngine:
                         reset_fn()
                     except Exception as exc:
                         logger.warning("Tracker reset raised non-fatal error: %s", exc)
-        # Drop cached predictor trackers/callbacks reference so the next job
-        # initializes clean track IDs starting fresh without leaking state.
+        # Remove `trackers` and `vid_path` attributes rather than assigning `[]`/`None`:
+        # Ultralytics `on_predict_start` checks `if hasattr(predictor, "trackers") and persist: return`,
+        # so leaving an empty list causes `IndexError: list index out of range` on the next video job.
         if hasattr(predictor, "trackers"):
             try:
-                predictor.trackers = []
+                delattr(predictor, "trackers")
             except Exception:
                 pass
         if hasattr(predictor, "vid_path"):
             try:
-                predictor.vid_path = None
+                delattr(predictor, "vid_path")
             except Exception:
                 pass

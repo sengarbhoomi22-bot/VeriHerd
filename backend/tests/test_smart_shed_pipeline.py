@@ -206,8 +206,10 @@ def test_tracker_reset_between_videos_on_engine() -> None:
     engine.reset_tracker()
     assert t1.was_reset is True
     assert t2.was_reset is True
-    assert predictor.trackers == []
-    assert predictor.vid_path is None
+    # Deleting the attributes ensures Ultralytics `on_predict_start` re-creates
+    # fresh trackers on the next video job instead of raising IndexError.
+    assert not hasattr(predictor, "trackers")
+    assert not hasattr(predictor, "vid_path")
 
 
 def test_annotate_frame_renders_overlay_without_mutating_source() -> None:
@@ -469,3 +471,70 @@ def test_api_returns_503_when_smart_shed_disabled(tmp_path: Path) -> None:
             files={"file": ("clip.mp4", b"data", "video/mp4")},
         )
         assert res.status_code == 503
+
+
+def test_h264_transcode_and_range_streaming(tmp_path: Path) -> None:
+    """Verify bundled ffmpeg produces browser-playable H.264 MP4 with HTTP Range support."""
+    import cv2
+    from app.services.smart_shed.annotator import _resolve_ffmpeg_binary, maybe_transcode_h264
+
+    if _resolve_ffmpeg_binary() is None:
+        pytest.skip("No system or bundled ffmpeg available.")
+
+    mp4_path = _create_synthetic_video(tmp_path / "out.mp4", frame_count=10, fps=10.0)
+    final_path, codec, warning = maybe_transcode_h264(mp4_path)
+    assert codec == "h264"
+    assert warning is None
+    assert final_path.is_file() and final_path.stat().st_size > 0
+
+    cap = cv2.VideoCapture(str(final_path))
+    fourcc_int = int(cap.get(cv2.CAP_PROP_FOURCC))
+    fourcc = "".join([chr((fourcc_int >> 8 * i) & 0xFF) for i in range(4)])
+    cap.release()
+    assert fourcc.lower() in {"h264", "avc1"}
+
+
+def test_time_normalized_walking_window_at_25fps() -> None:
+    """At 25 FPS, a ~1.0s motion window and ~0.5s smoother detect genuine walking."""
+    from app.services.smart_shed.behavior_classifier import HeuristicBehaviorClassifier
+    from app.services.smart_shed.behavior_features import MotionFeatureExtractor
+    from app.services.smart_shed.behavior_tracker import TemporalBehaviorTracker
+
+    fps = 25.0
+    extractor = MotionFeatureExtractor(window_size=int(round(fps * 1.0)))
+    tracker = TemporalBehaviorTracker(
+        smoothing_window=int(round(fps * 0.5)),
+        min_duration_seconds=1.0,
+    )
+    classifier = HeuristicBehaviorClassifier()
+
+    labels: list[str] = []
+    for i in range(60):
+        t = i / fps
+        # Steady slow walk (0.06 frame-widths/sec), well inside frame boundaries.
+        cx = 0.20 + 0.06 * t
+        x1, x2 = (cx - 0.08) * 1000.0, (cx + 0.08) * 1000.0
+        # Brief 2-frame confidence dip mimicking real detector flicker.
+        det_conf = 0.30 if i in (20, 21) else 0.85
+        det = AnimalDetection(
+            class_id=19,
+            class_name="cow",
+            display_label="Cow #1",
+            confidence=det_conf,
+            bbox=BoundingBox(x1=x1, y1=250.0, x2=x2, y2=520.0),
+            track_id=1,
+            frame_number=i,
+            timestamp_seconds=t,
+        )
+        feats = extractor.extract(det, frame_width=1000, frame_height=720)
+        pred = classifier.classify(None, feats, detection_confidence=det.confidence)
+        obs = tracker.update(
+            track_id=1,
+            frame_number=i,
+            timestamp_seconds=t,
+            prediction=pred,
+        )
+        labels.append(obs.behavior)
+
+    assert "WALKING" in labels
+

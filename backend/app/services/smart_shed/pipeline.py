@@ -157,14 +157,24 @@ def run_video_processing_pipeline(
         water_zones = parse_zones_json(
             settings.SMART_SHED_WATER_ZONES, expected_type="water"
         )
+        # Time-normalize both feature extraction (~1.0s) and temporal smoothing (~0.5s)
+        # so 25-30 FPS clips do not lose genuine behaviour runs to 2-frame (0.08s) dips.
+        time_window_frames = max(
+            settings.SMART_SHED_BEHAVIOR_SMOOTHING_WINDOW,
+            min(60, int(round(output_fps * 1.0))),
+        )
+        smoothing_window_frames = max(
+            settings.SMART_SHED_BEHAVIOR_SMOOTHING_WINDOW,
+            min(30, int(round(output_fps * 0.5))),
+        )
         feature_extractor = MotionFeatureExtractor(
-            window_size=max(2, settings.SMART_SHED_BEHAVIOR_SMOOTHING_WINDOW),
+            window_size=max(2, time_window_frames),
             max_gap_seconds=settings.SMART_SHED_BEHAVIOR_MAX_GAP_SECONDS,
             feeding_zones=feeding_zones,
             water_zones=water_zones,
         )
         behavior_tracker = TemporalBehaviorTracker(
-            smoothing_window=settings.SMART_SHED_BEHAVIOR_SMOOTHING_WINDOW,
+            smoothing_window=smoothing_window_frames,
             min_duration_seconds=settings.SMART_SHED_BEHAVIOR_MIN_DURATION_SECONDS,
             max_gap_seconds=settings.SMART_SHED_BEHAVIOR_MAX_GAP_SECONDS,
         )

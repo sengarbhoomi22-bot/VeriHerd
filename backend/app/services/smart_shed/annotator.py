@@ -164,13 +164,30 @@ def annotate_frame(
     return canvas
 
 
-def maybe_transcode_h264(mp4v_path: Path) -> tuple[Path, str, str | None]:
-    """Attempt H.264 transcode via `ffmpeg` for native browser `<video>` playback.
+def _resolve_ffmpeg_binary() -> str | None:
+    """Locate system `ffmpeg` or fall back to the bundled `imageio-ffmpeg` binary."""
+    system_ffmpeg = shutil.which("ffmpeg")
+    if system_ffmpeg:
+        return system_ffmpeg
+    try:
+        import imageio_ffmpeg  # type: ignore[import-not-found]
 
-    Returns `(final_path, codec_label, warning_or_none)`. Falls back gracefully
-    to the OpenCV `mp4v` file when `ffmpeg` is not installed or fails.
+        bundled = imageio_ffmpeg.get_ffmpeg_exe()
+        if bundled and Path(bundled).is_file():
+            return bundled
+    except Exception as exc:
+        logger.debug("Bundled imageio-ffmpeg lookup failed: %s", exc)
+    return None
+
+
+def maybe_transcode_h264(mp4v_path: Path) -> tuple[Path, str, str | None]:
+    """Transcode OpenCV `mp4v` output to browser-compatible H.264 MP4 (`yuv420p`, faststart).
+
+    Returns `(final_path, codec_label, warning_or_none)`. Caps oversized 4K+ width
+    at 1920px (maintaining aspect ratio and even dimensions) for smooth browser
+    playback. Falls back gracefully to `mp4v` only if no `ffmpeg` binary exists.
     """
-    ffmpeg_bin = shutil.which("ffmpeg")
+    ffmpeg_bin = _resolve_ffmpeg_binary()
     if not ffmpeg_bin:
         return (
             mp4v_path,
@@ -185,12 +202,19 @@ def maybe_transcode_h264(mp4v_path: Path) -> tuple[Path, str, str | None]:
         "-y",
         "-i",
         str(mp4v_path),
+        "-vf",
+        "scale='min(1920,iw)':-2",
         "-c:v",
         "libx264",
+        "-preset",
+        "fast",
+        "-crf",
+        "23",
         "-pix_fmt",
         "yuv420p",
         "-movflags",
         "+faststart",
+        "-an",
         str(h264_path),
     ]
     try:
@@ -198,14 +222,14 @@ def maybe_transcode_h264(mp4v_path: Path) -> tuple[Path, str, str | None]:
             cmd,
             capture_output=True,
             text=True,
-            timeout=180,
+            timeout=300,
             check=False,
         )
         if proc.returncode == 0 and h264_path.is_file() and h264_path.stat().st_size > 0:
             mp4v_path.unlink(missing_ok=True)
             h264_path.replace(mp4v_path)
             return mp4v_path, "h264", None
-        logger.warning("ffmpeg transcode failed (code %s): %s", proc.returncode, proc.stderr)
+        logger.warning("ffmpeg transcode failed (code %s): %s", proc.returncode, proc.stderr[-500:])
     except Exception as exc:
         logger.warning("ffmpeg transcode skipped due to error: %s", exc)
 
