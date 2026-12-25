@@ -2,17 +2,28 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Plus, Search, ArrowUpDown, ExternalLink } from "lucide-react";
+import {
+  AlertCircle,
+  ArrowRight,
+  ArrowUpDown,
+  Check,
+  Minus,
+  Plus,
+  Search,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/auth-context";
 import { ApiError } from "@/lib/api-client";
 import { vatasaraApi } from "@/services/vatasara-api";
+import { formatShortDate } from "@/lib/today-tasks";
 import type { AnimalResponse } from "@/types/api";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { EmptyState } from "@/components/ui/empty-state";
 import {
   Dialog,
   DialogContent,
@@ -36,6 +47,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { AnimalIdBadge } from "@/components/shared/animal-id-badge";
+import { PageHeader } from "@/components/shared/page-header";
 import {
   EmptyFarmState,
   ErrorState,
@@ -43,8 +56,49 @@ import {
   PermissionNotice,
 } from "@/components/shared/state-views";
 
+function AnimalStatusBadge({ animal }: { animal: AnimalResponse }) {
+  if (animal.death_verification_status === "pending_vet_verification") {
+    return (
+      <Badge variant="danger">
+        <AlertCircle className="h-3 w-3" aria-hidden="true" />
+        Death pending vet
+      </Badge>
+    );
+  }
+  switch (animal.status) {
+    case "active":
+      return (
+        <Badge variant="success">
+          <Check className="h-3 w-3" aria-hidden="true" />
+          Active
+        </Badge>
+      );
+    case "deceased":
+      return (
+        <Badge variant="danger">
+          <AlertCircle className="h-3 w-3" aria-hidden="true" />
+          Deceased
+        </Badge>
+      );
+    default:
+      return (
+        <Badge variant="neutral" className="capitalize">
+          <Minus className="h-3 w-3" aria-hidden="true" />
+          {animal.status.replace(/_/g, " ")}
+        </Badge>
+      );
+  }
+}
+
+function badgeToneForAnimal(animal: AnimalResponse): "gold" | "urgent" | "neutral" {
+  if (animal.death_verification_status === "pending_vet_verification") {
+    return "urgent";
+  }
+  return animal.status === "active" ? "gold" : "neutral";
+}
+
 export default function AnimalsPage() {
-  const { selectedFarmId, selectedFarmRole } = useAuth();
+  const { selectedFarmId, selectedFarmMembership, selectedFarmRole } = useAuth();
   const [items, setItems] = useState<AnimalResponse[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -70,35 +124,42 @@ export default function AnimalsPage() {
   const canRegister =
     selectedFarmRole === "owner" || selectedFarmRole === "farmer";
 
-  const loadAnimals = useCallback(async (signal?: AbortSignal) => {
-    if (!selectedFarmId) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await vatasaraApi.animals.listForFarm(
-        selectedFarmId,
-        {
-          limit,
-          offset,
-          status: statusFilter === "all" ? undefined : statusFilter,
-          species: speciesFilter === "all" ? undefined : speciesFilter,
-        },
-        signal
-      );
-      if (signal?.aborted) return;
-      setItems(res.items);
-      setTotal(res.total);
-    } catch (err) {
-      if (err instanceof DOMException && err.name === "AbortError") return;
-      setError(err instanceof ApiError ? err.detail : "Failed to load animals.");
-    } finally {
-      if (!signal?.aborted) setLoading(false);
-    }
-  }, [offset, selectedFarmId, speciesFilter, statusFilter]);
-
+  // Clear previous farm rows immediately on farm switch so stale herd data never flashes.
   useEffect(() => {
+    setItems([]);
+    setTotal(0);
     setOffset(0);
+    setError(null);
   }, [selectedFarmId]);
+
+  const loadAnimals = useCallback(
+    async (signal?: AbortSignal) => {
+      if (!selectedFarmId) return;
+      setLoading(true);
+      setError(null);
+      try {
+        const res = await vatasaraApi.animals.listForFarm(
+          selectedFarmId,
+          {
+            limit,
+            offset,
+            status: statusFilter === "all" ? undefined : statusFilter,
+            species: speciesFilter === "all" ? undefined : speciesFilter,
+          },
+          signal
+        );
+        if (signal?.aborted) return;
+        setItems(res.items);
+        setTotal(res.total);
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        setError(err instanceof ApiError ? err.detail : "Failed to load animals.");
+      } finally {
+        if (!signal?.aborted) setLoading(false);
+      }
+    },
+    [offset, selectedFarmId, speciesFilter, statusFilter]
+  );
 
   useEffect(() => {
     const ac = new AbortController();
@@ -124,6 +185,28 @@ export default function AnimalsPage() {
     });
     return list;
   }, [items, searchQuery, sortAsc]);
+
+  const pageCounts = useMemo(() => {
+    return items.reduce(
+      (acc, a) => {
+        if (a.species === "cow") acc.cows += 1;
+        if (a.species === "buffalo") acc.buffaloes += 1;
+        if (a.status === "active") acc.active += 1;
+        return acc;
+      },
+      { cows: 0, buffaloes: 0, active: 0 }
+    );
+  }, [items]);
+
+  const hasActiveFilters =
+    statusFilter !== "all" || speciesFilter !== "all" || searchQuery.trim() !== "";
+
+  const resetFilters = () => {
+    setStatusFilter("all");
+    setSpeciesFilter("all");
+    setSearchQuery("");
+    setOffset(0);
+  };
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -157,160 +240,311 @@ export default function AnimalsPage() {
   if (!selectedFarmId) return <EmptyFarmState />;
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h2 className="text-base font-semibold text-charcoal">
-            Farm Herd Registry ({total})
-          </h2>
-          <p className="text-xs text-muted-foreground">
-            Registered cattle and buffalo scoped to your selected farm.
-          </p>
-        </div>
-        {canRegister ? (
-          <Button
-            size="sm"
-            className="bg-forest hover:bg-deep-green text-white"
-            onClick={() => setAddOpen(true)}
-          >
-            <Plus className="h-4 w-4 mr-1.5" />
-            Register Animal
-          </Button>
-        ) : (
-          <PermissionNotice requiredRole="owner or farmer" currentRole={selectedFarmRole} />
-        )}
-      </div>
+    <div className="space-y-5">
+      <PageHeader
+        title="Animals"
+        description={
+          selectedFarmMembership
+            ? `Registered cattle and buffalo for ${selectedFarmMembership.farm_name}.`
+            : "Registered cattle and buffalo scoped to your selected farm."
+        }
+        badge={
+          !error ? (
+            <Badge variant="gold" className="tabular-nums text-xs">
+              {total} total
+            </Badge>
+          ) : undefined
+        }
+        actions={
+          canRegister ? (
+            <Button size="touch" onClick={() => setAddOpen(true)}>
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              Register animal
+            </Button>
+          ) : undefined
+        }
+      />
 
-      <Card className="border-border bg-white">
-        <CardContent className="p-3 flex flex-col sm:flex-row gap-2.5">
-          <div className="relative flex-1">
-            <Search className="h-3.5 w-3.5 text-muted-foreground absolute left-2.5 top-2.5" />
+      {!canRegister && (
+        <PermissionNotice
+          requiredRole="owner or farmer"
+          currentRole={selectedFarmRole}
+        />
+      )}
+
+      {/* Compact real-count breakdown bar */}
+      {!error && items.length > 0 && (
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-sm border border-rule-strong bg-surface px-4 py-2.5 text-xs">
+          <span className="font-bold text-ink tabular-nums">
+            Showing {items.length} of {total}
+          </span>
+          <span className="text-muted-foreground tabular-nums">
+            Active on page: <strong className="text-ink">{pageCounts.active}</strong>
+          </span>
+          <span className="text-muted-foreground tabular-nums">
+            Cows: <strong className="text-ink">{pageCounts.cows}</strong>
+          </span>
+          <span className="text-muted-foreground tabular-nums">
+            Buffaloes: <strong className="text-ink">{pageCounts.buffaloes}</strong>
+          </span>
+        </div>
+      )}
+
+      {/* Filter Toolbar */}
+      <Card emphasis="default" className="bg-surface">
+        <CardContent className="p-3 sm:p-4 flex flex-col lg:flex-row gap-2.5">
+          <div className="relative flex-1 min-w-0">
+            <Search
+              className="h-4 w-4 text-muted-foreground absolute left-3 top-3"
+              aria-hidden="true"
+            />
             <Input
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search Pashu Aadhaar tag, name, breed..."
-              className="pl-8 h-8 text-xs"
+              placeholder="Search tag, name, or breed..."
+              aria-label="Search animals by tag, name, or breed"
+              className="pl-9"
             />
           </div>
-          <Select
-            value={speciesFilter}
-            onValueChange={(v) => {
-              setOffset(0);
-              setSpeciesFilter(v);
-            }}
-          >
-            <SelectTrigger className="h-8 w-full sm:w-36 text-xs">
-              <SelectValue placeholder="Species" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All species</SelectItem>
-              <SelectItem value="cow">Cow</SelectItem>
-              <SelectItem value="buffalo">Buffalo</SelectItem>
-            </SelectContent>
-          </Select>
-          <Select
-            value={statusFilter}
-            onValueChange={(v) => {
-              setOffset(0);
-              setStatusFilter(v);
-            }}
-          >
-            <SelectTrigger className="h-8 w-full sm:w-40 text-xs">
-              <SelectValue placeholder="Status" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All statuses</SelectItem>
-              <SelectItem value="active">Active</SelectItem>
-              <SelectItem value="transferred">Transferred</SelectItem>
-              <SelectItem value="sold">Sold</SelectItem>
-              <SelectItem value="deceased">Deceased</SelectItem>
-              <SelectItem value="inactive">Inactive</SelectItem>
-            </SelectContent>
-          </Select>
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-8 text-xs"
-            onClick={() => setSortAsc((s) => !s)}
-          >
-            <ArrowUpDown className="h-3.5 w-3.5 mr-1.5" />
-            Tag {sortAsc ? "A-Z" : "Z-A"}
-          </Button>
+
+          <div className="flex flex-wrap sm:flex-nowrap gap-2.5">
+            <Select
+              value={speciesFilter}
+              onValueChange={(v) => {
+                setOffset(0);
+                setSpeciesFilter(v);
+              }}
+            >
+              <SelectTrigger
+                className="w-full sm:w-40"
+                aria-label="Filter by species"
+              >
+                <SelectValue placeholder="Species" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All species</SelectItem>
+                <SelectItem value="cow">Cow</SelectItem>
+                <SelectItem value="buffalo">Buffalo</SelectItem>
+              </SelectContent>
+            </Select>
+
+            <Select
+              value={statusFilter}
+              onValueChange={(v) => {
+                setOffset(0);
+                setStatusFilter(v);
+              }}
+            >
+              <SelectTrigger
+                className="w-full sm:w-44"
+                aria-label="Filter by status"
+              >
+                <SelectValue placeholder="Status" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All statuses</SelectItem>
+                <SelectItem value="active">Active</SelectItem>
+                <SelectItem value="transferred">Transferred</SelectItem>
+                <SelectItem value="sold">Sold</SelectItem>
+                <SelectItem value="deceased">Deceased</SelectItem>
+                <SelectItem value="inactive">Inactive</SelectItem>
+              </SelectContent>
+            </Select>
+
+            <Button
+              variant="outline"
+              onClick={() => setSortAsc((s) => !s)}
+              className="shrink-0"
+              aria-label={`Sort by tag ${sortAsc ? "descending" : "ascending"}`}
+            >
+              <ArrowUpDown className="h-4 w-4" aria-hidden="true" />
+              Tag {sortAsc ? "A–Z" : "Z–A"}
+            </Button>
+
+            {hasActiveFilters && (
+              <Button variant="ghost" onClick={resetFilters} className="shrink-0">
+                <X className="h-4 w-4" aria-hidden="true" />
+                Clear
+              </Button>
+            )}
+          </div>
         </CardContent>
       </Card>
 
-      {error && <ErrorState message={error} onRetry={() => void loadAnimals()} />}
+      {error && (
+        <ErrorState
+          title="Unable to load farm animals"
+          message={error}
+          onRetry={() => void loadAnimals()}
+        />
+      )}
 
       {loading ? (
-        <LoadingState label="Loading farm animals..." />
-      ) : (
-        <Card className="border-border bg-white overflow-hidden">
-          <div className="overflow-x-auto">
+        <LoadingState label="Loading farm herd registry..." />
+      ) : !error && filteredItems.length === 0 ? (
+        <EmptyState
+          icon={Search}
+          title={hasActiveFilters ? "No matching animals" : "No animals registered yet"}
+          description={
+            hasActiveFilters
+              ? "Try clearing your search or changing the species/status filters."
+              : "Register the first cow or buffalo on this farm to begin tracking reproductive, recovery, and welfare records."
+          }
+          actionLabel={
+            hasActiveFilters
+              ? "Clear filters"
+              : canRegister
+              ? "Register animal"
+              : undefined
+          }
+          onAction={
+            hasActiveFilters
+              ? resetFilters
+              : canRegister
+              ? () => setAddOpen(true)
+              : undefined
+          }
+        />
+      ) : !error ? (
+        <Card emphasis="strong" className="bg-surface overflow-hidden">
+          {/* Desktop table view */}
+          <div className="hidden md:block">
             <Table>
               <TableHeader>
-                <TableRow className="bg-warm/60">
-                  <TableHead className="text-xs">Pashu Aadhaar Tag</TableHead>
-                  <TableHead className="text-xs">Display Name</TableHead>
-                  <TableHead className="text-xs">Species / Breed</TableHead>
-                  <TableHead className="text-xs">Sex</TableHead>
-                  <TableHead className="text-xs">Date of Birth</TableHead>
-                  <TableHead className="text-xs">Status</TableHead>
-                  <TableHead className="text-xs text-right">Profile</TableHead>
+                <TableRow className="hover:bg-transparent">
+                  <TableHead>Animal</TableHead>
+                  <TableHead>Pashu Aadhaar Tag</TableHead>
+                  <TableHead>Species &amp; Breed</TableHead>
+                  <TableHead>Sex</TableHead>
+                  <TableHead>Date of Birth</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead className="text-right">Action</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredItems.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={7} className="text-center text-xs text-muted-foreground py-8">
-                      No animals recorded matching the current filters.
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  filteredItems.map((animal) => (
+                {filteredItems.map((animal) => {
+                  const name =
+                    animal.display_name?.trim() ||
+                    animal.pashu_aadhaar_tag ||
+                    `Animal ${animal.id.slice(0, 8)}`;
+                  return (
                     <TableRow key={animal.id}>
-                      <TableCell className="font-mono text-xs font-medium">
-                        {animal.pashu_aadhaar_tag || "Not Recorded"}
+                      <TableCell>
+                        <div className="flex items-center gap-3 min-w-0">
+                          <AnimalIdBadge
+                            code={animal.pashu_aadhaar_tag ?? animal.id}
+                            fullTag={animal.pashu_aadhaar_tag ?? animal.id}
+                            tone={badgeToneForAnimal(animal)}
+                            size="sm"
+                            href={`/animals/${animal.id}`}
+                          />
+                          <Link
+                            href={`/animals/${animal.id}`}
+                            className="font-display text-[16px] font-bold text-ink hover:underline truncate"
+                          >
+                            {name}
+                          </Link>
+                        </div>
                       </TableCell>
-                      <TableCell className="text-xs">
-                        {animal.display_name || "Not Recorded"}
+                      <TableCell className="font-mono text-xs font-medium text-ink/90 whitespace-nowrap">
+                        {animal.pashu_aadhaar_tag || "Not recorded"}
                       </TableCell>
                       <TableCell className="text-xs capitalize">
-                        {animal.species}
-                        {animal.breed ? ` · ${animal.breed}` : ""}
+                        <span className="font-semibold text-ink">{animal.species}</span>
+                        <span className="text-muted-foreground">
+                          {animal.breed ? ` · ${animal.breed}` : " · Breed not recorded"}
+                        </span>
                       </TableCell>
-                      <TableCell className="text-xs capitalize">{animal.sex}</TableCell>
-                      <TableCell className="text-xs">
-                        {animal.dob || "Not Recorded"}
+                      <TableCell className="text-xs capitalize text-ink">
+                        {animal.sex}
+                      </TableCell>
+                      <TableCell className="text-xs tabular-nums text-ink whitespace-nowrap">
+                        {animal.dob ? formatShortDate(animal.dob) : "Not recorded"}
                         {animal.dob && animal.dob_is_estimated ? " (est.)" : ""}
                       </TableCell>
                       <TableCell>
-                        <Badge variant="outline" className="text-[11px] capitalize">
-                          {animal.status}
-                        </Badge>
+                        <AnimalStatusBadge animal={animal} />
                       </TableCell>
                       <TableCell className="text-right">
-                        <Button asChild size="sm" variant="ghost" className="h-7 text-xs text-forest">
+                        <Button asChild size="sm" variant="outline">
                           <Link href={`/animals/${animal.id}`}>
-                            Open <ExternalLink className="h-3 w-3 ml-1" />
+                            Open
+                            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                           </Link>
                         </Button>
                       </TableCell>
                     </TableRow>
-                  ))
-                )}
+                  );
+                })}
               </TableBody>
             </Table>
           </div>
+
+          {/* Mobile stacked card view */}
+          <ul className="divide-y divide-rule md:hidden" aria-label="Registered animals">
+            {filteredItems.map((animal) => {
+              const name =
+                animal.display_name?.trim() ||
+                animal.pashu_aadhaar_tag ||
+                `Animal ${animal.id.slice(0, 8)}`;
+              return (
+                <li key={animal.id} className="p-4 space-y-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-start gap-3 min-w-0">
+                      <AnimalIdBadge
+                        code={animal.pashu_aadhaar_tag ?? animal.id}
+                        fullTag={animal.pashu_aadhaar_tag ?? animal.id}
+                        tone={badgeToneForAnimal(animal)}
+                        size="md"
+                        href={`/animals/${animal.id}`}
+                      />
+                      <div className="min-w-0">
+                        <Link
+                          href={`/animals/${animal.id}`}
+                          className="font-display text-lg font-extrabold text-ink hover:underline block truncate"
+                        >
+                          {name}
+                        </Link>
+                        <p className="font-mono text-[11px] text-muted-foreground truncate">
+                          {animal.pashu_aadhaar_tag || "No tag recorded"}
+                        </p>
+                      </div>
+                    </div>
+                    <AnimalStatusBadge animal={animal} />
+                  </div>
+
+                  <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                    <span className="capitalize">
+                      <strong className="text-ink">{animal.species}</strong>
+                      {animal.breed ? ` · ${animal.breed}` : ""}
+                    </span>
+                    <span className="capitalize">{animal.sex}</span>
+                    <span className="tabular-nums">
+                      DOB: {animal.dob ? formatShortDate(animal.dob) : "Not recorded"}
+                      {animal.dob && animal.dob_is_estimated ? " (est.)" : ""}
+                    </span>
+                  </div>
+
+                  <Button asChild variant="outline" size="touch" className="w-full">
+                    <Link href={`/animals/${animal.id}`}>
+                      Open profile
+                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                    </Link>
+                  </Button>
+                </li>
+              );
+            })}
+          </ul>
+
           {total > limit && (
-            <div className="flex items-center justify-between border-t border-border px-4 py-2.5 text-xs text-muted-foreground">
-              <span>
-                Showing {offset + 1}–{Math.min(offset + limit, total)} of {total}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-t-2 border-rule bg-[#F3ECDF] px-4 py-3 text-xs text-ink">
+              <span className="font-semibold tabular-nums">
+                Showing {offset + 1}–{Math.min(offset + limit, total)} of {total} animals
               </span>
               <div className="flex gap-2">
                 <Button
                   size="sm"
                   variant="outline"
-                  className="h-7 text-xs"
                   disabled={offset === 0}
                   onClick={() => setOffset(Math.max(0, offset - limit))}
                 >
@@ -319,7 +553,6 @@ export default function AnimalsPage() {
                 <Button
                   size="sm"
                   variant="outline"
-                  className="h-7 text-xs"
                   disabled={offset + limit >= total}
                   onClick={() => setOffset(offset + limit)}
                 >
@@ -329,40 +562,43 @@ export default function AnimalsPage() {
             </div>
           )}
         </Card>
-      )}
+      ) : null}
 
       <Dialog open={addOpen} onOpenChange={setAddOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Register Animal</DialogTitle>
-            <DialogDescription className="text-xs">
-              Creates a farm-scoped animal record via POST /farms/{"{farm_id}"}/animals.
+            <DialogTitle>Register animal</DialogTitle>
+            <DialogDescription>
+              Adds a new cow or buffalo to the currently selected farm. Leave optional fields blank if not yet recorded.
             </DialogDescription>
           </DialogHeader>
-          <form onSubmit={handleRegister} className="space-y-3">
+          <form onSubmit={handleRegister} className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <Label htmlFor="tag">Pashu Aadhaar Tag</Label>
+                <Label htmlFor="tag">Pashu Aadhaar tag</Label>
                 <Input
                   id="tag"
                   value={tag}
                   onChange={(e) => setTag(e.target.value)}
-                  placeholder="Optional 12-digit tag"
+                  placeholder="Optional ear tag"
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="display_name">Display Name</Label>
+                <Label htmlFor="display_name">Animal name</Label>
                 <Input
                   id="display_name"
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
-                  placeholder="Optional"
+                  placeholder="Optional display name"
                 />
               </div>
               <div className="space-y-1.5">
-                <Label>Species *</Label>
-                <Select value={species} onValueChange={(v) => setSpecies(v as "cow" | "buffalo")}>
-                  <SelectTrigger>
+                <Label htmlFor="species-select">Species *</Label>
+                <Select
+                  value={species}
+                  onValueChange={(v) => setSpecies(v as "cow" | "buffalo")}
+                >
+                  <SelectTrigger id="species-select">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -372,9 +608,12 @@ export default function AnimalsPage() {
                 </Select>
               </div>
               <div className="space-y-1.5">
-                <Label>Sex *</Label>
-                <Select value={sex} onValueChange={(v) => setSex(v as "female" | "male" | "unknown")}>
-                  <SelectTrigger>
+                <Label htmlFor="sex-select">Sex *</Label>
+                <Select
+                  value={sex}
+                  onValueChange={(v) => setSex(v as "female" | "male" | "unknown")}
+                >
+                  <SelectTrigger id="sex-select">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -390,11 +629,11 @@ export default function AnimalsPage() {
                   id="breed"
                   value={breed}
                   onChange={(e) => setBreed(e.target.value)}
-                  placeholder="e.g. Gir / Murrah"
+                  placeholder="e.g. Gir, Murrah, Deoni"
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="dob">Date of Birth</Label>
+                <Label htmlFor="dob">Date of birth</Label>
                 <Input
                   id="dob"
                   type="date"
@@ -403,24 +642,27 @@ export default function AnimalsPage() {
                 />
               </div>
             </div>
-            <label className="flex items-center gap-2 text-xs text-muted-foreground">
+
+            <label className="flex items-center gap-2.5 text-xs font-medium text-ink cursor-pointer">
               <input
                 type="checkbox"
                 checked={dobEstimated}
                 onChange={(e) => setDobEstimated(e.target.checked)}
+                className="h-4 w-4 rounded-sm border-2 border-ink accent-header"
               />
               Date of birth is estimated
             </label>
+
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setAddOpen(false)}>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setAddOpen(false)}
+              >
                 Cancel
               </Button>
-              <Button
-                type="submit"
-                className="bg-forest hover:bg-deep-green text-white"
-                disabled={submitting}
-              >
-                {submitting ? "Registering..." : "Register Animal"}
+              <Button type="submit" disabled={submitting}>
+                {submitting ? "Registering..." : "Register animal"}
               </Button>
             </DialogFooter>
           </form>
