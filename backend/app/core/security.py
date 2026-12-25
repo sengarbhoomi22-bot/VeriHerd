@@ -78,6 +78,7 @@ class TokenClaims(BaseModel):
     exp: int
     iat: int | None = None
     email: str | None = None
+    full_name: str | None = None
     session_id: str | None = None
     supabase_role: str | None = None
 
@@ -311,6 +312,15 @@ def verify_access_token(
     session_id = payload.get("session_id")
     supabase_role = payload.get("role")
 
+    full_name: str | None = None
+    user_metadata = payload.get("user_metadata")
+    if isinstance(user_metadata, dict):
+        raw_name = user_metadata.get("full_name")
+        if isinstance(raw_name, str):
+            stripped_name = raw_name.strip()
+            if stripped_name:
+                full_name = stripped_name[:160]
+
     return TokenClaims(
         sub=subject,
         iss=str(payload["iss"]),
@@ -318,6 +328,7 @@ def verify_access_token(
         exp=int(exp),
         iat=int(iat) if iat is not None else None,
         email=email if isinstance(email, str) else None,
+        full_name=full_name,
         session_id=session_id if isinstance(session_id, str) else None,
         supabase_role=supabase_role if isinstance(supabase_role, str) else None,
     )
