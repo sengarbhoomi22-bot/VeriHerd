@@ -277,10 +277,23 @@ def auth_override():
     extracted from the mock token. The actual get_current_user dependency
     then resolves the user from the real PostgreSQL database, preserving
     all authorization, RBAC, and membership checks.
+
+    This also overrides get_db to use TEST_DATABASE_URL instead of
+    DATABASE_URL, ensuring test fixtures and HTTP requests use the same
+    disposable test database.
     """
     from app.core import dependencies
     from app.core.security import TokenClaims
+    from app.db.session import get_db
     from fastapi import Header, HTTPException, status
+
+    def override_get_db():
+        """Override get_db to use TEST_DATABASE_URL for HTTP requests."""
+        db = _session()
+        try:
+            yield db
+        finally:
+            db.close()
 
     def mock_get_current_claims(
         authorization: str | None = Header(default=None, alias="Authorization"),
@@ -307,14 +320,14 @@ def auth_override():
             iat=int(now.timestamp()),
         )
 
-    # Override get_current_claims dependency
-    # This preserves the entire authentication chain:
-    # get_current_claims -> get_current_user -> require_farm_membership
+    # Override both dependencies to use TEST_DATABASE_URL
+    main_app.dependency_overrides[get_db] = override_get_db
     main_app.dependency_overrides[dependencies.get_current_claims] = mock_get_current_claims
 
     yield
 
-    # Clean up override
+    # Clean up both overrides
+    main_app.dependency_overrides.pop(get_db, None)
     main_app.dependency_overrides.pop(dependencies.get_current_claims, None)
 
 
