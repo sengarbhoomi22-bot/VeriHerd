@@ -426,6 +426,14 @@ export interface TranslationKeys {
     failedToLoadMembers: string;
     loadingCalfcare: string;
     failedToLoadCalfcare: string;
+    registrationStatus: string;
+    listingStatus: string;
+    survivalCheckStatus: string;
+    verifyNgo: string;
+    ngoVerified: string;
+    failedToVerifyNgo: string;
+    verifiedNgoOrg: string;
+    regionNotRecorded: string;
   };
 
   // Animals

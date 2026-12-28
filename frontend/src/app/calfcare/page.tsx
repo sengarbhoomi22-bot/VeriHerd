@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { HeartHandshake, Building, CheckCircle2, Users } from "lucide-react";
 import { toast } from "sonner";
+import { useTranslations } from "@/i18n";
 import { useAuth } from "@/contexts/auth-context";
 import { ApiError } from "@/lib/api-client";
 import { vatasaraApi } from "@/services/vatasara-api";
@@ -43,6 +44,7 @@ import {
 
 export default function CalfCarePage() {
   const { selectedFarmId, selectedFarmRole, isPlatformAdmin } = useAuth();
+  const t = useTranslations();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [calves, setCalves] = useState<CalfResponse[]>([]);
@@ -136,7 +138,7 @@ export default function CalfCarePage() {
         setError(
           err instanceof ApiError
             ? err.detail
-            : "Failed to load Calf Care records."
+            : t.calfcare.failedToLoadCalfcare
         );
       } finally {
         if (!signal?.aborted) setLoading(false);
@@ -160,11 +162,11 @@ export default function CalfCarePage() {
         sex: calfSex,
         born_at: new Date(bornAt).toISOString(),
       });
-      toast.success("Calf registered");
+      toast.success(t.calfcare.calfRegistered);
       await loadCalfCare();
     } catch (err) {
       toast.error(
-        err instanceof ApiError ? err.detail : "Failed to register calf."
+        err instanceof ApiError ? err.detail : t.calfcare.failedToRegister
       );
     }
   };
@@ -172,10 +174,10 @@ export default function CalfCarePage() {
   const handleListAdoption = async (calfId: string) => {
     try {
       await vatasaraApi.calfcare.listCalfForAdoption(calfId, {});
-      toast.success("Calf listed for NGO adoption");
+      toast.success(t.calfcare.addedToQueue);
       await loadCalfCare();
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.detail : "Failed to list calf.");
+      toast.error(err instanceof ApiError ? err.detail : t.calfcare.failedToAddQueue);
     }
   };
 
@@ -188,13 +190,13 @@ export default function CalfCarePage() {
         version: claimTarget.version,
         transport_notes: claimNotes.trim() || null,
       });
-      toast.success("Adoption claimed by verified NGO");
+      toast.success(t.calfcare.adoptionClaimed);
       setClaimTarget(null);
       setClaimNotes("");
       await loadCalfCare();
     } catch (err) {
       toast.error(
-        err instanceof ApiError ? err.detail : "Failed to claim adoption."
+        err instanceof ApiError ? err.detail : t.calfcare.failedToClaim
       );
     }
   };
@@ -208,13 +210,13 @@ export default function CalfCarePage() {
         handover_at: new Date().toISOString(),
         transport_notes: handoverNotes.trim() || null,
       });
-      toast.success("Calf handover recorded");
+      toast.success(t.calfcare.handoverRecorded);
       setHandoverTarget(null);
       setHandoverNotes("");
       await loadCalfCare();
     } catch (err) {
       toast.error(
-        err instanceof ApiError ? err.detail : "Failed to record handover."
+        err instanceof ApiError ? err.detail : t.calfcare.failedToRecordHandover
       );
     }
   };
@@ -229,13 +231,13 @@ export default function CalfCarePage() {
         survival_checked_at: new Date().toISOString(),
         survival_notes: survivalNotes.trim() || null,
       });
-      toast.success("Survival check recorded");
+      toast.success(t.calfcare.survivalRecorded);
       setSurvivalTarget(null);
       setSurvivalNotes("");
       await loadCalfCare();
     } catch (err) {
       toast.error(
-        err instanceof ApiError ? err.detail : "Failed to record survival check."
+        err instanceof ApiError ? err.detail : t.calfcare.failedToRecordSurvival
       );
     }
   };
@@ -248,13 +250,13 @@ export default function CalfCarePage() {
         name: ngoName.trim(),
         region: ngoRegion.trim() || null,
       });
-      toast.success("NGO registered (pending platform_admin verification)");
+      toast.success(t.calfcare.ngoCreated);
       setNgoName("");
       setNgoRegion("");
       await loadCalfCare();
     } catch (err) {
       toast.error(
-        err instanceof ApiError ? err.detail : "Failed to register NGO."
+        err instanceof ApiError ? err.detail : t.calfcare.failedToCreateNgo
       );
     }
   };
@@ -264,10 +266,10 @@ export default function CalfCarePage() {
       await vatasaraApi.calfcare.verifyNgo(ngoId, {
         verification_status: "verified",
       });
-      toast.success("NGO verified");
+      toast.success(t.calfcare.ngoVerified);
       await loadCalfCare();
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.detail : "Failed to verify NGO.");
+      toast.error(err instanceof ApiError ? err.detail : t.calfcare.failedToVerifyNgo);
     }
   };
 
@@ -284,7 +286,7 @@ export default function CalfCarePage() {
       toast.error(
         err instanceof ApiError
           ? err.detail
-          : "Unable to load NGO memberships."
+          : t.calfcare.failedToLoadMembers
       );
     }
   };
@@ -297,19 +299,19 @@ export default function CalfCarePage() {
         user_id: memberUserId.trim(),
         membership_role: memberRole,
       });
-      toast.success("NGO membership added");
+      toast.success(t.calfcare.memberAdded);
       setMemberUserId("");
       await openNgoMembers(memberNgo);
     } catch (err) {
       toast.error(
-        err instanceof ApiError ? err.detail : "Failed to add NGO membership."
+        err instanceof ApiError ? err.detail : t.calfcare.failedToAddMember
       );
     }
   };
 
   if (!selectedFarmId) return <EmptyFarmState />;
   if (loading && calves.length === 0)
-    return <LoadingState label="Loading Calf Care & NGO workflows..." />;
+    return <LoadingState label={t.calfcare.loadingCalfcare} />;
 
   const verifiedNgos = ngos.filter((n) => n.verification_status === "verified");
 
@@ -321,12 +323,12 @@ export default function CalfCarePage() {
 
       <Tabs defaultValue="calves">
         <TabsList>
-          <TabsTrigger value="calves">Farm Calves ({calves.length})</TabsTrigger>
+          <TabsTrigger value="calves">{t.calfcare.myCalves} ({calves.length})</TabsTrigger>
           <TabsTrigger value="adoptions">
-            Adoptions ({adoptions.length})
+            {t.calfcare.adoptionQueue} ({adoptions.length})
           </TabsTrigger>
           <TabsTrigger value="ngos">
-            NGO Organizations ({ngos.length})
+            {t.calfcare.ngoDirectory} ({ngos.length})
           </TabsTrigger>
         </TabsList>
 
@@ -338,7 +340,7 @@ export default function CalfCarePage() {
             <CardHeader className="pb-2">
               <CardTitle className="text-sm flex items-center gap-2">
                 <HeartHandshake className="h-4 w-4 text-forest" />
-                Register Calf
+                {t.calfcare.registerCalf}
               </CardTitle>
             </CardHeader>
             <CardContent>
@@ -350,10 +352,10 @@ export default function CalfCarePage() {
               ) : (
                 <form onSubmit={handleRegisterCalf} className="space-y-2.5">
                   <div className="space-y-1">
-                    <Label className="text-xs">Mother Animal *</Label>
+                    <Label className="text-xs">{t.calfcare.motherAnimal}</Label>
                     <Select value={motherId} onValueChange={setMotherId}>
                       <SelectTrigger className="text-xs">
-                        <SelectValue placeholder="Select dam" />
+                        <SelectValue placeholder={t.calfcare.selectMother} />
                       </SelectTrigger>
                       <SelectContent>
                         {animals
@@ -369,7 +371,7 @@ export default function CalfCarePage() {
                     </Select>
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-xs">Sex *</Label>
+                    <Label className="text-xs">{t.calfcare.calfSex}</Label>
                     <Select
                       value={calfSex}
                       onValueChange={(v) => setCalfSex(v as typeof calfSex)}
@@ -378,14 +380,14 @@ export default function CalfCarePage() {
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="male">Male</SelectItem>
-                        <SelectItem value="female">Female</SelectItem>
-                        <SelectItem value="unknown">Unknown</SelectItem>
+                        <SelectItem value="male">{t.calfcare.male}</SelectItem>
+                        <SelectItem value="female">{t.calfcare.female}</SelectItem>
+                        <SelectItem value="unknown">{t.calfcare.unknown}</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-xs">Born At *</Label>
+                    <Label className="text-xs">{t.calfcare.bornAt}</Label>
                     <Input
                       type="datetime-local"
                       required
@@ -399,7 +401,7 @@ export default function CalfCarePage() {
                     className="w-full bg-forest text-white"
                     disabled={!motherId}
                   >
-                    Register Calf
+                    {t.calfcare.registerButton}
                   </Button>
                 </form>
               )}
@@ -408,12 +410,12 @@ export default function CalfCarePage() {
 
           <Card className="border-border bg-white lg:col-span-2">
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm">Registered Calves</CardTitle>
+              <CardTitle className="text-sm">{t.calfcare.registeredCalves}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-2">
               {calves.length === 0 ? (
                 <p className="text-xs text-muted-foreground">
-                  No calves recorded for this farm.
+                  {t.calfcare.noCalves}
                 </p>
               ) : (
                 calves.map((c) => (
@@ -423,11 +425,11 @@ export default function CalfCarePage() {
                   >
                     <div>
                       <p className="font-medium capitalize">
-                        {c.sex} calf · Born{" "}
+                        {c.sex === 'male' ? t.calfcare.male : c.sex === 'female' ? t.calfcare.female : t.calfcare.unknown} calf · {t.calfcare.born}{" "}
                         {new Date(c.born_at).toLocaleDateString()}
                       </p>
                       <p className="text-muted-foreground">
-                        Status: {c.registration_status.replace(/_/g, " ")}
+                        {t.calfcare.registrationStatus}: {c.registration_status.replace(/_/g, " ")}
                       </p>
                     </div>
                     {isOwner && c.registration_status === "registered" && (
@@ -437,7 +439,7 @@ export default function CalfCarePage() {
                         className="h-7 text-xs"
                         onClick={() => void handleListAdoption(c.id)}
                       >
-                        List for Adoption
+                        {t.calfcare.addToAdoptionQueue}
                       </Button>
                     )}
                   </div>
@@ -452,7 +454,7 @@ export default function CalfCarePage() {
             <CardContent className="p-4 space-y-2">
               {adoptions.length === 0 ? (
                 <p className="text-xs text-muted-foreground">
-                  No visible adoption records.
+                  {t.calfcare.noAdoptions}
                 </p>
               ) : (
                 adoptions.map((a) => (
@@ -462,14 +464,14 @@ export default function CalfCarePage() {
                   >
                     <div>
                       <p className="font-medium">
-                        Calf {a.calf_id.slice(0, 8)} · Listing:{" "}
+                        {t.calfcare.listedBy} {a.calf_id.slice(0, 8)} · {t.calfcare.adoptionListings}:{" "}
                         {a.listing_status.replace(/_/g, " ")}
                       </p>
                       <p className="text-muted-foreground">
-                        Survival check:{" "}
+                        {t.calfcare.survivalCheckStatus}:{" "}
                         {a.survival_check_status.replace(/_/g, " ")}
                         {a.claiming_ngo_id
-                          ? ` · NGO ${a.claiming_ngo_id.slice(0, 8)}`
+                          ? ` · ${t.calfcare.ngo} ${a.claiming_ngo_id.slice(0, 8)}`
                           : ""}
                       </p>
                     </div>
@@ -482,7 +484,7 @@ export default function CalfCarePage() {
                           className="h-7 text-xs"
                           onClick={() => setClaimTarget(a)}
                         >
-                          Claim (NGO)
+                          {t.calfcare.claim}
                         </Button>
                       )}
                       {a.listing_status === "claimed" && (
@@ -492,7 +494,7 @@ export default function CalfCarePage() {
                           className="h-7 text-xs"
                           onClick={() => setHandoverTarget(a)}
                         >
-                          Record Handover
+                          {t.calfcare.handover}
                         </Button>
                       )}
                       {a.listing_status === "handover_completed" && (
@@ -502,7 +504,7 @@ export default function CalfCarePage() {
                           className="h-7 text-xs"
                           onClick={() => setSurvivalTarget(a)}
                         >
-                          Record Survival Check
+                          {t.calfcare.survival}
                         </Button>
                       )}
                     </div>
@@ -521,7 +523,7 @@ export default function CalfCarePage() {
             <CardHeader className="pb-2">
               <CardTitle className="text-sm flex items-center gap-2">
                 <Building className="h-4 w-4 text-forest" />
-                Register NGO Organization
+                {t.calfcare.registerNgo}
               </CardTitle>
             </CardHeader>
             <CardContent>
@@ -530,13 +532,13 @@ export default function CalfCarePage() {
                   required
                   value={ngoName}
                   onChange={(e) => setNgoName(e.target.value)}
-                  placeholder="NGO name"
+                  placeholder={t.calfcare.ngoOrgName}
                   className="text-xs"
                 />
                 <Input
                   value={ngoRegion}
                   onChange={(e) => setNgoRegion(e.target.value)}
-                  placeholder="Region / District"
+                  placeholder={t.calfcare.region}
                   className="text-xs"
                 />
                 <Button
@@ -544,7 +546,7 @@ export default function CalfCarePage() {
                   size="sm"
                   className="w-full bg-forest text-white"
                 >
-                  Register NGO
+                  {t.calfcare.registerNgoButton}
                 </Button>
               </form>
             </CardContent>
@@ -552,7 +554,7 @@ export default function CalfCarePage() {
 
           <Card className="border-border bg-white lg:col-span-2">
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm">Registered NGOs</CardTitle>
+              <CardTitle className="text-sm">{t.calfcare.ngoOrganizations}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-2">
               {ngos.map((n) => (
@@ -563,7 +565,7 @@ export default function CalfCarePage() {
                   <div>
                     <p className="font-medium">{n.name}</p>
                     <p className="text-muted-foreground">
-                      {n.region || "Region not recorded"}
+                      {n.region || t.calfcare.regionNotRecorded}
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
@@ -575,7 +577,7 @@ export default function CalfCarePage() {
                       onClick={() => void openNgoMembers(n)}
                     >
                       <Users className="h-3.5 w-3.5 mr-1" />
-                      Members
+                      {t.calfcare.viewMembers}
                     </Button>
                     {isPlatformAdmin && n.verification_status === "pending" && (
                       <Button
@@ -585,7 +587,7 @@ export default function CalfCarePage() {
                         onClick={() => void handleVerifyNgo(n.id)}
                       >
                         <CheckCircle2 className="h-3.5 w-3.5 mr-1 text-forest" />{" "}
-                        Verify
+                        {t.calfcare.verifyNgo}
                       </Button>
                     )}
                   </div>
@@ -605,14 +607,14 @@ export default function CalfCarePage() {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Claim Calf Adoption (Verified NGO)</DialogTitle>
+            <DialogTitle>{t.calfcare.claimAdoption}</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleClaimAdoption} className="space-y-3">
             <div className="space-y-1.5">
-              <Label>Verified NGO Organization *</Label>
+              <Label>{t.calfcare.verifiedNgoOrg}</Label>
               <Select value={claimNgoId} onValueChange={setClaimNgoId}>
                 <SelectTrigger className="text-xs">
-                  <SelectValue placeholder="Select verified NGO" />
+                  <SelectValue placeholder={t.calfcare.selectNgo} />
                 </SelectTrigger>
                 <SelectContent>
                   {verifiedNgos.map((n) => (
@@ -624,7 +626,7 @@ export default function CalfCarePage() {
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label>Transport Notes</Label>
+              <Label>{t.calfcare.notes}</Label>
               <Textarea
                 value={claimNotes}
                 onChange={(e) => setClaimNotes(e.target.value)}
@@ -637,14 +639,14 @@ export default function CalfCarePage() {
                 variant="outline"
                 onClick={() => setClaimTarget(null)}
               >
-                Cancel
+                {t.calfcare.cancel}
               </Button>
               <Button
                 type="submit"
                 className="bg-forest text-white"
                 disabled={!claimNgoId}
               >
-                Claim Adoption
+                {t.calfcare.confirmClaim}
               </Button>
             </DialogFooter>
           </form>
@@ -660,11 +662,11 @@ export default function CalfCarePage() {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Record Calf Handover</DialogTitle>
+            <DialogTitle>{t.calfcare.recordHandover}</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleRecordHandover} className="space-y-3">
             <div className="space-y-1.5">
-              <Label>Handover / Transport Notes</Label>
+              <Label>{t.calfcare.handoverNotes}</Label>
               <Textarea
                 value={handoverNotes}
                 onChange={(e) => setHandoverNotes(e.target.value)}
@@ -677,10 +679,10 @@ export default function CalfCarePage() {
                 variant="outline"
                 onClick={() => setHandoverTarget(null)}
               >
-                Cancel
+                {t.calfcare.cancel}
               </Button>
               <Button type="submit" className="bg-forest text-white">
-                Confirm Handover
+                {t.calfcare.confirmHandover}
               </Button>
             </DialogFooter>
           </form>
@@ -696,11 +698,11 @@ export default function CalfCarePage() {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Record Calf Survival Check</DialogTitle>
+            <DialogTitle>{t.calfcare.recordSurvival}</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleRecordSurvival} className="space-y-3">
             <div className="space-y-1.5">
-              <Label>Survival Status *</Label>
+              <Label>{t.calfcare.survivalStatus}</Label>
               <Select
                 value={survivalStatus}
                 onValueChange={(v) =>
@@ -712,17 +714,17 @@ export default function CalfCarePage() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="confirmed_alive">
-                    Confirmed Alive
+                    {t.calfcare.confirmedAlive}
                   </SelectItem>
-                  <SelectItem value="not_verified">Not Verified</SelectItem>
+                  <SelectItem value="not_verified">{t.calfcare.notVerified}</SelectItem>
                   <SelectItem value="concern_flagged">
-                    Concern Flagged
+                    {t.calfcare.concernFlagged}
                   </SelectItem>
                 </SelectContent>
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label>Survival Notes</Label>
+              <Label>{t.calfcare.survivalNotes}</Label>
               <Textarea
                 value={survivalNotes}
                 onChange={(e) => setSurvivalNotes(e.target.value)}
@@ -735,10 +737,10 @@ export default function CalfCarePage() {
                 variant="outline"
                 onClick={() => setSurvivalTarget(null)}
               >
-                Cancel
+                {t.calfcare.cancel}
               </Button>
               <Button type="submit" className="bg-forest text-white">
-                Save Survival Check
+                {t.calfcare.confirmSurvival}
               </Button>
             </DialogFooter>
           </form>
@@ -754,7 +756,7 @@ export default function CalfCarePage() {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>NGO Memberships — {memberNgo?.name}</DialogTitle>
+            <DialogTitle>{t.calfcare.ngoMembers} — {memberNgo?.name}</DialogTitle>
           </DialogHeader>
           <div className="space-y-3 text-xs">
             <form onSubmit={handleAddNgoMember} className="space-y-2 border-b border-border pb-3">
@@ -762,7 +764,7 @@ export default function CalfCarePage() {
                 required
                 value={memberUserId}
                 onChange={(e) => setMemberUserId(e.target.value)}
-                placeholder="User UUID"
+                placeholder={t.calfcare.userId}
                 className="text-xs font-mono"
               />
               <div className="flex gap-2">
@@ -774,18 +776,18 @@ export default function CalfCarePage() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="ngo_staff">ngo_staff</SelectItem>
-                    <SelectItem value="ngo_admin">ngo_admin</SelectItem>
+                    <SelectItem value="ngo_staff">{t.calfcare.ngoStaff}</SelectItem>
+                    <SelectItem value="ngo_admin">{t.calfcare.ngoAdmin}</SelectItem>
                   </SelectContent>
                 </Select>
                 <Button type="submit" size="sm" className="bg-forest text-white">
-                  Add Member
+                  {t.calfcare.addButton}
                 </Button>
               </div>
             </form>
             {ngoMembers.length === 0 ? (
               <p className="text-muted-foreground">
-                No memberships visible (requires ngo_admin/member or platform_admin).
+                {t.calfcare.noMembers}
               </p>
             ) : (
               ngoMembers.map((m) => (
