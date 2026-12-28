@@ -20,8 +20,11 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { ErrorState, PermissionNotice } from "@/components/shared/state-views";
+import { formatNumber, useLanguage, useTranslations } from "@/i18n";
 
 export default function SettingsPage() {
+  const t = useTranslations();
+  const { language } = useLanguage();
   const {
     user,
     selectedFarmId,
@@ -34,7 +37,62 @@ export default function SettingsPage() {
 
   const [farm, setFarm] = useState<FarmResponse | null>(null);
   const [memberships, setMemberships] = useState<FarmMembershipResponse[]>([]);
-  const [error, setError] = useState<string | null>(null);
+  const [apiErrorDetail, setApiErrorDetail] = useState<string | null>(null);
+  const [hasLoadError, setHasLoadError] = useState(false);
+
+  const error =
+    apiErrorDetail ?? (hasLoadError ? t.settings.failedToLoadSettings : null);
+
+  const formatHousingType = (value: "tied" | "loose" | "mixed" | "unknown") => {
+    switch (value) {
+      case "loose":
+        return t.settings.housingLoose;
+      case "tied":
+        return t.settings.housingTied;
+      case "mixed":
+        return t.settings.housingMixed;
+      case "unknown":
+        return t.settings.housingUnknown;
+      default:
+        return value;
+    }
+  };
+
+  const formatRole = (role: string | null | undefined) => {
+    switch (role) {
+      case "owner":
+        return t.settings.roleOwner;
+      case "farmer":
+        return t.settings.roleFarmer;
+      case "veterinarian":
+        return t.settings.roleVeterinarian;
+      case "inspector":
+        return t.settings.roleInspector;
+      case "viewer":
+        return t.settings.roleViewer;
+      case "standard":
+        return t.settings.roleStandard;
+      case "platform_admin":
+        return t.settings.rolePlatformAdmin;
+      default:
+        return role ?? null;
+    }
+  };
+
+  const formatMembershipStatus = (
+    status: FarmMembershipResponse["status"] | "active" | "suspended" | "revoked"
+  ) => {
+    switch (status) {
+      case "active":
+        return t.settings.statusActive;
+      case "suspended":
+        return t.settings.statusSuspended;
+      case "revoked":
+        return t.settings.statusRevoked;
+      default:
+        return status;
+    }
+  };
 
   // Create new farm
   const [newFarmName, setNewFarmName] = useState("");
@@ -67,7 +125,8 @@ export default function SettingsPage() {
         setMemberships([]);
         return;
       }
-      setError(null);
+      setApiErrorDetail(null);
+      setHasLoadError(false);
       try {
         const f = await vatasaraApi.farms.get(selectedFarmId, signal);
         if (signal?.aborted) return;
@@ -88,9 +147,11 @@ export default function SettingsPage() {
         }
       } catch (err) {
         if (err instanceof DOMException && err.name === "AbortError") return;
-        setError(
-          err instanceof ApiError ? err.detail : "Failed to load farm settings."
-        );
+        if (err instanceof ApiError) {
+          setApiErrorDetail(err.detail);
+        } else {
+          setHasLoadError(true);
+        }
       }
     },
     [canManageMemberships, selectedFarmId]
@@ -111,14 +172,16 @@ export default function SettingsPage() {
         region: newFarmRegion.trim() || null,
         housing_type: housingType,
       });
-      toast.success(`Farm "${created.name}" created`);
+      toast.success(
+        `${t.settings.farmCreatedPrefix} "${created.name}" ${t.settings.farmCreatedSuffix}`
+      );
       setNewFarmName("");
       setNewFarmRegion("");
       await refreshMe();
       selectFarm(created.id);
     } catch (err) {
       toast.error(
-        err instanceof ApiError ? err.detail : "Failed to create farm."
+        err instanceof ApiError ? err.detail : t.settings.failedToCreateFarm
       );
     }
   };
@@ -133,12 +196,12 @@ export default function SettingsPage() {
         address_text: editAddress.trim() || null,
         housing_type: editHousing,
       });
-      toast.success("Farm profile updated");
+      toast.success(t.settings.farmUpdatedSuccess);
       await refreshMe();
       await loadFarmDetails();
     } catch (err) {
       toast.error(
-        err instanceof ApiError ? err.detail : "Failed to update farm."
+        err instanceof ApiError ? err.detail : t.settings.failedToUpdateFarm
       );
     }
   };
@@ -152,12 +215,14 @@ export default function SettingsPage() {
         membership_role: memberRole,
         status: "active",
       });
-      toast.success("Farm membership created");
+      toast.success(t.settings.membershipCreatedSuccess);
       setMemberUserId("");
       await loadFarmDetails();
     } catch (err) {
       toast.error(
-        err instanceof ApiError ? err.detail : "Failed to create membership."
+        err instanceof ApiError
+          ? err.detail
+          : t.settings.failedToCreateMembership
       );
     }
   };
@@ -171,11 +236,15 @@ export default function SettingsPage() {
       await vatasaraApi.farms.updateMembership(selectedFarmId, m.id, {
         status: newStatus,
       });
-      toast.success(`Membership updated to ${newStatus}`);
+      toast.success(
+        `${t.settings.membershipUpdatedPrefix} ${formatMembershipStatus(newStatus)}`
+      );
       await loadFarmDetails();
     } catch (err) {
       toast.error(
-        err instanceof ApiError ? err.detail : "Failed to update membership."
+        err instanceof ApiError
+          ? err.detail
+          : t.settings.failedToUpdateMembership
       );
     }
   };
@@ -190,25 +259,27 @@ export default function SettingsPage() {
         <Card className="border-border bg-white">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm flex items-center gap-2">
-              <UserCheck className="h-4 w-4 text-forest" />
-              Authenticated User Profile
+              <UserCheck className="h-4 w-4 text-forest" aria-hidden="true" />
+              {t.settings.userProfileTitle}
             </CardTitle>
           </CardHeader>
           <CardContent className="text-xs space-y-1.5">
             <p>
-              <span className="text-muted-foreground">Name:</span>{" "}
-              {user?.full_name || "Not Recorded"}
+              <span className="text-muted-foreground">{t.settings.nameLabel}</span>{" "}
+              {user?.full_name || t.settings.notRecorded}
             </p>
             <p>
-              <span className="text-muted-foreground">Email:</span>{" "}
-              {user?.email || "Not Recorded"}
+              <span className="text-muted-foreground">{t.settings.emailLabel}</span>{" "}
+              {user?.email || t.settings.notRecorded}
             </p>
             <p>
-              <span className="text-muted-foreground">Platform Role:</span>{" "}
-              {user?.platform_role || "standard"}
+              <span className="text-muted-foreground">
+                {t.settings.platformRoleLabel}
+              </span>{" "}
+              {formatRole(user?.platform_role || "standard")}
             </p>
             <p className="font-mono text-[11px] text-muted-foreground">
-              User ID: {user?.id}
+              {t.settings.userIdLabel} {user?.id}
             </p>
           </CardContent>
         </Card>
@@ -216,32 +287,32 @@ export default function SettingsPage() {
         <Card className="border-border bg-white">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm flex items-center gap-2">
-              <Plus className="h-4 w-4 text-forest" />
-              Register New Farm
+              <Plus className="h-4 w-4 text-forest" aria-hidden="true" />
+              {t.settings.registerFarmTitle}
             </CardTitle>
           </CardHeader>
           <CardContent>
             {isDemoMode ? (
               <PermissionNotice
-                requiredRole="non-demo account (demo mode is read-only)"
-                currentRole={selectedFarmRole}
+                requiredRole={t.settings.demoModeRequiredRole}
+                currentRole={formatRole(selectedFarmRole)}
               />
             ) : (
             <form onSubmit={handleCreateFarm} className="space-y-2.5 text-xs">
               <div className="space-y-1">
-                <Label className="text-xs">Farm Name *</Label>
+                <Label className="text-xs">{t.settings.farmNameLabel}</Label>
                 <Input
                   required
                   value={newFarmName}
                   onChange={(e) => setNewFarmName(e.target.value)}
-                  placeholder="e.g. Nandini Dairy Farm"
+                  placeholder={t.settings.farmNamePlaceholder}
                 />
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <Input
                   value={newFarmRegion}
                   onChange={(e) => setNewFarmRegion(e.target.value)}
-                  placeholder="Region / District"
+                  placeholder={t.settings.regionDistrictPlaceholder}
                 />
                 <Select
                   value={housingType}
@@ -253,15 +324,15 @@ export default function SettingsPage() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="loose">Loose Housing</SelectItem>
-                    <SelectItem value="tied">Tied</SelectItem>
-                    <SelectItem value="mixed">Mixed</SelectItem>
-                    <SelectItem value="unknown">Unknown</SelectItem>
+                    <SelectItem value="loose">{t.settings.housingLoose}</SelectItem>
+                    <SelectItem value="tied">{t.settings.housingTied}</SelectItem>
+                    <SelectItem value="mixed">{t.settings.housingMixed}</SelectItem>
+                    <SelectItem value="unknown">{t.settings.housingUnknown}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
               <Button type="submit" size="sm" className="bg-forest text-white">
-                Create Farm
+                {t.settings.createFarmButton}
               </Button>
             </form>
             )}
@@ -274,27 +345,28 @@ export default function SettingsPage() {
           <Card className="border-border bg-white">
             <CardHeader className="pb-2">
               <CardTitle className="text-sm flex items-center gap-2">
-                <Building2 className="h-4 w-4 text-forest" />
-                Selected Farm: {farm.name}
+                <Building2 className="h-4 w-4 text-forest" aria-hidden="true" />
+                {t.settings.selectedFarmLabel} {farm.name}
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-3 text-xs">
               {!isOwner ? (
                 <>
                   <p className="text-muted-foreground">
-                    Region: {farm.region || "Not Recorded"} · Housing:{" "}
-                    {farm.housing_type} · Active:{" "}
-                    {farm.is_active ? "Yes" : "No"}
+                    {t.settings.regionLabel}: {farm.region || t.settings.notRecorded} ·{" "}
+                    {t.settings.housingLabel}: {formatHousingType(farm.housing_type)} ·{" "}
+                    {t.settings.activeLabel}:{" "}
+                    {farm.is_active ? t.settings.yes : t.settings.no}
                   </p>
                   <PermissionNotice
-                    requiredRole="owner"
-                    currentRole={selectedFarmRole}
+                    requiredRole={t.settings.roleOwner}
+                    currentRole={formatRole(selectedFarmRole)}
                   />
                 </>
               ) : (
                 <form onSubmit={handleUpdateFarm} className="space-y-2.5">
                   <div className="space-y-1">
-                    <Label className="text-xs">Farm Name *</Label>
+                    <Label className="text-xs">{t.settings.farmNameLabel}</Label>
                     <Input
                       required
                       value={editName}
@@ -303,14 +375,14 @@ export default function SettingsPage() {
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <div className="space-y-1">
-                      <Label className="text-xs">Region</Label>
+                      <Label className="text-xs">{t.settings.regionLabel}</Label>
                       <Input
                         value={editRegion}
                         onChange={(e) => setEditRegion(e.target.value)}
                       />
                     </div>
                     <div className="space-y-1">
-                      <Label className="text-xs">Housing Type</Label>
+                      <Label className="text-xs">{t.settings.housingTypeLabel}</Label>
                       <Select
                         value={editHousing}
                         onValueChange={(v) =>
@@ -321,16 +393,16 @@ export default function SettingsPage() {
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="loose">Loose Housing</SelectItem>
-                          <SelectItem value="tied">Tied</SelectItem>
-                          <SelectItem value="mixed">Mixed</SelectItem>
-                          <SelectItem value="unknown">Unknown</SelectItem>
+                          <SelectItem value="loose">{t.settings.housingLoose}</SelectItem>
+                          <SelectItem value="tied">{t.settings.housingTied}</SelectItem>
+                          <SelectItem value="mixed">{t.settings.housingMixed}</SelectItem>
+                          <SelectItem value="unknown">{t.settings.housingUnknown}</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-xs">Address</Label>
+                    <Label className="text-xs">{t.settings.addressLabel}</Label>
                     <Input
                       value={editAddress}
                       onChange={(e) => setEditAddress(e.target.value)}
@@ -341,7 +413,8 @@ export default function SettingsPage() {
                     size="sm"
                     className="bg-forest text-white"
                   >
-                    <Save className="h-3.5 w-3.5 mr-1.5" /> Save Farm Settings
+                    <Save className="h-3.5 w-3.5 mr-1.5" aria-hidden="true" />{" "}
+                    {t.settings.saveFarmSettingsButton}
                   </Button>
                 </form>
               )}
@@ -351,15 +424,15 @@ export default function SettingsPage() {
           <Card className="border-border bg-white">
             <CardHeader className="pb-2">
               <CardTitle className="text-sm flex items-center gap-2">
-                <UserPlus className="h-4 w-4 text-forest" />
-                Farm Memberships ({memberships.length})
+                <UserPlus className="h-4 w-4 text-forest" aria-hidden="true" />
+                {t.settings.farmMembershipsTitle} ({formatNumber(memberships.length, language)})
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-3 text-xs">
               {!canManageMemberships ? (
                 <PermissionNotice
-                  requiredRole="owner or platform_admin"
-                  currentRole={selectedFarmRole}
+                  requiredRole={t.settings.ownerOrAdminRequiredRole}
+                  currentRole={formatRole(selectedFarmRole)}
                 />
               ) : (
                 <>
@@ -371,7 +444,7 @@ export default function SettingsPage() {
                       required
                       value={memberUserId}
                       onChange={(e) => setMemberUserId(e.target.value)}
-                      placeholder="User UUID"
+                      placeholder={t.settings.userUuidPlaceholder}
                       className="font-mono text-xs"
                     />
                     <div className="flex gap-2">
@@ -385,15 +458,17 @@ export default function SettingsPage() {
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="farmer">farmer</SelectItem>
-                          <SelectItem value="owner">owner</SelectItem>
-                          <SelectItem value="viewer">viewer</SelectItem>
+                          <SelectItem value="farmer">{t.settings.roleFarmer}</SelectItem>
+                          <SelectItem value="owner">{t.settings.roleOwner}</SelectItem>
+                          <SelectItem value="viewer">{t.settings.roleViewer}</SelectItem>
                           {isPlatformAdmin && (
                             <>
                               <SelectItem value="veterinarian">
-                                veterinarian
+                                {t.settings.roleVeterinarian}
                               </SelectItem>
-                              <SelectItem value="inspector">inspector</SelectItem>
+                              <SelectItem value="inspector">
+                                {t.settings.roleInspector}
+                              </SelectItem>
                             </>
                           )}
                         </SelectContent>
@@ -403,7 +478,7 @@ export default function SettingsPage() {
                         size="sm"
                         className="bg-forest text-white shrink-0"
                       >
-                        Add Member
+                        {t.settings.addMemberButton}
                       </Button>
                     </div>
                   </form>
@@ -418,8 +493,12 @@ export default function SettingsPage() {
                           {m.user_id}
                         </span>
                         <div className="flex items-center gap-1.5">
-                          <Badge variant="outline">{m.membership_role}</Badge>
-                          <Badge variant="outline">{m.status}</Badge>
+                          <Badge variant="outline">
+                            {formatRole(m.membership_role)}
+                          </Badge>
+                          <Badge variant="outline">
+                            {formatMembershipStatus(m.status)}
+                          </Badge>
                           {m.status === "active" ? (
                             <Button
                               size="sm"
@@ -429,7 +508,7 @@ export default function SettingsPage() {
                                 void handleUpdateMembershipStatus(m, "suspended")
                               }
                             >
-                              Suspend
+                              {t.settings.suspendButton}
                             </Button>
                           ) : (
                             <Button
@@ -440,7 +519,7 @@ export default function SettingsPage() {
                                 void handleUpdateMembershipStatus(m, "active")
                               }
                             >
-                              Activate
+                              {t.settings.activateButton}
                             </Button>
                           )}
                         </div>
