@@ -43,7 +43,15 @@ export default function WelfarePage() {
   const { selectedFarmId, selectedFarmRole, isPlatformAdmin } = useAuth();
   const t = useTranslations();
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<
+    { kind: "api"; detail: string } | { kind: "unableToLoad" } | null
+  >(null);
+  const errorMessage =
+    error === null
+      ? null
+      : error.kind === "api"
+      ? error.detail
+      : t.stateViews.unableToLoad;
   const [tiers, setTiers] = useState<WelfareTierResponse[]>([]);
   const [rules, setRules] = useState<WelfareRuleVersionResponse[]>([]);
   const [fieldChecks, setFieldChecks] = useState<FieldCheckResponse[]>([]);
@@ -102,7 +110,11 @@ export default function WelfarePage() {
       }
     } catch (err) {
       if (err instanceof DOMException && err.name === "AbortError") return;
-      setError(err instanceof ApiError ? err.detail : t.stateViews.unableToLoad);
+      setError(
+        err instanceof ApiError
+          ? { kind: "api", detail: err.detail }
+          : { kind: "unableToLoad" }
+      );
     } finally {
       if (!signal?.aborted) setLoading(false);
     }
@@ -217,7 +229,7 @@ export default function WelfarePage() {
 
   return (
     <div className="space-y-5">
-      {error && <ErrorState message={error} onRetry={() => void loadWelfare()} />}
+      {errorMessage && <ErrorState message={errorMessage} onRetry={() => void loadWelfare()} />}
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {/* Tier Calculation */}

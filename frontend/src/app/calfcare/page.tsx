@@ -47,7 +47,15 @@ export default function CalfCarePage() {
   const t = useTranslations();
   const { language } = useLanguage();
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<
+    { kind: "api"; detail: string } | { kind: "loadCalfcare" } | null
+  >(null);
+  const errorMessage =
+    error === null
+      ? null
+      : error.kind === "api"
+      ? error.detail
+      : t.calfcare.failedToLoadCalfcare;
   const [calves, setCalves] = useState<CalfResponse[]>([]);
   const [animals, setAnimals] = useState<AnimalResponse[]>([]);
   const [adoptions, setAdoptions] = useState<CalfAdoptionResponse[]>([]);
@@ -138,8 +146,8 @@ export default function CalfCarePage() {
         if (err instanceof DOMException && err.name === "AbortError") return;
         setError(
           err instanceof ApiError
-            ? err.detail
-            : t.calfcare.failedToLoadCalfcare
+            ? { kind: "api", detail: err.detail }
+            : { kind: "loadCalfcare" }
         );
       } finally {
         if (!signal?.aborted) setLoading(false);
@@ -318,8 +326,8 @@ export default function CalfCarePage() {
 
   return (
     <div className="space-y-4">
-      {error && (
-        <ErrorState message={error} onRetry={() => void loadCalfCare()} />
+      {errorMessage && (
+        <ErrorState message={errorMessage} onRetry={() => void loadCalfCare()} />
       )}
 
       <Tabs defaultValue="calves">

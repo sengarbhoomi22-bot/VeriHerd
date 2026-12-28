@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
   AlertTriangle,
@@ -85,13 +85,36 @@ function statusBadgeVariant(status: AnimalWelfareAssessment["status"]) {
 
 export default function SmartShedPage() {
   const t = useTranslations();
+  const tRef = useRef(t);
+  useEffect(() => {
+    tRef.current = t;
+  }, [t]);
   const { selectedFarmId, selectedFarmRole } = useAuth();
 
   const [file, setFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
   const [processing, setProcessing] = useState(false);
   const [disabledMessage, setDisabledMessage] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<
+    | { kind: "api"; detail: string }
+    | { kind: "jobFailed" }
+    | { kind: "jobNotFound" }
+    | { kind: "uploadFailed" }
+    | { kind: "processFailed" }
+    | null
+  >(null);
+  const errorMessage =
+    error === null
+      ? null
+      : error.kind === "api"
+      ? error.detail
+      : error.kind === "jobFailed"
+      ? t.smartShed.smartShedJobFailed
+      : error.kind === "jobNotFound"
+      ? t.smartShed.jobNotFoundInaccessible
+      : error.kind === "uploadFailed"
+      ? t.smartShed.videoUploadFailed
+      : t.smartShed.unableToStartProcessing;
 
   const [videoMeta, setVideoMeta] = useState<SmartShedVideoMetadata | null>(null);
   const [job, setJob] = useState<SmartShedJobResponse | null>(null);
@@ -180,7 +203,10 @@ export default function SmartShedPage() {
         return URL.createObjectURL(mp4Blob);
       });
     } catch (err) {
-      const msg = err instanceof ApiError ? err.detail : t.smartShed.failedToLoadJobResults;
+      const msg =
+        err instanceof ApiError
+          ? err.detail
+          : tRef.current.smartShed.failedToLoadJobResults;
       setVideoError(msg);
       toast.error(msg);
     } finally {
@@ -205,7 +231,11 @@ export default function SmartShedPage() {
         if (fetched.status === "completed") {
           await loadCompletedResults(fetched.job_id);
         } else if (fetched.status === "failed") {
-          setError(fetched.error_message || t.smartShed.smartShedJobFailed);
+          setError(
+            fetched.error_message
+              ? { kind: "api", detail: fetched.error_message }
+              : { kind: "jobFailed" }
+          );
         }
       } catch (err) {
         setJob(null);
@@ -219,8 +249,8 @@ export default function SmartShedPage() {
         });
         setError(
           err instanceof ApiError
-            ? err.detail
-            : t.smartShed.jobNotFoundInaccessible
+            ? { kind: "api", detail: err.detail }
+            : { kind: "jobNotFound" }
         );
       }
     },
@@ -268,7 +298,11 @@ export default function SmartShedPage() {
             void loadCompletedResults(updated.job_id);
             void loadFarmAnalytics();
           } else if (updated.status === "failed") {
-            setError(updated.error_message || t.smartShed.smartShedJobFailed);
+            setError(
+              updated.error_message
+                ? { kind: "api", detail: updated.error_message }
+                : { kind: "jobFailed" }
+            );
           }
         })
         .catch((err) => {
@@ -279,7 +313,7 @@ export default function SmartShedPage() {
           ) {
             clearInterval(timer);
             setJob(null);
-            setError(err.detail);
+            setError({ kind: "api", detail: err.detail });
           }
         });
     }, 2500);
@@ -378,7 +412,11 @@ export default function SmartShedPage() {
       if (err instanceof ApiError && err.status === 503) {
         setDisabledMessage(err.detail);
       } else {
-        setError(err instanceof ApiError ? err.detail : t.smartShed.videoUploadFailed);
+        setError(
+          err instanceof ApiError
+            ? { kind: "api", detail: err.detail }
+            : { kind: "uploadFailed" }
+        );
       }
     } finally {
       setUploading(false);
@@ -406,7 +444,11 @@ export default function SmartShedPage() {
       if (err instanceof ApiError && err.status === 503) {
         setDisabledMessage(err.detail);
       } else {
-        setError(err instanceof ApiError ? err.detail : t.smartShed.unableToStartProcessing);
+        setError(
+          err instanceof ApiError
+            ? { kind: "api", detail: err.detail }
+            : { kind: "processFailed" }
+        );
       }
     } finally {
       setProcessing(false);
@@ -455,7 +497,7 @@ export default function SmartShedPage() {
           description={disabledMessage}
         />
       )}
-      {error && <ErrorState message={error} />}
+      {errorMessage && <ErrorState message={errorMessage} />}
 
       {/* Upload + Summary Strip */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">

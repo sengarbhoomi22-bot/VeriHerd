@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   QrCode,
@@ -51,6 +51,10 @@ import { formatDate, useLanguage, useTranslations } from "@/i18n";
 
 export default function TraceabilityPage() {
   const t = useTranslations();
+  const tRef = useRef(t);
+  useEffect(() => {
+    tRef.current = t;
+  }, [t]);
   const { language } = useLanguage();
   const { cooperativeMemberships, farmMemberships } = useAuth();
   const [coops, setCoops] = useState<CooperativeResponse[]>([]);
@@ -61,7 +65,15 @@ export default function TraceabilityPage() {
   >({});
   const [bonusRuns, setBonusRuns] = useState<BonusRunResponse[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<
+    { kind: "api"; detail: string } | { kind: "loadCoops" } | null
+  >(null);
+  const errorMessage =
+    error === null
+      ? null
+      : error.kind === "api"
+      ? error.detail
+      : t.traceability.failedToLoadCooperatives;
 
   // Create batch
   const [batchCode, setBatchCode] = useState("");
@@ -125,7 +137,9 @@ export default function TraceabilityPage() {
       } catch (err) {
         if (err instanceof DOMException && err.name === "AbortError") return;
         setError(
-          err instanceof ApiError ? err.detail : t.traceability.failedToLoadCooperatives
+          err instanceof ApiError
+            ? { kind: "api", detail: err.detail }
+            : { kind: "loadCoops" }
         );
       } finally {
         if (!signal?.aborted) setLoading(false);
@@ -158,7 +172,7 @@ export default function TraceabilityPage() {
         toast.error(
           err instanceof ApiError
             ? err.detail
-            : t.traceability.failedToLoadCooperativeTraceability
+            : tRef.current.traceability.failedToLoadCooperativeTraceability
         );
       }
     },
@@ -382,7 +396,7 @@ export default function TraceabilityPage() {
   if (loading && coops.length === 0)
     return <LoadingState label={t.traceability.loadingCooperativeTraceability} />;
   if (error)
-    return <ErrorState message={error} onRetry={() => void loadCoops()} />;
+    return <ErrorState message={errorMessage ?? ""} onRetry={() => void loadCoops()} />;
 
   return (
     <div className="space-y-4">

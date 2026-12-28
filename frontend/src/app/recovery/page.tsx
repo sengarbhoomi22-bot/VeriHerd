@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useCallback, useEffect, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   Bell,
@@ -55,13 +55,25 @@ import {
 
 function RecoveryWorkspaceInner() {
   const t = useTranslations();
+  const tRef = useRef(t);
+  useEffect(() => {
+    tRef.current = t;
+  }, [t]);
   const { language } = useLanguage();
   const searchParams = useSearchParams();
   const initialTab = searchParams.get("tab") || "cases";
   const { selectedFarmId, selectedFarmRole } = useAuth();
 
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<
+    { kind: "api"; detail: string } | { kind: "loadRecovery" } | null
+  >(null);
+  const errorMessage =
+    error === null
+      ? null
+      : error.kind === "api"
+      ? error.detail
+      : t.recovery.failedToLoadRecovery;
   const [cases, setCases] = useState<RecoveryCaseResponse[]>([]);
   const [selectedCaseId, setSelectedCaseId] = useState<string>("");
   const [followups, setFollowups] = useState<FollowupResponse[]>([]);
@@ -137,7 +149,11 @@ function RecoveryWorkspaceInner() {
       );
     } catch (err) {
       if (err instanceof DOMException && err.name === "AbortError") return;
-      setError(err instanceof ApiError ? err.detail : t.recovery.failedToLoadRecovery);
+      setError(
+        err instanceof ApiError
+          ? { kind: "api", detail: err.detail }
+          : { kind: "loadRecovery" }
+      );
     } finally {
       if (!signal?.aborted) setLoading(false);
     }
@@ -150,7 +166,7 @@ function RecoveryWorkspaceInner() {
       if (!signal?.aborted) setFollowups(res.items);
     } catch (err) {
       if (err instanceof DOMException && err.name === "AbortError") return;
-      toast.error(err instanceof ApiError ? err.detail : t.recovery.failedToLoadFollowups);
+      toast.error(err instanceof ApiError ? err.detail : tRef.current.recovery.failedToLoadFollowups);
     }
   }, []);
 
@@ -353,7 +369,7 @@ function RecoveryWorkspaceInner() {
 
   return (
     <div className="space-y-4">
-      {error && <ErrorState message={error} onRetry={() => void loadRecovery()} />}
+      {errorMessage && <ErrorState message={errorMessage} onRetry={() => void loadRecovery()} />}
 
       <Tabs defaultValue={initialTab}>
         <TabsList className="flex-wrap h-auto">
