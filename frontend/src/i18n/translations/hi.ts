@@ -204,15 +204,15 @@ export const hi: TranslationKeys = {
     requestFailed: "अनुरोध विफल।",
     
     // HerdStatusGrid component
-    theHerd: "कळप",
-    theHerdAll: "कळप, सभी",
+    theHerd: "झुंड",
+    theHerdAll: "झुंड, सभी",
     fullList: "पूर्ण सूची",
     showingFirst: "पहले दिखा रहा है",
     ofTotal: "में से",
     registeredAnimals: "पंजीकृत पशु।",
     noAnimalsRegistered: "इस फार्म के लिए अभी तक कोई पशु पंजीकृत नहीं है।",
     addAnimals: "पशु जोड़ें",
-    herdStatusGrid: "कळप स्थिति ग्रिड",
+    herdStatusGrid: "झुंड स्थिति ग्रिड",
     tag: "टैग",
     taskDue: "कार्य देय",
     fine: "ठीक है",
