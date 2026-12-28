@@ -12,6 +12,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
+import { useTranslations } from "@/i18n";
 import { useAuth } from "@/contexts/auth-context";
 import { ApiError } from "@/lib/api-client";
 import { vatasaraApi } from "@/services/vatasara-api";
@@ -53,6 +54,7 @@ import {
 } from "@/components/shared/state-views";
 
 function RecoveryWorkspaceInner() {
+  const t = useTranslations();
   const searchParams = useSearchParams();
   const initialTab = searchParams.get("tab") || "cases";
   const { selectedFarmId, selectedFarmRole } = useAuth();
@@ -134,7 +136,7 @@ function RecoveryWorkspaceInner() {
       );
     } catch (err) {
       if (err instanceof DOMException && err.name === "AbortError") return;
-      setError(err instanceof ApiError ? err.detail : "Failed to load recovery workspace.");
+      setError(err instanceof ApiError ? err.detail : t.recovery.failedToLoadRecovery);
     } finally {
       if (!signal?.aborted) setLoading(false);
     }
@@ -147,7 +149,7 @@ function RecoveryWorkspaceInner() {
       if (!signal?.aborted) setFollowups(res.items);
     } catch (err) {
       if (err instanceof DOMException && err.name === "AbortError") return;
-      toast.error(err instanceof ApiError ? err.detail : "Failed to load follow-ups.");
+      toast.error(err instanceof ApiError ? err.detail : t.recovery.failedToLoadFollowups);
     }
   }, []);
 
@@ -167,10 +169,10 @@ function RecoveryWorkspaceInner() {
   const handleCloseCase = async (c: RecoveryCaseResponse) => {
     try {
       await vatasaraApi.recovery.closeCase(c.id, { version: c.version });
-      toast.success("Recovery case closed by veterinarian");
+      toast.success(t.recovery.caseClosed);
       await loadRecovery();
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.detail : "Failed to close case.");
+      toast.error(err instanceof ApiError ? err.detail : t.recovery.failedToCloseCase);
     }
   };
 
@@ -182,11 +184,11 @@ function RecoveryWorkspaceInner() {
         due_at: new Date(dueAt).toISOString(),
         notes: fuNotes.trim() || null,
       });
-      toast.success("Follow-up scheduled");
+      toast.success(t.recovery.followupScheduled);
       setFuNotes("");
       await loadFollowups(selectedCaseId);
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.detail : "Failed to schedule follow-up.");
+      toast.error(err instanceof ApiError ? err.detail : t.recovery.failedToScheduleFollowup);
     }
   };
 
@@ -196,10 +198,10 @@ function RecoveryWorkspaceInner() {
         version: f.version,
         completed_at: new Date().toISOString(),
       });
-      toast.success("Follow-up completed");
+      toast.success(t.recovery.followupCompleted);
       await loadFollowups(selectedCaseId);
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.detail : "Failed to complete follow-up.");
+      toast.error(err instanceof ApiError ? err.detail : t.recovery.failedToCompleteFollowup);
     }
   };
 
@@ -208,15 +210,15 @@ function RecoveryWorkspaceInner() {
       await vatasaraApi.recovery.verifyFollowup(f.id, {
         version: f.version,
       });
-      toast.success("Follow-up verified by veterinarian");
+      toast.success(t.recovery.followupVerified);
       await loadFollowups(selectedCaseId);
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.detail : "Failed to verify follow-up.");
+      toast.error(err instanceof ApiError ? err.detail : t.recovery.failedToVerifyFollowup);
     }
   };
 
   const handleCancelFollowup = async (f: FollowupResponse) => {
-    if (typeof window !== "undefined" && !window.confirm("Cancel this scheduled follow-up?")) {
+    if (typeof window !== "undefined" && !window.confirm(t.recovery.cancelFollowupConfirm)) {
       return;
     }
     try {
@@ -224,10 +226,10 @@ function RecoveryWorkspaceInner() {
         version: f.version,
         reason: "Cancelled by farm user",
       });
-      toast.success("Follow-up cancelled");
+      toast.success(t.recovery.followupCancelled);
       await loadFollowups(selectedCaseId);
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.detail : "Failed to cancel follow-up.");
+      toast.error(err instanceof ApiError ? err.detail : t.recovery.failedToCancelFollowup);
     }
   };
 
@@ -240,11 +242,11 @@ function RecoveryWorkspaceInner() {
         due_date: editDueDate || null,
         status: editCaseStatus,
       });
-      toast.success("Recovery case updated");
+      toast.success(t.recovery.caseUpdated);
       setEditCase(null);
       await loadRecovery();
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.detail : "Failed to update recovery case.");
+      toast.error(err instanceof ApiError ? err.detail : t.recovery.failedToUpdateCase);
     }
   };
 
@@ -257,9 +259,9 @@ function RecoveryWorkspaceInner() {
         prev.some((m) => m.id === meta.id) ? prev : [meta, ...prev]
       );
       setLookupMediaId("");
-      toast.success("Media metadata loaded");
+      toast.success(t.recovery.mediaMetadataLoaded);
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.detail : "Media not found or inaccessible.");
+      toast.error(err instanceof ApiError ? err.detail : t.recovery.mediaNotFound);
     }
   };
 
@@ -272,12 +274,12 @@ function RecoveryWorkspaceInner() {
         drug_name: drugName.trim() || null,
         statement_text: statementText.trim() || null,
       });
-      toast.success("Drug declaration recorded");
+      toast.success(t.recovery.declarationRecorded);
       setDrugName("");
       setStatementText("");
       await loadRecovery();
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.detail : "Failed to create declaration.");
+      toast.error(err instanceof ApiError ? err.detail : t.recovery.failedToCreateDeclaration);
     }
   };
 
@@ -286,10 +288,10 @@ function RecoveryWorkspaceInner() {
       await vatasaraApi.interventions.verifyDrugDeclaration(id, {
         verification_status: status,
       });
-      toast.success(`Declaration marked ${status}`);
+      toast.success(t.recovery.declarationMarked);
       await loadRecovery();
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.detail : "Failed to verify declaration.");
+      toast.error(err instanceof ApiError ? err.detail : t.recovery.failedToVerifyDeclaration);
     }
   };
 
@@ -312,14 +314,14 @@ function RecoveryWorkspaceInner() {
       );
       setUploadedMedia((prev) => [meta, ...prev]);
       setMediaFile(null);
-      toast.success("Private media uploaded via signed URL");
+      toast.success(t.recovery.privateMediaUploaded);
     } catch (err) {
       toast.error(
         err instanceof ApiError
           ? err.detail
           : err instanceof Error
           ? err.message
-          : "Media upload failed."
+          : t.recovery.mediaUploadFailed
       );
     } finally {
       setUploadingMedia(false);
@@ -331,7 +333,7 @@ function RecoveryWorkspaceInner() {
       const signed = await vatasaraApi.media.getDownloadUrl(mediaId, 300);
       window.open(signed.signed_url, "_blank", "noopener,noreferrer");
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.detail : "Unable to issue download URL.");
+      toast.error(err instanceof ApiError ? err.detail : t.recovery.unableToIssueDownloadUrl);
     }
   };
 
@@ -339,14 +341,14 @@ function RecoveryWorkspaceInner() {
     try {
       await vatasaraApi.media.delete(mediaId);
       setUploadedMedia((prev) => prev.filter((m) => m.id !== mediaId));
-      toast.success("Private media deleted");
+      toast.success(t.recovery.privateMediaDeleted);
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.detail : "Unable to delete media.");
+      toast.error(err instanceof ApiError ? err.detail : t.recovery.unableToDeleteMedia);
     }
   };
 
   if (!selectedFarmId) return <EmptyFarmState />;
-  if (loading && cases.length === 0) return <LoadingState label="Loading recovery cases & follow-ups..." />;
+  if (loading && cases.length === 0) return <LoadingState label={t.recovery.loadingRecovery} />;
 
   return (
     <div className="space-y-4">
@@ -354,10 +356,10 @@ function RecoveryWorkspaceInner() {
 
       <Tabs defaultValue={initialTab}>
         <TabsList className="flex-wrap h-auto">
-          <TabsTrigger value="cases">Recovery Cases ({cases.length})</TabsTrigger>
-          <TabsTrigger value="reminders">Reminders ({reminders.length})</TabsTrigger>
-          <TabsTrigger value="drugs">Drug Declarations ({declarations.length})</TabsTrigger>
-          <TabsTrigger value="media">Private Evidence Media</TabsTrigger>
+          <TabsTrigger value="cases">{t.recovery.recoveryCases} ({cases.length})</TabsTrigger>
+          <TabsTrigger value="reminders">{t.recovery.reminders} ({reminders.length})</TabsTrigger>
+          <TabsTrigger value="drugs">{t.recovery.drugDeclarations} ({declarations.length})</TabsTrigger>
+          <TabsTrigger value="media">{t.recovery.privateMedia}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="cases" className="pt-3 grid grid-cols-1 gap-4 lg:grid-cols-2">
@@ -365,12 +367,12 @@ function RecoveryWorkspaceInner() {
             <CardHeader className="pb-2">
               <CardTitle className="text-sm flex items-center gap-2">
                 <Stethoscope className="h-4 w-4 text-forest" />
-                Farm Recovery Cases
+                {t.recovery.farmRecoveryCases}
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-2">
               {cases.length === 0 ? (
-                <p className="text-xs text-muted-foreground py-4">No recovery cases recorded.</p>
+                <p className="text-xs text-muted-foreground py-4">{t.recovery.noCasesRecorded}</p>
               ) : (
                 cases.map((c) => (
                   <div
@@ -381,11 +383,11 @@ function RecoveryWorkspaceInner() {
                     }`}
                   >
                     <div className="flex items-center justify-between">
-                      <span className="font-semibold">Case {c.id.slice(0, 8)}</span>
+                      <span className="font-semibold">{t.recovery.caseId} {c.id.slice(0, 8)}</span>
                       <Badge variant="outline" className="capitalize">{c.status}</Badge>
                     </div>
                     <p className="text-muted-foreground">
-                      Animal: {c.animal_id.slice(0, 8)} · Opened: {new Date(c.opened_at).toLocaleDateString()}
+                      {t.recovery.animal}: {c.animal_id.slice(0, 8)} · {t.recovery.opened}: {new Date(c.opened_at).toLocaleDateString()}
                     </p>
                     <div className="flex flex-wrap gap-1.5 mt-1">
                       {canWrite && c.status !== "completed" && (
@@ -400,7 +402,7 @@ function RecoveryWorkspaceInner() {
                             setEditCaseStatus(c.status === "not_verified" ? "not_verified" : "planned");
                           }}
                         >
-                          Update Case
+                          {t.recovery.updateCase}
                         </Button>
                       )}
                       {isVet && c.status !== "completed" && (
@@ -413,7 +415,7 @@ function RecoveryWorkspaceInner() {
                             void handleCloseCase(c);
                           }}
                         >
-                          Close Case (Vet)
+                          {t.recovery.closeCaseVet}
                         </Button>
                       )}
                     </div>
@@ -425,32 +427,32 @@ function RecoveryWorkspaceInner() {
 
           <Card className="border-border bg-white">
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm">Follow-ups ({followups.length})</CardTitle>
+              <CardTitle className="text-sm">{t.recovery.followupsCount} ({followups.length})</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
               {selectedCaseId && canWrite && (
                 <form onSubmit={handleScheduleFollowup} className="space-y-2 border-b border-border pb-3">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <Input type="datetime-local" required value={dueAt} onChange={(e) => setDueAt(e.target.value)} className="text-xs" />
-                    <Input value={fuNotes} onChange={(e) => setFuNotes(e.target.value)} placeholder="Follow-up notes..." className="text-xs" />
+                    <Input value={fuNotes} onChange={(e) => setFuNotes(e.target.value)} placeholder={t.recovery.followupNotesPlaceholder} className="text-xs" />
                   </div>
                   <Button type="submit" size="sm" className="bg-forest text-white h-7 text-xs">
-                    Schedule Follow-up
+                    {t.recovery.scheduleFollowup}
                   </Button>
                 </form>
               )}
 
               {followups.length === 0 ? (
-                <p className="text-xs text-muted-foreground">Select a recovery case to view follow-ups.</p>
+                <p className="text-xs text-muted-foreground">{t.recovery.selectCaseToView}</p>
               ) : (
                 followups.map((f) => (
                   <div key={f.id} className="rounded-md border border-border p-2.5 text-xs space-y-1.5">
                     <div className="flex items-center justify-between">
-                      <span className="font-medium">Due: {new Date(f.due_at).toLocaleString()}</span>
+                      <span className="font-medium">{t.recovery.due}: {new Date(f.due_at).toLocaleString()}</span>
                       <div className="flex gap-1">
                         <Badge variant="outline" className="text-[10px]">{f.status}</Badge>
                         <Badge variant="outline" className="text-[10px]">
-                          {f.verified_at ? "vet_verified" : "unverified"}
+                          {f.verified_at ? t.recovery.vetVerified : t.recovery.unverified}
                         </Badge>
                       </div>
                     </div>
@@ -459,16 +461,16 @@ function RecoveryWorkspaceInner() {
                       {canWrite && f.status === "planned" && (
                         <>
                           <Button size="sm" variant="outline" className="h-6 text-[11px]" onClick={() => void handleCompleteFollowup(f)}>
-                            Complete
+                            {t.recovery.complete}
                           </Button>
                           <Button size="sm" variant="outline" className="h-6 text-[11px] text-red-muted" onClick={() => void handleCancelFollowup(f)}>
-                            Cancel
+                            {t.recovery.cancel}
                           </Button>
                         </>
                       )}
                       {isVet && !f.verified_at && (
                         <Button size="sm" variant="outline" className="h-6 text-[11px]" onClick={() => void handleVerifyFollowup(f)}>
-                          Verify (Vet)
+                          {t.recovery.verifyVet}
                         </Button>
                       )}
                     </div>
@@ -484,7 +486,7 @@ function RecoveryWorkspaceInner() {
             <CardHeader className="pb-2 flex flex-row items-center justify-between">
               <CardTitle className="text-sm flex items-center gap-2">
                 <Bell className="h-4 w-4 text-forest" />
-                Farm Follow-up Reminders
+                {t.recovery.farmFollowupReminders}
               </CardTitle>
               {canWrite && (
                 <Button
@@ -493,20 +495,20 @@ function RecoveryWorkspaceInner() {
                   onClick={() => void vatasaraApi.recovery.syncOverdueReminders(selectedFarmId).then(() => loadRecovery())}
                 >
                   <RefreshCw className="h-3.5 w-3.5 mr-1.5" />
-                  Sync Overdue
+                  {t.recovery.syncOverdue}
                 </Button>
               )}
             </CardHeader>
             <CardContent className="space-y-2">
               {reminders.length === 0 ? (
-                <p className="text-xs text-muted-foreground py-4">No reminders recorded.</p>
+                <p className="text-xs text-muted-foreground py-4">{t.recovery.noRemindersRecorded}</p>
               ) : (
                 reminders.map((r) => (
                   <div key={r.id} className="flex items-center justify-between rounded-md border border-border p-3 text-xs">
                     <div>
                       <p className="font-medium capitalize">{r.reminder_type.replace(/_/g, " ")}</p>
                       <p className="text-muted-foreground">
-                        Scheduled: {new Date(r.scheduled_for).toLocaleString()} · Status: {r.status}
+                        {t.recovery.scheduled}: {new Date(r.scheduled_for).toLocaleString()} · {t.recovery.status}: {r.status}
                       </p>
                     </div>
                     {canAck && (r.status === "pending" || r.status === "dispatched") && (
@@ -517,7 +519,7 @@ function RecoveryWorkspaceInner() {
                         onClick={() => void vatasaraApi.recovery.acknowledgeReminder(r.id).then(() => loadRecovery())}
                       >
                         <CheckCircle2 className="h-3.5 w-3.5 mr-1 text-forest" />
-                        Acknowledge
+                        {t.recovery.acknowledge}
                       </Button>
                     )}
                   </div>
@@ -530,7 +532,7 @@ function RecoveryWorkspaceInner() {
         <TabsContent value="drugs" className="pt-3 grid grid-cols-1 gap-4 lg:grid-cols-3">
           <Card className="border-border bg-white">
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm">Record Drug Declaration</CardTitle>
+              <CardTitle className="text-sm">{t.recovery.recordDrugDeclaration}</CardTitle>
             </CardHeader>
             <CardContent>
               {!canWrite ? (
@@ -540,37 +542,37 @@ function RecoveryWorkspaceInner() {
                   <Select value={declType} onValueChange={(v) => setDeclType(v as typeof declType)}>
                     <SelectTrigger className="text-xs"><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="zero_oxytocin_pledge">Zero Oxytocin Pledge</SelectItem>
-                      <SelectItem value="intervention_drug_record">Intervention Drug Record</SelectItem>
-                      <SelectItem value="withdrawal_notice">Withdrawal Notice</SelectItem>
-                      <SelectItem value="other">Other</SelectItem>
+                      <SelectItem value="zero_oxytocin_pledge">{t.recovery.zeroOxytocinPledge}</SelectItem>
+                      <SelectItem value="intervention_drug_record">{t.recovery.interventionDrugRecord}</SelectItem>
+                      <SelectItem value="withdrawal_notice">{t.recovery.withdrawalNotice}</SelectItem>
+                      <SelectItem value="other">{t.recovery.other}</SelectItem>
                     </SelectContent>
                   </Select>
-                  <Input value={drugName} onChange={(e) => setDrugName(e.target.value)} placeholder="Drug name (optional)" className="text-xs" />
-                  <Input value={statementText} onChange={(e) => setStatementText(e.target.value)} placeholder="Declaration statement..." className="text-xs" />
-                  <Button type="submit" size="sm" className="w-full bg-forest text-white">Submit Declaration</Button>
+                  <Input value={drugName} onChange={(e) => setDrugName(e.target.value)} placeholder={t.recovery.drugNameOptional} className="text-xs" />
+                  <Input value={statementText} onChange={(e) => setStatementText(e.target.value)} placeholder={t.recovery.declarationStatementPlaceholder} className="text-xs" />
+                  <Button type="submit" size="sm" className="w-full bg-forest text-white">{t.recovery.submitDeclaration}</Button>
                 </form>
               )}
             </CardContent>
           </Card>
 
           <Card className="border-border bg-white lg:col-span-2">
-            <CardHeader className="pb-2"><CardTitle className="text-sm">Farm Drug Declarations</CardTitle></CardHeader>
+            <CardHeader className="pb-2"><CardTitle className="text-sm">{t.recovery.farmDrugDeclarations}</CardTitle></CardHeader>
             <CardContent className="space-y-2">
               {declarations.length === 0 ? (
-                <p className="text-xs text-muted-foreground">No declarations recorded.</p>
+                <p className="text-xs text-muted-foreground">{t.recovery.noDeclarationsRecorded}</p>
               ) : (
                 declarations.map((d) => (
                   <div key={d.id} className="rounded-md border border-border p-3 text-xs flex justify-between items-center gap-2">
                     <div>
                       <p className="font-medium capitalize">{d.declaration_type.replace(/_/g, " ")}</p>
-                      <p className="text-muted-foreground">{d.drug_name || d.statement_text || "Recorded"}</p>
+                      <p className="text-muted-foreground">{d.drug_name || d.statement_text || t.recovery.recorded}</p>
                     </div>
                     <div className="flex items-center gap-2">
                       <Badge variant="outline">{d.verification_status}</Badge>
                       {isVet && d.verification_status === "not_verified" && (
                         <Button size="sm" variant="outline" className="h-6 text-[11px]" onClick={() => void handleVerifyDeclaration(d.id, "verified")}>
-                          Verify
+                          {t.recovery.verify}
                         </Button>
                       )}
                     </div>
@@ -586,7 +588,7 @@ function RecoveryWorkspaceInner() {
             <CardHeader className="pb-2">
               <CardTitle className="text-sm flex items-center gap-2">
                 <FileUp className="h-4 w-4 text-forest" />
-                Private Evidence Media (Supabase Signed URLs)
+                {t.recovery.privateEvidenceMedia}
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -595,20 +597,20 @@ function RecoveryWorkspaceInner() {
               ) : (
                 <form onSubmit={handleMediaUpload} className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-end">
                   <div className="space-y-1">
-                    <Label className="text-xs">Purpose</Label>
+                    <Label className="text-xs">{t.recovery.purpose}</Label>
                     <Select value={mediaPurpose} onValueChange={(v) => setMediaPurpose(v as MediaPurpose)}>
                       <SelectTrigger className="text-xs"><SelectValue /></SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="followup_evidence">Follow-up Evidence</SelectItem>
-                        <SelectItem value="prescription">Prescription</SelectItem>
-                        <SelectItem value="field_check_evidence">Field Check Evidence</SelectItem>
-                        <SelectItem value="calf_handover_photo">Calf Handover Photo</SelectItem>
-                        <SelectItem value="calf_survival_photo">Calf Survival Photo</SelectItem>
+                        <SelectItem value="followup_evidence">{t.recovery.followupEvidence}</SelectItem>
+                        <SelectItem value="prescription">{t.recovery.prescription}</SelectItem>
+                        <SelectItem value="field_check_evidence">{t.recovery.fieldCheckEvidence}</SelectItem>
+                        <SelectItem value="calf_handover_photo">{t.recovery.calfHandoverPhoto}</SelectItem>
+                        <SelectItem value="calf_survival_photo">{t.recovery.calfSurvivalPhoto}</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-xs">File (JPEG, PNG, WEBP, PDF ≤ 20 MiB)</Label>
+                    <Label className="text-xs">{t.recovery.fileLabel} (JPEG, PNG, WEBP, PDF ≤ 20 MiB)</Label>
                     <Input
                       type="file"
                       accept="image/jpeg,image/png,image/webp,application/pdf"
@@ -617,7 +619,7 @@ function RecoveryWorkspaceInner() {
                     />
                   </div>
                   <Button type="submit" size="sm" className="bg-forest text-white" disabled={!mediaFile || uploadingMedia}>
-                    {uploadingMedia ? "Uploading..." : "Upload Private Media"}
+                    {uploadingMedia ? t.recovery.uploading : t.recovery.uploadPrivateMedia}
                   </Button>
                 </form>
               )}
@@ -626,11 +628,11 @@ function RecoveryWorkspaceInner() {
                 <Input
                   value={lookupMediaId}
                   onChange={(e) => setLookupMediaId(e.target.value)}
-                  placeholder="Lookup existing Media UUID..."
+                  placeholder={t.recovery.lookupMediaPlaceholder}
                   className="font-mono text-xs"
                 />
                 <Button type="submit" size="sm" variant="outline" className="text-xs shrink-0">
-                  Lookup Media
+                  {t.recovery.lookupMedia}
                 </Button>
               </form>
 
@@ -644,7 +646,7 @@ function RecoveryWorkspaceInner() {
                       </div>
                       <div className="flex gap-1.5">
                         <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => void handleDownloadMedia(m.id)}>
-                          <Download className="h-3.5 w-3.5 mr-1" /> Download
+                          <Download className="h-3.5 w-3.5 mr-1" /> {t.recovery.download}
                         </Button>
                         {canWrite && (
                           <Button size="sm" variant="outline" className="h-7 text-xs text-red-muted" onClick={() => void handleDeleteMedia(m.id)}>
@@ -664,26 +666,26 @@ function RecoveryWorkspaceInner() {
       <Dialog open={editCase !== null} onOpenChange={(o) => { if (!o) setEditCase(null); }}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Update Recovery Case</DialogTitle>
+            <DialogTitle>{t.recovery.updateRecoveryCase}</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleUpdateCase} className="space-y-3 text-xs">
             <div className="space-y-1">
-              <Label>Due Date</Label>
+              <Label>{t.recovery.dueDate}</Label>
               <Input type="date" value={editDueDate} onChange={(e) => setEditDueDate(e.target.value)} />
             </div>
             <div className="space-y-1">
-              <Label>Status</Label>
+              <Label>{t.recovery.status}</Label>
               <Select value={editCaseStatus} onValueChange={(v) => setEditCaseStatus(v as typeof editCaseStatus)}>
                 <SelectTrigger className="text-xs"><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="planned">planned</SelectItem>
-                  <SelectItem value="not_verified">not_verified</SelectItem>
+                  <SelectItem value="planned">{t.recovery.planned}</SelectItem>
+                  <SelectItem value="not_verified">{t.recovery.notVerified}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setEditCase(null)}>Cancel</Button>
-              <Button type="submit" className="bg-forest text-white">Save Changes</Button>
+              <Button type="button" variant="outline" onClick={() => setEditCase(null)}>{t.recovery.cancel}</Button>
+              <Button type="submit" className="bg-forest text-white">{t.recovery.saveChanges}</Button>
             </DialogFooter>
           </form>
         </DialogContent>
@@ -693,8 +695,9 @@ function RecoveryWorkspaceInner() {
 }
 
 export default function RecoveryPage() {
+  const t = useTranslations();
   return (
-    <Suspense fallback={<LoadingState label="Loading recovery workspace..." />}>
+    <Suspense fallback={<LoadingState label={t.recovery.loadingRecovery} />}>
       <RecoveryWorkspaceInner />
     </Suspense>
   );
