@@ -88,7 +88,7 @@ export function Topbar({
             {headerTitle}
           </div>
           <nav
-            aria-label="Breadcrumb"
+            aria-label={t.header.breadcrumb}
             className="hidden md:flex items-center gap-1 text-[11px] font-medium text-[#DCE8D2] leading-none mt-0.5"
           >
             {meta.breadcrumbs.map((crumb, idx) => (

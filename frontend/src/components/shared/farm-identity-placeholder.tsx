@@ -1,6 +1,9 @@
+"use client";
+
 import * as React from "react";
 import { Building2 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useTranslations } from "@/i18n";
 
 interface FarmIdentityPlaceholderProps {
   farmName?: string | null;
@@ -18,6 +21,7 @@ export function FarmIdentityPlaceholder({
   roleLabel,
   className,
 }: FarmIdentityPlaceholderProps) {
+  const t = useTranslations();
   return (
     <div
       className={cn(
@@ -31,16 +35,16 @@ export function FarmIdentityPlaceholder({
       >
         <Building2 className="h-6 w-6 text-header/70 mb-1" />
         <span className="text-[11px] font-semibold uppercase tracking-wide">
-          Farm Identity
+          {t.header.farmIdentity}
         </span>
       </div>
       <div className="mt-2.5 min-w-0 space-y-0.5">
         <p className="font-display text-[15px] font-bold leading-snug text-ink truncate">
-          {farmName || "No farm selected"}
+          {farmName || t.header.noFarmSelected}
         </p>
         {roleLabel && (
           <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground truncate">
-            Role: {roleLabel}
+            {t.header.rolePrefix} {roleLabel}
           </p>
         )}
       </div>

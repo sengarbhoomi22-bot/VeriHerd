@@ -1,6 +1,9 @@
+"use client";
+
 import * as React from "react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
+import { useTranslations } from "@/i18n";
 
 /**
  * Extract a concise, display-friendly identifier from a real backend tag or ID.
@@ -51,6 +54,7 @@ export function AnimalIdBadge({
   href,
   className,
 }: AnimalIdBadgeProps) {
+  const t = useTranslations();
   const display = formatAnimalBadgeCode(code);
   const title = fullTag ?? (code || undefined);
 
@@ -73,7 +77,11 @@ export function AnimalIdBadge({
     return (
       <Link
         href={href}
-        aria-label={title ? `Open animal ${title}` : `Open animal ${display}`}
+        aria-label={
+          title
+            ? `${t.header.openAnimal} ${title}`
+            : `${t.header.openAnimal} ${display}`
+        }
         className="inline-flex rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
       >
         {badge}

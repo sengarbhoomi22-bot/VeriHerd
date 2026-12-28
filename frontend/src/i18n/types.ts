@@ -94,6 +94,14 @@ export interface TranslationKeys {
     noFarmMembership: string;
     account: string;
     platformAdmin: string;
+    selectLanguage: string;
+    mainNavigation: string;
+    navigationMenu: string;
+    breadcrumb: string;
+    farmIdentity: string;
+    noFarmSelected: string;
+    rolePrefix: string;
+    openAnimal: string;
   };
 
   // Demo Mode
@@ -1325,5 +1333,37 @@ export interface TranslationKeys {
     failedToUpdateFarm: string;
     failedToCreateMembership: string;
     failedToUpdateMembership: string;
+  };
+
+  // Shared Badges
+  badges: {
+    verified: string;
+    pendingReview: string;
+    unverified: string;
+    notVerified: string;
+    notRecorded: string;
+    cameraObserved: string;
+    simulated: string;
+    manuallyRecorded: string;
+    tier1Exemplary: string;
+    tier2Assured: string;
+    tier3Developing: string;
+    provisional: string;
+    critical: string;
+    warning: string;
+    info: string;
+    open: string;
+    assigned: string;
+    reviewed: string;
+    resolved: string;
+    available: string;
+    applicationReceived: string;
+    underReview: string;
+    approved: string;
+    adopted: string;
+    openActiveCare: string;
+    monitoringProgress: string;
+    followupScheduled: string;
+    resolvedVetCleared: string;
   };
 }
