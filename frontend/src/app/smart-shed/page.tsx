@@ -14,6 +14,7 @@ import {
   Video,
 } from "lucide-react";
 import { toast } from "sonner";
+import { useTranslations } from "@/i18n";
 import { useAuth } from "@/contexts/auth-context";
 import { ApiError } from "@/lib/api-client";
 import { vatasaraApi } from "@/services/vatasara-api";
@@ -83,6 +84,7 @@ function statusBadgeVariant(status: AnimalWelfareAssessment["status"]) {
 }
 
 export default function SmartShedPage() {
+  const t = useTranslations();
   const { selectedFarmId, selectedFarmRole } = useAuth();
 
   const [file, setFile] = useState<File | null>(null);
@@ -178,7 +180,7 @@ export default function SmartShedPage() {
         return URL.createObjectURL(mp4Blob);
       });
     } catch (err) {
-      const msg = err instanceof ApiError ? err.detail : "Failed to load job results.";
+      const msg = err instanceof ApiError ? err.detail : t.smartShed.failedToLoadJobResults;
       setVideoError(msg);
       toast.error(msg);
     } finally {
@@ -203,7 +205,7 @@ export default function SmartShedPage() {
         if (fetched.status === "completed") {
           await loadCompletedResults(fetched.job_id);
         } else if (fetched.status === "failed") {
-          setError(fetched.error_message || "Smart Shed job failed.");
+          setError(fetched.error_message || t.smartShed.smartShedJobFailed);
         }
       } catch (err) {
         setJob(null);
@@ -218,7 +220,7 @@ export default function SmartShedPage() {
         setError(
           err instanceof ApiError
             ? err.detail
-            : "Processing job not found or inaccessible."
+            : t.smartShed.jobNotFoundInaccessible
         );
       }
     },
@@ -266,7 +268,7 @@ export default function SmartShedPage() {
             void loadCompletedResults(updated.job_id);
             void loadFarmAnalytics();
           } else if (updated.status === "failed") {
-            setError(updated.error_message || "Smart Shed job failed.");
+            setError(updated.error_message || t.smartShed.smartShedJobFailed);
           }
         })
         .catch((err) => {
@@ -371,12 +373,12 @@ export default function SmartShedPage() {
       });
       setVideoError(null);
       setVideoInfo(null);
-      toast.success("Recorded video validated and uploaded");
+      toast.success(t.smartShed.videoValidatedUploaded);
     } catch (err) {
       if (err instanceof ApiError && err.status === 503) {
         setDisabledMessage(err.detail);
       } else {
-        setError(err instanceof ApiError ? err.detail : "Video upload failed.");
+        setError(err instanceof ApiError ? err.detail : t.smartShed.videoUploadFailed);
       }
     } finally {
       setUploading(false);
@@ -399,12 +401,12 @@ export default function SmartShedPage() {
           createdJob.job_id
         );
       }
-      toast.success("Smart Shed processing job queued");
+      toast.success(t.smartShed.smartShedJobQueued);
     } catch (err) {
       if (err instanceof ApiError && err.status === 503) {
         setDisabledMessage(err.detail);
       } else {
-        setError(err instanceof ApiError ? err.detail : "Unable to start processing.");
+        setError(err instanceof ApiError ? err.detail : t.smartShed.unableToStartProcessing);
       }
     } finally {
       setProcessing(false);
@@ -428,29 +430,28 @@ export default function SmartShedPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Smart Shed"
-        description="Recorded-video cow detection, temporary ByteTrack tracking, and evidence-checked observation summaries."
+        title={t.smartShed.title}
+        description={t.smartShed.pageDescription}
         badge={
           <Badge variant="warning">
-            Scoring disabled
+            {t.smartShed.scoringDisabledBadge}
           </Badge>
         }
       />
 
-      <Alert variant="info" title="Recorded-video prototype scope">
+      <Alert variant="info" title={t.smartShed.recordedVideoScope}>
         <span className="text-xs">
-          Detects COCO class 19 (<strong>cow</strong>) with temporary ByteTrack IDs (not permanent animal identities).{" "}
-          Supported states: <code className="font-mono">STANDING</code>, <code className="font-mono">LYING</code>,{" "}
-          <code className="font-mono">WALKING</code>, <code className="font-mono">INACTIVE</code>, and{" "}
+          {t.smartShed.recordedVideoScopeDetection}{" "}
+          {t.smartShed.supportedStates} <code className="font-mono">STANDING</code>, <code className="font-mono">LYING</code>,{" "}
+          <code className="font-mono">WALKING</code>, <code className="font-mono">INACTIVE</code>, {t.smartShed.unavailableClassifier}{" "}
           <code className="font-mono">UNKNOWN</code>.{" "}
-          <code className="font-mono">FEEDING</code> and <code className="font-mono">DRINKING</code> remain{" "}
-          <strong>UNAVAILABLE</strong> without a validated classifier.
+          <code className="font-mono">FEEDING</code> {t.smartShed.unavailableClassifier} <code className="font-mono">DRINKING</code> {t.smartShed.unavailableStates}
         </span>
       </Alert>
 
       {disabledMessage && (
         <DisabledFeatureState
-          title="Smart Shed Video Pipeline Disabled"
+          title={t.smartShed.disabledTitle}
           description={disabledMessage}
         />
       )}
@@ -462,7 +463,7 @@ export default function SmartShedPage() {
           <CardHeader className="pb-3 border-b border-rule">
             <CardTitle className="flex items-center gap-2">
               <Upload className="h-4 w-4 text-header" aria-hidden="true" />
-              Upload recorded video
+              {t.smartShed.uploadRecordedVideo}
             </CardTitle>
           </CardHeader>
           <CardContent className="pt-4 space-y-3">
@@ -475,7 +476,7 @@ export default function SmartShedPage() {
               <form onSubmit={handleUpload} className="space-y-3">
                 <div className="space-y-1.5">
                   <Label htmlFor="shed-video-file">
-                    Video file (.mp4, .avi, .mov, .mkv)
+                    {t.smartShed.videoFileLabel}
                   </Label>
                   <Input
                     id="shed-video-file"
@@ -492,7 +493,7 @@ export default function SmartShedPage() {
                   className="w-full"
                   disabled={!file || uploading}
                 >
-                  {uploading ? "Uploading & validating..." : "Upload video"}
+                  {uploading ? t.smartShed.uploadingValidating : t.smartShed.uploadVideo}
                 </Button>
               </form>
             )}
@@ -513,7 +514,7 @@ export default function SmartShedPage() {
                     onClick={() => void handleProcess()}
                   >
                     <Play className="h-4 w-4" aria-hidden="true" />
-                    {processing ? "Queueing job..." : "Run detection & tracking"}
+                    {processing ? t.smartShed.queueingJob : t.smartShed.runDetectionTracking}
                   </Button>
                 )}
               </div>
@@ -525,16 +526,16 @@ export default function SmartShedPage() {
           <CardHeader className="pb-3 border-b border-rule flex flex-row items-center justify-between gap-2">
             <CardTitle className="flex items-center gap-2">
               <Video className="h-4 w-4 text-header" aria-hidden="true" />
-              Observation summary &amp; job lookup
+              {t.smartShed.observationSummaryJobLookup}
             </CardTitle>
             <Button
               size="sm"
               variant="outline"
               onClick={() => void loadFarmAnalytics()}
-              aria-label="Refresh farm Smart Shed summary"
+              aria-label={t.smartShed.refreshAriaLabel}
             >
               <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-              Refresh
+              {t.smartShed.refresh}
             </Button>
           </CardHeader>
           <CardContent className="pt-4 space-y-4 text-xs">
@@ -548,24 +549,24 @@ export default function SmartShedPage() {
               <Input
                 value={lookupJobId}
                 onChange={(e) => setLookupJobId(e.target.value)}
-                placeholder="Load existing Job ID (UUID)..."
-                aria-label="Load existing Smart Shed job ID"
+                placeholder={t.smartShed.loadExistingJobPlaceholder}
+                aria-label={t.smartShed.loadExistingJobId}
                 className="font-mono text-xs"
               />
               <Button type="submit" variant="outline" className="shrink-0">
-                Load job
+                {t.smartShed.loadJob}
               </Button>
             </form>
 
             {!farmAnalytics ? (
               <p className="text-muted-foreground">
-                No completed recorded-video jobs are available for this farm yet.
+                {t.smartShed.noCompletedJobs}
               </p>
             ) : (
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                 <div className="rounded-sm border border-rule-strong bg-canvas p-3">
                   <p className="text-[11px] font-bold uppercase text-muted-foreground">
-                    Videos
+                    {t.smartShed.videosLabel}
                   </p>
                   <p className="font-display text-2xl font-extrabold text-ink tabular-nums">
                     {farmAnalytics.total_jobs_evaluated}
@@ -573,7 +574,7 @@ export default function SmartShedPage() {
                 </div>
                 <div className="rounded-sm border border-rule-strong bg-canvas p-3">
                   <p className="text-[11px] font-bold uppercase text-muted-foreground">
-                    Temp Tracks
+                    {t.smartShed.tempTracksLabel}
                   </p>
                   <p className="font-display text-2xl font-extrabold text-ink tabular-nums">
                     {farmAnalytics.total_tracks_assessed}
@@ -581,7 +582,7 @@ export default function SmartShedPage() {
                 </div>
                 <div className="rounded-sm border border-rule-strong bg-canvas p-3">
                   <p className="text-[11px] font-bold uppercase text-muted-foreground">
-                    Insufficient
+                    {t.smartShed.insufficientLabel}
                   </p>
                   <p className="font-display text-2xl font-extrabold text-ink tabular-nums">
                     {farmAnalytics.status_counts.INSUFFICIENT_EVIDENCE ?? 0}
@@ -589,7 +590,7 @@ export default function SmartShedPage() {
                 </div>
                 <div className="rounded-sm border border-rule-strong bg-canvas p-3">
                   <p className="text-[11px] font-bold uppercase text-muted-foreground">
-                    Review Signals
+                    {t.smartShed.reviewSignalsLabel}
                   </p>
                   <p className="font-display text-2xl font-extrabold text-amber-muted tabular-nums">
                     {farmAnalytics.status_counts.ATTENTION_REQUIRED ?? 0}
@@ -621,23 +622,23 @@ export default function SmartShedPage() {
                 {job.summary && (
                   <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground tabular-nums">
                     <span>
-                      <strong className="text-ink">Detection:</strong>{" "}
-                      {job.summary.total_frames_processed} frames ·{" "}
-                      {job.summary.total_detections} boxes ·{" "}
-                      {job.summary.unique_tracking_ids} temp IDs
+                      <strong className="text-ink">{t.smartShed.detectionLabel}</strong>{" "}
+                      {job.summary.total_frames_processed} {t.smartShed.framesLabel} ·{" "}
+                      {job.summary.total_detections} {t.smartShed.boxesLabel} ·{" "}
+                      {job.summary.unique_tracking_ids} {t.smartShed.tempIdsLabel}
                     </span>
                     <span>
-                      <strong className="text-ink">Avg det. conf:</strong>{" "}
+                      <strong className="text-ink">{t.smartShed.avgDetConfLabel}</strong>{" "}
                       {job.summary.average_confidence != null
                         ? `${Math.round(job.summary.average_confidence * 100)}%`
-                        : "Unavailable"}
+                        : t.smartShed.unavailable}
                     </span>
                     <span>
-                      <strong className="text-ink">Codec:</strong>{" "}
-                      {job.summary.video_codec?.toUpperCase() || "Unknown"}
+                      <strong className="text-ink">{t.smartShed.codecLabel}</strong>{" "}
+                      {job.summary.video_codec?.toUpperCase() || t.smartShed.unavailable}
                     </span>
                     <span>
-                      <strong className="text-ink">Duration:</strong>{" "}
+                      <strong className="text-ink">{t.smartShed.durationLabel}</strong>{" "}
                       {job.summary.video_duration_seconds.toFixed(1)}s
                     </span>
                   </div>
@@ -650,8 +651,8 @@ export default function SmartShedPage() {
 
       {/* Processing indicator */}
       {job && (job.status === "pending" || job.status === "processing") && (
-        <Alert variant="warning" title={`Job ${job.status}`}>
-          Processing video frames with YOLO + ByteTrack and encoding browser-playable H.264 output. This page updates automatically.
+        <Alert variant="warning" title={`${t.smartShed.jobStatusPending === job.status ? t.smartShed.jobStatusPending : t.smartShed.jobStatusProcessing}`}>
+          {t.smartShed.jobProcessingAlert}
         </Alert>
       )}
 
@@ -660,13 +661,13 @@ export default function SmartShedPage() {
         <>
           {/* Distinction between Detection Success vs Welfare Assessment Eligibility */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <Alert variant="success" title="Detection & tracking completed">
+            <Alert variant="success" title={t.smartShed.detectionTrackingCompleted}>
               <span className="tabular-nums">
-                Processed <strong>{job.summary?.total_frames_processed ?? 0}</strong> frames,{" "}
-                <strong>{job.summary?.total_detections ?? 0}</strong> cow detections across{" "}
-                <strong>{job.summary?.unique_tracking_ids ?? 0}</strong> temporary track IDs
+                {t.smartShed.processedFrames} <strong>{job.summary?.total_frames_processed ?? 0}</strong> {t.smartShed.framesLabel},{" "}
+                <strong>{job.summary?.total_detections ?? 0}</strong> {t.smartShed.cowDetections}{" "}
+                <strong>{job.summary?.unique_tracking_ids ?? 0}</strong> {t.smartShed.temporaryTrackIds}
                 {job.summary?.processing_time_seconds != null
-                  ? ` in ${job.summary.processing_time_seconds.toFixed(1)}s.`
+                  ? ` ${t.smartShed.inSeconds} ${job.summary.processing_time_seconds.toFixed(1)}s.`
                   : "."}
               </span>
             </Alert>
@@ -677,14 +678,14 @@ export default function SmartShedPage() {
                   ? "info"
                   : "warning"
               }
-              title="Welfare assessment eligibility (scoring disabled)"
+              title={t.smartShed.welfareAssessmentEligibility}
             >
               <span>
                 <strong>
                   {jobWelfare?.status_counts.INSUFFICIENT_EVIDENCE ?? 0} of{" "}
                   {sortedTracks.length}
                 </strong>{" "}
-                temporary tracks returned <code>INSUFFICIENT_EVIDENCE</code>. Welfare scores remain suppressed until evidence thresholds are met and a validated posture model is enabled.
+                {t.smartShed.welfareScoresSuppressed}
               </span>
             </Alert>
           </div>
@@ -695,7 +696,7 @@ export default function SmartShedPage() {
               <CardHeader className="pb-3 border-b border-rule flex flex-row items-center justify-between gap-2">
                 <CardTitle className="flex items-center gap-2">
                   <Film className="h-4 w-4 text-header" aria-hidden="true" />
-                  Annotated output video
+                  {t.smartShed.annotatedOutputVideo}
                 </CardTitle>
                 <div className="flex items-center gap-2">
                   {job.summary?.video_codec && (
@@ -709,31 +710,31 @@ export default function SmartShedPage() {
                   {videoUrl && (
                     <Button size="sm" variant="outline" onClick={handleDownloadOutput}>
                       <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                      Download
+                      {t.smartShed.download}
                     </Button>
                   )}
                 </div>
               </CardHeader>
               <CardContent className="pt-4 space-y-3">
                 {isNonH264 && (
-                  <Alert variant="warning" title="Non-H.264 output codec detected">
-                    This output uses <code>{job.summary?.video_codec}</code>. Some browsers cannot play it inline — re-process the video with bundled H.264 transcoding or download the MP4.
+                  <Alert variant="warning" title={t.smartShed.nonH264CodecTitle}>
+                    {t.smartShed.nonH264CodecMessage} <code>{job.summary?.video_codec}</code>{t.smartShed.reprocessOrDownload}
                   </Alert>
                 )}
 
                 {videoLoading ? (
                   <div className="flex aspect-video w-full items-center justify-center rounded-sm border-2 border-dashed border-rule-strong bg-canvas text-xs font-semibold text-muted-foreground">
-                    Loading annotated MP4...
+                    {t.smartShed.loadingAnnotatedMp4}
                   </div>
                 ) : videoError ? (
                   <div className="flex aspect-video w-full flex-col items-center justify-center gap-2 rounded-sm border-2 border-urgent bg-red-soft p-4 text-center text-xs text-[#6D1E14]">
                     <AlertCircle className="h-6 w-6 text-urgent" aria-hidden="true" />
-                    <p className="font-bold">Unable to play annotated video inline</p>
+                    <p className="font-bold">{t.smartShed.unableToPlayInline}</p>
                     <p>{videoError}</p>
                     {videoUrl && (
                       <Button size="sm" variant="outline" onClick={handleDownloadOutput}>
                         <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                        Download MP4 instead
+                        {t.smartShed.downloadMp4Instead}
                       </Button>
                     )}
                   </div>
@@ -754,36 +755,36 @@ export default function SmartShedPage() {
                     }}
                     onError={() => {
                       setVideoError(
-                        `Browser could not decode the output stream (codec: ${job.summary?.video_codec ?? "unknown"}). Download the MP4 or re-run with H.264 transcoding.`
+                        `${t.smartShed.browserCannotDecode} (codec: ${job.summary?.video_codec ?? "unknown"})${t.smartShed.downloadOrReprocess}`
                       );
                     }}
                     className="w-full aspect-video rounded-sm border-2 border-ink bg-ink object-contain"
                   />
                 ) : (
                   <div className="flex aspect-video w-full items-center justify-center rounded-sm border-2 border-dashed border-rule-strong bg-canvas text-xs text-muted-foreground">
-                    No annotated video loaded yet.
+                    {t.smartShed.noAnnotatedVideo}
                   </div>
                 )}
 
                 <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground tabular-nums">
                   {videoInfo && (
                     <span>
-                      <strong className="text-ink">Loaded:</strong>{" "}
+                      <strong className="text-ink">{t.smartShed.loadedLabel}</strong>{" "}
                       {videoInfo.width}×{videoInfo.height} · {videoInfo.duration.toFixed(1)}s
                     </span>
                   )}
                   {analytics && (
                     <>
                       <span>
-                        <strong className="text-ink">Animal-time:</strong>{" "}
+                        <strong className="text-ink">{t.smartShed.animalTimeLabel}</strong>{" "}
                         {analytics.total_observed_animal_time_seconds.toFixed(1)}s
                       </span>
                       <span>
-                        <strong className="text-ink">Transitions:</strong>{" "}
+                        <strong className="text-ink">{t.smartShed.transitionsLabel}</strong>{" "}
                         {analytics.total_transitions}
                       </span>
                       <span>
-                        <strong className="text-ink">Unknown:</strong>{" "}
+                        <strong className="text-ink">{t.smartShed.unknownLabel}</strong>{" "}
                         {analytics.unknown_observation_percentage.toFixed(1)}%
                       </span>
                     </>
@@ -807,29 +808,29 @@ export default function SmartShedPage() {
             <div className="space-y-4">
               <Card emphasis="strong" className="bg-surface">
                 <CardHeader className="pb-3 border-b border-rule">
-                  <CardTitle>Temporary tracks ({sortedTracks.length})</CardTitle>
+                  <CardTitle>{t.smartShed.temporaryTracks} ({sortedTracks.length})</CardTitle>
                 </CardHeader>
                 <CardContent className="pt-4 space-y-3 text-xs">
                   {sortedTracks.length === 0 ? (
                     <p className="text-muted-foreground">
-                      No temporary tracks recorded in this video.
+                      {t.smartShed.noTemporaryTracks}
                     </p>
                   ) : (
                     <>
                       <div className="space-y-1.5">
-                        <Label htmlFor="track-selector">Inspect temporary track</Label>
+                        <Label htmlFor="track-selector">{t.smartShed.inspectTemporaryTrack}</Label>
                         <Select
                           value={selectedTrackId !== null ? String(selectedTrackId) : undefined}
                           onValueChange={(v) => setSelectedTrackId(Number(v))}
                         >
                           <SelectTrigger id="track-selector">
-                            <SelectValue placeholder="Choose temporary track" />
+                            <SelectValue placeholder={t.smartShed.chooseTemporaryTrack} />
                           </SelectTrigger>
                           <SelectContent>
                             {sortedTracks.map((a) => (
                               <SelectItem key={a.track_id} value={String(a.track_id)}>
-                                Track #{a.track_id} — {a.total_observed_duration_seconds.toFixed(1)}s ·{" "}
-                                {a.known_behavior_percent.toFixed(0)}% known · {a.status}
+                                {t.smartShed.trackNumber}{a.track_id} — {a.total_observed_duration_seconds.toFixed(1)}s ·{" "}
+                                {a.known_behavior_percent.toFixed(0)}% {t.smartShed.knownTableHeader} · {a.status}
                               </SelectItem>
                             ))}
                           </SelectContent>
@@ -840,10 +841,10 @@ export default function SmartShedPage() {
                         <Table>
                           <TableHeader>
                             <TableRow className="hover:bg-transparent">
-                              <TableHead className="h-8 px-3">Track</TableHead>
-                              <TableHead className="h-8 px-3">Duration</TableHead>
-                              <TableHead className="h-8 px-3">Known</TableHead>
-                              <TableHead className="h-8 px-3">Eligibility</TableHead>
+                              <TableHead className="h-8 px-3">{t.smartShed.trackLabel}</TableHead>
+                              <TableHead className="h-8 px-3">{t.smartShed.durationTableHeader}</TableHead>
+                              <TableHead className="h-8 px-3">{t.smartShed.knownTableHeader}</TableHead>
+                              <TableHead className="h-8 px-3">{t.smartShed.eligibilityTableHeader}</TableHead>
                             </TableRow>
                           </TableHeader>
                           <TableBody>
@@ -866,10 +867,10 @@ export default function SmartShedPage() {
                                 <TableCell className="px-3 py-2">
                                   <Badge variant={statusBadgeVariant(a.status)}>
                                     {a.status === "INSUFFICIENT_EVIDENCE"
-                                      ? "Insufficient"
+                                      ? t.smartShed.insufficient
                                       : a.status === "ATTENTION_REQUIRED"
-                                      ? "Review"
-                                      : "Available"}
+                                      ? t.smartShed.review
+                                      : t.smartShed.available}
                                   </Badge>
                                 </TableCell>
                               </TableRow>
@@ -884,7 +885,7 @@ export default function SmartShedPage() {
                     <div className="rounded-sm border border-rule-strong bg-canvas p-3 space-y-2">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="font-display text-base font-bold text-ink">
-                          Temporary Track #{trackWelfare.track_id}
+                          {t.smartShed.temporaryTrackNumber}{trackWelfare.track_id}
                         </span>
                         <Badge variant={statusBadgeVariant(trackWelfare.status)}>
                           {trackWelfare.status}
@@ -897,7 +898,7 @@ export default function SmartShedPage() {
                       {(trackWelfare.insufficiency_reasons ?? []).length > 0 && (
                         <div className="rounded-sm border border-amber-muted/40 bg-mustard-soft/70 p-2.5 space-y-1">
                           <p className="font-bold text-ink">
-                            Why evidence is insufficient:
+                            {t.smartShed.whyEvidenceInsufficient}
                           </p>
                           <ul className="list-disc list-inside space-y-0.5 text-ink/90">
                             {(trackWelfare.insufficiency_reasons ?? []).map((r, i) => (
@@ -909,7 +910,7 @@ export default function SmartShedPage() {
 
                       {timeline && (timeline.segments ?? []).length > 0 && (
                         <div className="space-y-1 pt-1">
-                          <p className="font-bold text-ink">Observed segments</p>
+                          <p className="font-bold text-ink">{t.smartShed.observedSegments}</p>
                           <div className="max-h-36 overflow-y-auto divide-y divide-rule border border-rule bg-surface rounded-sm">
                             {(timeline.segments ?? []).map((seg, idx) => (
                               <div
@@ -940,16 +941,16 @@ export default function SmartShedPage() {
                   <CardHeader className="pb-3 border-b border-rule">
                     <CardTitle className="flex items-center gap-2">
                       <Info className="h-4 w-4 text-header" aria-hidden="true" />
-                      Behaviour breakdown &amp; evidence diagnostics
+                      {t.smartShed.behaviorBreakdown}
                     </CardTitle>
                   </CardHeader>
                   <CardContent className="pt-4 space-y-3 text-xs">
                     <p className="text-[11px] text-muted-foreground">
-                      Based on {obsDiagnostics.sampled} sampled observation(s)
+                      {t.smartShed.basedOnSampled} {obsDiagnostics.sampled} {t.smartShed.smoothedLabelsNote.replace('sampled observation(s).', '')}
                       {observationsTotal > obsDiagnostics.sampled
-                        ? ` (of ${observationsTotal} total)`
+                        ? ` ({t.smartShed.ofTotal} ${observationsTotal} total)`
                         : ""}
-                      . Smoothed labels determine eligibility; raw predictions are shown for transparency.
+                      .
                     </p>
 
                     <div className="space-y-2">
@@ -962,7 +963,7 @@ export default function SmartShedPage() {
                             <div className="flex items-center justify-between tabular-nums">
                               <span className="font-bold text-ink">{label}</span>
                               <span className="text-muted-foreground">
-                                {pct}% smoothed ({fin}) · raw: {raw}
+                                {pct}% {t.smartShed.smoothed} ({fin}) · {t.smartShed.rawLabel} {raw}
                               </span>
                             </div>
                             <div className="h-2.5 w-full rounded-sm border border-rule bg-secondary overflow-hidden">
@@ -977,7 +978,7 @@ export default function SmartShedPage() {
                       <div className="flex flex-wrap gap-2 pt-1">
                         {UNAVAILABLE_BEHAVIORS.map((label) => (
                           <Badge key={label} variant="outline" className="border-dashed text-muted-foreground">
-                            {label}: UNAVAILABLE
+                            {label}: {t.smartShed.unavailableBehavior}
                           </Badge>
                         ))}
                       </div>
@@ -989,7 +990,7 @@ export default function SmartShedPage() {
                           {obsDiagnostics.edgeClippedPct}%
                         </p>
                         <p className="text-[10px] font-semibold text-muted-foreground">
-                          Edge-clipped
+                          {t.smartShed.edgeClipped}
                         </p>
                       </div>
                       <div className="rounded-sm border border-rule bg-canvas p-2">
@@ -997,7 +998,7 @@ export default function SmartShedPage() {
                           {obsDiagnostics.overlapBandPct}%
                         </p>
                         <p className="text-[10px] font-semibold text-muted-foreground">
-                          AR overlap band
+                          {t.smartShed.arOverlapBand}
                         </p>
                       </div>
                       <div className="rounded-sm border border-rule bg-canvas p-2">
@@ -1005,7 +1006,7 @@ export default function SmartShedPage() {
                           {obsDiagnostics.lowDetConfPct}%
                         </p>
                         <p className="text-[10px] font-semibold text-muted-foreground">
-                          Low det. conf
+                          {t.smartShed.lowDetConf}
                         </p>
                       </div>
                     </div>
@@ -1018,11 +1019,11 @@ export default function SmartShedPage() {
           <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
             <CheckCircle2 className="h-3.5 w-3.5 text-header shrink-0" aria-hidden="true" />
             <span>
-              Pipeline method:{" "}
+              {t.smartShed.pipelineMethod}{" "}
               <strong className="text-ink">
-                {(job.summary?.behavior_classification_methods ?? ["heuristic"]).join(", ")}
+                {(job.summary?.behavior_classification_methods ?? [t.smartShed.heuristic]).join(", ")}
               </strong>{" "}
-              (no trained visual posture classifier configured). Temporary tracking IDs never link to permanent animal records.
+              {t.smartShed.noTrainedClassifier}
             </span>
           </div>
         </>
