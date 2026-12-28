@@ -123,7 +123,7 @@ function LoginFormInner() {
     setErrorMsg(null);
     void signInWithToken(result.accessToken, result.refreshToken)
       .then(() => {
-        toast.success(`${t.login.emailVerified} ${BRAND.name}`);
+        toast.success(`${t.login.emailVerified} ${t.brand.name}`);
         router.replace(nextPath);
       })
       .catch((err) => {
@@ -158,7 +158,7 @@ function LoginFormInner() {
     setSubmitting(true);
     try {
       await signInWithPassword(cleanedEmail, password);
-      toast.success(`${t.login.signedInTo} ${BRAND.name}`);
+      toast.success(`${t.login.signedInTo} ${t.brand.name}`);
       router.replace(nextPath);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : t.login.signInFailed);
@@ -304,7 +304,7 @@ function LoginFormInner() {
     setSubmitting(true);
     try {
       await signInAsDemo();
-      toast.success(`${t.login.enteredDemoMode} ${BRAND.name} ${t.login.enteredDemoModeSuffix}`);
+      toast.success(`${t.login.enteredDemoMode} ${t.brand.name} ${t.login.enteredDemoModeSuffix}`);
       router.replace("/dashboard");
     } catch (err) {
       setErrorMsg(
@@ -359,7 +359,7 @@ function LoginFormInner() {
               {authMode === "forgot"
                 ? t.login.forgotPasswordDescription
                 : authMode === "reset"
-                  ? `${t.login.resetPasswordDescription} ${BRAND.name} ${t.login.resetPasswordDescriptionAccount}`
+                  ? `${t.login.resetPasswordDescription} ${t.brand.name} ${t.login.resetPasswordDescriptionAccount}`
                   : authTab === "signin"
                     ? t.login.signInDescription
                     : t.login.signUpDescription}

@@ -12,7 +12,6 @@ import {
   Stethoscope,
 } from "lucide-react";
 import { toast } from "sonner";
-import { BRAND } from "@/lib/brand";
 import { useAuth } from "@/contexts/auth-context";
 import {
   formatDate,
@@ -202,7 +201,7 @@ export default function DashboardPage() {
       <EmptyFarmState
         title={
           hasNoFarms
-            ? `${t.dashboard.welcomeTo} ${BRAND.name} ${t.dashboard.noFarmLinkedYet}`
+            ? `${t.dashboard.welcomeTo} ${t.brand.name} ${t.dashboard.noFarmLinkedYet}`
             : t.dashboard.noActiveFarmSelected
         }
         description={

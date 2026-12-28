@@ -7,25 +7,26 @@ export interface RouteMeta {
 }
 
 export function getRouteMeta(pathname: string, t?: TranslationKeys): RouteMeta {
+  const brandName = t?.brand.name ?? BRAND.name;
   if (pathname === "/login") {
     const label = t?.routeMeta.signIn ?? "Sign In";
     return {
       title: label,
-      breadcrumbs: [{ label: BRAND.name }, { label }],
+      breadcrumbs: [{ label: brandName }, { label }],
     };
   }
   if (pathname === "/dashboard" || pathname === "/") {
     const label = t?.routeMeta.today ?? "Today";
     return {
       title: label,
-      breadcrumbs: [{ label: BRAND.name }, { label }],
+      breadcrumbs: [{ label: brandName }, { label }],
     };
   }
   if (pathname === "/animals") {
     const label = t?.routeMeta.animals ?? "Animals";
     return {
       title: label,
-      breadcrumbs: [{ label: BRAND.name, href: "/dashboard" }, { label }],
+      breadcrumbs: [{ label: brandName, href: "/dashboard" }, { label }],
     };
   }
   if (pathname.startsWith("/animals/")) {
@@ -33,7 +34,7 @@ export function getRouteMeta(pathname: string, t?: TranslationKeys): RouteMeta {
     return {
       title: t?.routeMeta.animalProfile ?? "Animal Profile",
       breadcrumbs: [
-        { label: BRAND.name, href: "/dashboard" },
+        { label: brandName, href: "/dashboard" },
         { label: t?.routeMeta.animals ?? "Animals", href: "/animals" },
         { label: id.slice(0, 8) },
       ],
@@ -43,14 +44,14 @@ export function getRouteMeta(pathname: string, t?: TranslationKeys): RouteMeta {
     const label = t?.routeMeta.welfare ?? "Welfare";
     return {
       title: label,
-      breadcrumbs: [{ label: BRAND.name, href: "/dashboard" }, { label }],
+      breadcrumbs: [{ label: brandName, href: "/dashboard" }, { label }],
     };
   }
   if (pathname === "/reproductive-care") {
     return {
       title: t?.routeMeta.breedingTitle ?? "Breeding & Reproductive Care",
       breadcrumbs: [
-        { label: BRAND.name, href: "/dashboard" },
+        { label: brandName, href: "/dashboard" },
         { label: t?.routeMeta.breedingCrumb ?? "Breeding" },
       ],
     };
@@ -59,7 +60,7 @@ export function getRouteMeta(pathname: string, t?: TranslationKeys): RouteMeta {
     return {
       title: t?.routeMeta.recoveryTitle ?? "Recovery & Interventions",
       breadcrumbs: [
-        { label: BRAND.name, href: "/dashboard" },
+        { label: brandName, href: "/dashboard" },
         { label: t?.routeMeta.recoveryCrumb ?? "Recovery" },
       ],
     };
@@ -68,21 +69,21 @@ export function getRouteMeta(pathname: string, t?: TranslationKeys): RouteMeta {
     const label = t?.routeMeta.calfCare ?? "Calf Care";
     return {
       title: label,
-      breadcrumbs: [{ label: BRAND.name, href: "/dashboard" }, { label }],
+      breadcrumbs: [{ label: brandName, href: "/dashboard" }, { label }],
     };
   }
   if (pathname === "/smart-shed") {
     const label = t?.routeMeta.smartShed ?? "Smart Shed";
     return {
       title: label,
-      breadcrumbs: [{ label: BRAND.name, href: "/dashboard" }, { label }],
+      breadcrumbs: [{ label: brandName, href: "/dashboard" }, { label }],
     };
   }
   if (pathname === "/traceability") {
     const label = t?.routeMeta.traceability ?? "Traceability";
     return {
       title: label,
-      breadcrumbs: [{ label: BRAND.name, href: "/dashboard" }, { label }],
+      breadcrumbs: [{ label: brandName, href: "/dashboard" }, { label }],
     };
   }
   if (pathname.startsWith("/traceability/")) {
@@ -90,7 +91,7 @@ export function getRouteMeta(pathname: string, t?: TranslationKeys): RouteMeta {
     return {
       title: t?.routeMeta.milkBatchVerification ?? "Milk Batch Verification",
       breadcrumbs: [
-        { label: BRAND.name, href: "/dashboard" },
+        { label: brandName, href: "/dashboard" },
         { label: t?.routeMeta.traceability ?? "Traceability", href: "/traceability" },
         { label: decodeURIComponent(code) },
       ],
@@ -100,18 +101,18 @@ export function getRouteMeta(pathname: string, t?: TranslationKeys): RouteMeta {
     const label = t?.routeMeta.reports ?? "Reports";
     return {
       title: label,
-      breadcrumbs: [{ label: BRAND.name, href: "/dashboard" }, { label }],
+      breadcrumbs: [{ label: brandName, href: "/dashboard" }, { label }],
     };
   }
   if (pathname === "/settings") {
     const label = t?.routeMeta.settings ?? "Settings";
     return {
       title: label,
-      breadcrumbs: [{ label: BRAND.name, href: "/dashboard" }, { label }],
+      breadcrumbs: [{ label: brandName, href: "/dashboard" }, { label }],
     };
   }
   return {
-    title: BRAND.name,
-    breadcrumbs: [{ label: BRAND.name }],
+    title: brandName,
+    breadcrumbs: [{ label: brandName }],
   };
 }

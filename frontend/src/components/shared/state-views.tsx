@@ -2,7 +2,6 @@
 
 import React from "react";
 import { AlertTriangle, Lock, RefreshCw, ServerOff, Sprout } from "lucide-react";
-import { BRAND } from "@/lib/brand";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -121,7 +120,7 @@ export function PermissionNotice({
 export function OfflineNotice({ message }: { message?: string }) {
   const t = useTranslations();
   const displayMessage =
-    message ?? `${t.stateViews.couldNotReach} ${BRAND.name} ${t.stateViews.backendVerify}`;
+    message ?? `${t.stateViews.couldNotReach} ${t.brand.name} ${t.stateViews.backendVerify}`;
 
   return (
     <Alert variant="warning" title={t.stateViews.connectionIssue}>
