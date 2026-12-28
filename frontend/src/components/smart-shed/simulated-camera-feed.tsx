@@ -3,6 +3,7 @@
 import React from "react";
 import { VideoOff, Cpu, Info } from "lucide-react";
 import type { ShedCamera } from "@/types";
+import { useLanguage } from "@/i18n";
 import { formatDateTime } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 
@@ -18,6 +19,7 @@ export function SimulatedCameraFeed({
   camera: ShedCamera;
   showOverlays: boolean;
 }) {
+  const { locale } = useLanguage();
   const isPlanned = camera.status === "Planned Integration";
 
   return (
@@ -95,7 +97,7 @@ export function SimulatedCameraFeed({
           </span>
         </div>
         <div className="rounded bg-black/50 px-2 py-1 text-white/80 backdrop-blur-xs">
-          {formatDateTime(camera.lastSampleTimestamp)}
+          {formatDateTime(camera.lastSampleTimestamp, locale)}
         </div>
       </div>
 
