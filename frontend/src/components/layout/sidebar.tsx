@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/contexts/auth-context";
-import { BRAND } from "@/lib/brand";
+import { useTranslations } from "@/contexts/language-context";
 import { FarmIdentityPlaceholder } from "@/components/shared/farm-identity-placeholder";
 import {
   Tooltip,
@@ -27,26 +27,13 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 
+import type { TranslationKeys } from "@/i18n/types";
+
 interface NavItem {
-  label: string;
+  labelKey: keyof TranslationKeys["nav"];
   href: string;
   icon: React.ComponentType<{ className?: string }>;
 }
-
-const DAILY_NAV_ITEMS: NavItem[] = [
-  { label: "Today", href: "/dashboard", icon: CalendarCheck },
-  { label: "Welfare", href: "/welfare", icon: ShieldCheck },
-  { label: "Breeding", href: "/reproductive-care", icon: HeartPulse },
-  { label: "Calf Care", href: "/calfcare", icon: HeartHandshake },
-];
-
-const OPS_NAV_ITEMS: NavItem[] = [
-  { label: "Animals", href: "/animals", icon: PawPrint },
-  { label: "Recovery", href: "/recovery", icon: Stethoscope },
-  { label: "Smart Shed", href: "/smart-shed", icon: Video },
-  { label: "Traceability", href: "/traceability", icon: QrCode },
-  { label: "Reports", href: "/reports", icon: FileBarChart2 },
-];
 
 interface SidebarProps {
   collapsed: boolean;
@@ -61,6 +48,22 @@ export function Sidebar({
 }: SidebarProps) {
   const pathname = usePathname();
   const { selectedFarmMembership, selectedFarmRole, signOut } = useAuth();
+  const t = useTranslations();
+
+  const DAILY_NAV_ITEMS: NavItem[] = [
+    { labelKey: "today", href: "/dashboard", icon: CalendarCheck },
+    { labelKey: "welfare", href: "/welfare", icon: ShieldCheck },
+    { labelKey: "breeding", href: "/reproductive-care", icon: HeartPulse },
+    { labelKey: "calfCare", href: "/calfcare", icon: HeartHandshake },
+  ];
+
+  const OPS_NAV_ITEMS: NavItem[] = [
+    { labelKey: "animals", href: "/animals", icon: PawPrint },
+    { labelKey: "recovery", href: "/recovery", icon: Stethoscope },
+    { labelKey: "smartShed", href: "/smart-shed", icon: Video },
+    { labelKey: "traceability", href: "/traceability", icon: QrCode },
+    { labelKey: "reports", href: "/reports", icon: FileBarChart2 },
+  ];
 
   useEffect(() => {
     if (!mobileOpen) return;
@@ -106,10 +109,10 @@ export function Sidebar({
         {(!collapsed || isMobile) && (
           <div className="flex flex-col min-w-0">
             <span className="font-display text-lg font-extrabold tracking-tight text-surface leading-none truncate">
-              {BRAND.name}
+              {t.brand.name}
             </span>
             <span className="text-[10px] font-bold uppercase tracking-wider text-[#DCE8D2] leading-tight mt-0.5 truncate">
-              {BRAND.subtitle}
+              {t.brand.subtitle}
             </span>
           </div>
         )}
@@ -119,7 +122,7 @@ export function Sidebar({
           type="button"
           onClick={onCloseMobile}
           className="inline-flex h-10 w-10 items-center justify-center rounded-sm border-2 border-surface/65 bg-deep-green text-surface hover:bg-[#1E3D2A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-gold cursor-pointer"
-          aria-label="Close navigation menu"
+          aria-label={t.header.closeMenu}
         >
           <X className="h-5 w-5" aria-hidden="true" />
         </button>
@@ -141,6 +144,7 @@ export function Sidebar({
       {items.map((item) => {
         const Icon = item.icon;
         const active = isActive(item.href);
+        const label = t.nav[item.labelKey];
 
         const linkEl = (
           <Link
@@ -164,7 +168,7 @@ export function Sidebar({
               aria-hidden="true"
             />
             {(!collapsed || isMobile) && (
-              <span className="flex-1 truncate">{item.label}</span>
+              <span className="flex-1 truncate">{label}</span>
             )}
           </Link>
         );
@@ -173,7 +177,7 @@ export function Sidebar({
           return (
             <Tooltip key={item.href} delayDuration={150}>
               <TooltipTrigger asChild>{linkEl}</TooltipTrigger>
-              <TooltipContent side="right">{item.label}</TooltipContent>
+              <TooltipContent side="right">{label}</TooltipContent>
             </Tooltip>
           );
         }
@@ -185,9 +189,9 @@ export function Sidebar({
   const renderContent = (isMobile = false) => (
     <div className="flex flex-1 flex-col overflow-y-auto px-3 py-4 gap-5">
       <nav className="space-y-5" aria-label="Main Navigation">
-        {renderGroup("Daily Care", DAILY_NAV_ITEMS, isMobile)}
+        {renderGroup(t.nav.dailyOps, DAILY_NAV_ITEMS, isMobile)}
         <div className="border-t border-sidebar-border" />
-        {renderGroup("Operations", OPS_NAV_ITEMS, isMobile)}
+        {renderGroup(t.nav.operations, OPS_NAV_ITEMS, isMobile)}
       </nav>
 
       {(!collapsed || isMobile) && (
@@ -218,7 +222,7 @@ export function Sidebar({
           )}
         >
           <Settings className="h-4 w-4 shrink-0 text-header" aria-hidden="true" />
-          {(!collapsed || isMobile) && <span>Settings</span>}
+          {(!collapsed || isMobile) && <span>{t.nav.settings}</span>}
         </Link>
 
         <button
@@ -234,7 +238,7 @@ export function Sidebar({
         >
           <LogOut className="h-4 w-4 shrink-0 text-urgent" aria-hidden="true" />
           {(!collapsed || isMobile) && (
-            <span className="truncate">Sign out</span>
+            <span className="truncate">{t.auth.signOut}</span>
           )}
         </button>
       </div>

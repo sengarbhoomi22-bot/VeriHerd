@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { ShieldCheck, Calculator, ClipboardCheck, CheckCircle2, Plus } from "lucide-react";
 import { toast } from "sonner";
+import { useTranslations } from "@/i18n";
 import { useAuth } from "@/contexts/auth-context";
 import { ApiError } from "@/lib/api-client";
 import { vatasaraApi } from "@/services/vatasara-api";
@@ -40,6 +41,7 @@ import {
 
 export default function WelfarePage() {
   const { selectedFarmId, selectedFarmRole, isPlatformAdmin } = useAuth();
+  const t = useTranslations();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [tiers, setTiers] = useState<WelfareTierResponse[]>([]);
@@ -100,7 +102,7 @@ export default function WelfarePage() {
       }
     } catch (err) {
       if (err instanceof DOMException && err.name === "AbortError") return;
-      setError(err instanceof ApiError ? err.detail : "Failed to load welfare data.");
+      setError(err instanceof ApiError ? err.detail : t.stateViews.unableToLoad);
     } finally {
       if (!signal?.aborted) setLoading(false);
     }
@@ -120,12 +122,12 @@ export default function WelfarePage() {
       try {
         const parsed: unknown = JSON.parse(indicatorInputsJson);
         if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-          toast.error("Indicator inputs must be a valid JSON object.");
+          toast.error(t.welfare.invalidIndicatorInputs);
           return;
         }
         parsedInputs = parsed as Record<string, unknown>;
       } catch {
-        toast.error("Invalid JSON in Indicator Inputs.");
+        toast.error(t.welfare.invalidJson);
         return;
       }
     }
@@ -137,11 +139,11 @@ export default function WelfarePage() {
         reproductive_health_score: reproScore ? Number(reproScore) : null,
         indicator_inputs: parsedInputs,
       });
-      toast.success("Welfare tier snapshot calculated");
+      toast.success(t.welfare.tierCalculated);
       setIndicatorInputsJson("");
       await loadWelfare();
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.detail : "Failed to calculate tier.");
+      toast.error(err instanceof ApiError ? err.detail : t.welfare.failedToCalculate);
     }
   };
 
@@ -170,23 +172,23 @@ export default function WelfarePage() {
           },
         },
       });
-      toast.success("Draft welfare rule version created");
+      toast.success(t.welfare.ruleCreated);
       setCreateRuleOpen(false);
       setNewVersionCode("");
       setNewRuleName("");
       await loadWelfare();
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.detail : "Failed to create rule version.");
+      toast.error(err instanceof ApiError ? err.detail : t.welfare.failedToCreate);
     }
   };
 
   const handleApproveRule = async (id: string) => {
     try {
       await vatasaraApi.welfare.approveRuleVersion(id);
-      toast.success("Welfare rule version approved");
+      toast.success(t.welfare.ruleApproved);
       await loadWelfare();
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.detail : "Failed to approve rule.");
+      toast.error(err instanceof ApiError ? err.detail : t.welfare.failedToApprove);
     }
   };
 
@@ -200,16 +202,16 @@ export default function WelfarePage() {
         findings: findings.trim(),
         outcome_status: outcomeStatus,
       });
-      toast.success("Inspector field check recorded");
+      toast.success(t.welfare.checkRecorded);
       setFindings("");
       await loadWelfare();
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.detail : "Failed to record field check.");
+      toast.error(err instanceof ApiError ? err.detail : t.welfare.failedToRecord);
     }
   };
 
   if (!selectedFarmId) return <EmptyFarmState />;
-  if (loading && tiers.length === 0) return <LoadingState label="Loading welfare tiers and rules..." />;
+  if (loading && tiers.length === 0) return <LoadingState label={t.welfare.loadingWelfare} />;
 
   const approvedRules = rules.filter((r) => r.status === "approved");
 
@@ -223,7 +225,7 @@ export default function WelfarePage() {
           <CardHeader className="pb-2">
             <CardTitle className="text-sm flex items-center gap-2">
               <Calculator className="h-4 w-4 text-forest" />
-              Calculate Farm Welfare Tier
+              {t.welfare.calculateTier}
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
@@ -231,14 +233,14 @@ export default function WelfarePage() {
               <PermissionNotice requiredRole="owner or veterinarian" currentRole={selectedFarmRole} />
             ) : approvedRules.length === 0 ? (
               <p className="text-xs text-muted-foreground">
-                No approved WelfareRuleVersion is available yet. A platform_admin must approve one first.
+                {t.welfare.noApprovedRule}
               </p>
             ) : (
               <form onSubmit={handleCalculate} className="space-y-3">
                 <div className="space-y-1.5">
-                  <Label>Approved Rule Version</Label>
+                  <Label>{t.welfare.approvedRule}</Label>
                   <Select value={ruleId} onValueChange={setRuleId}>
-                    <SelectTrigger className="text-xs"><SelectValue placeholder="Select rule" /></SelectTrigger>
+                    <SelectTrigger className="text-xs"><SelectValue placeholder={t.welfare.selectRule} /></SelectTrigger>
                     <SelectContent>
                       {approvedRules.map((r) => (
                         <SelectItem key={r.id} value={r.id}>
@@ -250,16 +252,16 @@ export default function WelfarePage() {
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <div className="space-y-1">
-                    <Label>Period Start</Label>
+                    <Label>{t.welfare.periodStart}</Label>
                     <Input type="date" required value={periodStart} onChange={(e) => setPeriodStart(e.target.value)} />
                   </div>
                   <div className="space-y-1">
-                    <Label>Period End</Label>
+                    <Label>{t.welfare.periodEnd}</Label>
                     <Input type="date" required value={periodEnd} onChange={(e) => setPeriodEnd(e.target.value)} />
                   </div>
                 </div>
                 <div className="space-y-1">
-                  <Label>Reproductive Health Score (Optional)</Label>
+                  <Label>{t.welfare.reproScore}</Label>
                   <Input
                     type="number"
                     step="0.01"
@@ -267,21 +269,21 @@ export default function WelfarePage() {
                     max="100"
                     value={reproScore}
                     onChange={(e) => setReproScore(e.target.value)}
-                    placeholder="Leave blank if not verified"
+                    placeholder={t.welfare.reproScorePlaceholder}
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label>Indicator Inputs JSON (Optional)</Label>
+                  <Label>{t.welfare.indicatorInputs}</Label>
                   <Textarea
                     value={indicatorInputsJson}
                     onChange={(e) => setIndicatorInputsJson(e.target.value)}
-                    placeholder='e.g. {"calf_care_score": 80}'
+                    placeholder={t.welfare.indicatorPlaceholder}
                     rows={2}
                     className="font-mono text-xs"
                   />
                 </div>
                 <Button type="submit" size="sm" className="bg-forest text-white">
-                  Calculate Tier Snapshot
+                  {t.welfare.calculateSnapshot}
                 </Button>
               </form>
             )}
@@ -293,7 +295,7 @@ export default function WelfarePage() {
           <CardHeader className="pb-2">
             <CardTitle className="text-sm flex items-center gap-2">
               <ClipboardCheck className="h-4 w-4 text-forest" />
-              Inspector Field Checks
+              {t.welfare.inspectorChecks}
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
@@ -303,19 +305,19 @@ export default function WelfarePage() {
                   <Select value={checkType} onValueChange={(v) => setCheckType(v as typeof checkType)}>
                     <SelectTrigger className="text-xs"><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="routine_audit">Routine Audit</SelectItem>
-                      <SelectItem value="flagged_case_review">Flagged Case Review</SelectItem>
-                      <SelectItem value="drug_spot_check">Drug Spot Check</SelectItem>
-                      <SelectItem value="calf_adoption_check">Calf Adoption Check</SelectItem>
+                      <SelectItem value="routine_audit">{t.welfare.routineAudit}</SelectItem>
+                      <SelectItem value="flagged_case_review">{t.welfare.flaggedReview}</SelectItem>
+                      <SelectItem value="drug_spot_check">{t.welfare.drugCheck}</SelectItem>
+                      <SelectItem value="calf_adoption_check">{t.welfare.calfCheck}</SelectItem>
                     </SelectContent>
                   </Select>
                   <Select value={outcomeStatus} onValueChange={(v) => setOutcomeStatus(v as typeof outcomeStatus)}>
                     <SelectTrigger className="text-xs"><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="verified">Verified</SelectItem>
-                      <SelectItem value="needs_followup">Needs Follow-up</SelectItem>
-                      <SelectItem value="not_verified">Not Verified</SelectItem>
-                      <SelectItem value="escalated">Escalated</SelectItem>
+                      <SelectItem value="verified">{t.welfare.verified}</SelectItem>
+                      <SelectItem value="needs_followup">{t.welfare.needsFollowup}</SelectItem>
+                      <SelectItem value="not_verified">{t.welfare.notVerified}</SelectItem>
+                      <SelectItem value="escalated">{t.welfare.escalated}</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -323,11 +325,11 @@ export default function WelfarePage() {
                   required
                   value={findings}
                   onChange={(e) => setFindings(e.target.value)}
-                  placeholder="Inspector findings..."
+                  placeholder={t.welfare.findingsPlaceholder}
                   rows={2}
                 />
                 <Button type="submit" size="sm" className="bg-forest text-white">
-                  Record Field Check
+                  {t.welfare.recordFieldCheck}
                 </Button>
               </form>
             ) : (
@@ -337,7 +339,7 @@ export default function WelfarePage() {
             {canViewChecks && (
               <div className="space-y-1.5 pt-2 border-t border-border">
                 {fieldChecks.length === 0 ? (
-                  <p className="text-xs text-muted-foreground">No field checks recorded.</p>
+                  <p className="text-xs text-muted-foreground">{t.welfare.noFieldChecks}</p>
                 ) : (
                   fieldChecks.slice(0, 5).map((fc) => (
                     <div key={fc.id} className="text-xs border border-border rounded p-2 flex justify-between gap-2">
@@ -360,31 +362,31 @@ export default function WelfarePage() {
         <CardHeader className="pb-2">
           <CardTitle className="text-sm flex items-center gap-2">
             <ShieldCheck className="h-4 w-4 text-forest" />
-            Farm Welfare Tier History ({tiers.length})
+            {t.welfare.tierHistory} ({tiers.length})
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-2">
           {tiers.length === 0 ? (
             <p className="text-xs text-muted-foreground py-4">
-              No welfare tier snapshots recorded for this farm. Missing data is never treated as negative evidence.
+              {t.welfare.noTierHistory}
             </p>
           ) : (
-            tiers.map((t) => (
-              <div key={t.id} className="rounded-md border border-border p-3 text-xs space-y-1">
+            tiers.map((tierItem) => (
+              <div key={tierItem.id} className="rounded-md border border-border p-3 text-xs space-y-1">
                 <div className="flex items-center justify-between">
                   <span className="font-semibold capitalize text-charcoal">
-                    Tier: {t.tier.replace(/_/g, " ")}
+                    {t.welfare.tier}: {tierItem.tier.replace(/_/g, " ")}
                   </span>
                   <span className="text-muted-foreground">
-                    {t.period_start} → {t.period_end}
+                    {tierItem.period_start} → {tierItem.period_end}
                   </span>
                 </div>
                 <p className="text-muted-foreground">
-                  Confidence: {t.confidence_score ?? "Not Recorded"} · Critical Floor Breached:{" "}
-                  {t.critical_floor_breached ? "Yes" : "No"}
+                  {t.welfare.confidence}: {tierItem.confidence_score ?? t.dashboard.notRecorded} · {t.welfare.criticalFloorBreached}:{" "}
+                  {tierItem.critical_floor_breached ? t.welfare.yes : t.welfare.no}
                 </p>
-                {t.reasons.length > 0 && (
-                  <p className="text-charcoal/80">Reasons: {t.reasons.join("; ")}</p>
+                {tierItem.reasons.length > 0 && (
+                  <p className="text-charcoal/80">{t.welfare.reasons}: {tierItem.reasons.join("; ")}</p>
                 )}
               </div>
             ))
@@ -395,7 +397,7 @@ export default function WelfarePage() {
       {/* Platform Admin Rules */}
       <Card className="border-border bg-white">
         <CardHeader className="pb-2 flex flex-row items-center justify-between">
-          <CardTitle className="text-sm">Welfare Rule Versions</CardTitle>
+          <CardTitle className="text-sm">{t.welfare.ruleVersions}</CardTitle>
           {isPlatformAdmin && (
             <Button
               size="sm"
@@ -403,7 +405,7 @@ export default function WelfarePage() {
               onClick={() => setCreateRuleOpen(true)}
             >
               <Plus className="h-3.5 w-3.5 mr-1" />
-              Create Rule Version
+              {t.welfare.createRuleVersion}
             </Button>
           )}
         </CardHeader>
@@ -413,15 +415,15 @@ export default function WelfarePage() {
               <div>
                 <span className="font-medium">{r.version_code} — {r.name}</span>
                 <p className="text-[11px] text-muted-foreground">
-                  Active: {r.active_principles.join(", ")} · Deferred: {r.deferred_principles.join(", ")}
+                  {t.welfare.active}: {r.active_principles.join(", ")} · {t.welfare.deferred}: {r.deferred_principles.join(", ")}
                 </p>
               </div>
               <div className="flex items-center gap-2">
-                <Badge variant="outline" className="capitalize">{r.status}</Badge>
+                <Badge variant="outline" className="capitalize">{r.status === 'draft' ? t.welfare.draft : t.welfare.approved}</Badge>
                 {isPlatformAdmin && r.status === "draft" && (
                   <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => void handleApproveRule(r.id)}>
                     <CheckCircle2 className="h-3.5 w-3.5 mr-1 text-forest" />
-                    Approve
+                    {t.welfare.approve}
                   </Button>
                 )}
               </div>
@@ -433,44 +435,44 @@ export default function WelfarePage() {
       <Dialog open={createRuleOpen} onOpenChange={setCreateRuleOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Create Welfare Rule Version (Platform Admin)</DialogTitle>
+            <DialogTitle>{t.welfare.createRuleVersion} (Platform Admin)</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleCreateRuleVersion} className="space-y-3 text-xs">
             <div className="grid grid-cols-2 gap-2">
               <div className="space-y-1">
-                <Label>Version Code *</Label>
+                <Label>{t.welfare.versionCode}</Label>
                 <Input required value={newVersionCode} onChange={(e) => setNewVersionCode(e.target.value)} placeholder="v2" />
               </div>
               <div className="space-y-1">
-                <Label>Name *</Label>
-                <Input required value={newRuleName} onChange={(e) => setNewRuleName(e.target.value)} placeholder="Phase 1 Standard" />
+                <Label>{t.welfare.ruleName}</Label>
+                <Input required value={newRuleName} onChange={(e) => setNewRuleName(e.target.value)} placeholder={t.welfare.ruleNamePlaceholder} />
               </div>
             </div>
             <div className="space-y-1">
-              <Label>Active Principles (comma-separated) *</Label>
+              <Label>{t.welfare.activePrinciples}</Label>
               <Input required value={activePrinciples} onChange={(e) => setActivePrinciples(e.target.value)} />
             </div>
             <div className="space-y-1">
-              <Label>Deferred Principles (comma-separated)</Label>
+              <Label>{t.welfare.deferredPrinciples}</Label>
               <Input value={deferredPrinciples} onChange={(e) => setDeferredPrinciples(e.target.value)} />
             </div>
             <div className="grid grid-cols-3 gap-2">
               <div className="space-y-1">
-                <Label>Gold Cutoff</Label>
+                <Label>{t.welfare.goldCutoff}</Label>
                 <Input type="number" value={goldCutoff} onChange={(e) => setGoldCutoff(e.target.value)} />
               </div>
               <div className="space-y-1">
-                <Label>Silver Cutoff</Label>
+                <Label>{t.welfare.silverCutoff}</Label>
                 <Input type="number" value={silverCutoff} onChange={(e) => setSilverCutoff(e.target.value)} />
               </div>
               <div className="space-y-1">
-                <Label>Bronze Cutoff</Label>
+                <Label>{t.welfare.bronzeCutoff}</Label>
                 <Input type="number" value={bronzeCutoff} onChange={(e) => setBronzeCutoff(e.target.value)} />
               </div>
             </div>
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setCreateRuleOpen(false)}>Cancel</Button>
-              <Button type="submit" className="bg-forest text-white">Create Draft Rule</Button>
+              <Button type="button" variant="outline" onClick={() => setCreateRuleOpen(false)}>{t.common.cancel}</Button>
+              <Button type="submit" className="bg-forest text-white">{t.welfare.createDraftRule}</Button>
             </DialogFooter>
           </form>
         </DialogContent>

@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/auth-context";
+import { useTranslations } from "@/i18n";
 import { ApiError } from "@/lib/api-client";
 import { vatasaraApi } from "@/services/vatasara-api";
 import { formatShortDate } from "@/lib/today-tasks";
@@ -57,11 +58,13 @@ import {
 } from "@/components/shared/state-views";
 
 function AnimalStatusBadge({ animal }: { animal: AnimalResponse }) {
+  const t = useTranslations();
+  
   if (animal.death_verification_status === "pending_vet_verification") {
     return (
       <Badge variant="danger">
         <AlertCircle className="h-3 w-3" aria-hidden="true" />
-        Death pending vet
+        {t.animals.deathPendingVet}
       </Badge>
     );
   }
@@ -70,14 +73,14 @@ function AnimalStatusBadge({ animal }: { animal: AnimalResponse }) {
       return (
         <Badge variant="success">
           <Check className="h-3 w-3" aria-hidden="true" />
-          Active
+          {t.animals.statusActive}
         </Badge>
       );
     case "deceased":
       return (
         <Badge variant="danger">
           <AlertCircle className="h-3 w-3" aria-hidden="true" />
-          Deceased
+          {t.animals.statusDeceased}
         </Badge>
       );
     default:
@@ -98,6 +101,7 @@ function badgeToneForAnimal(animal: AnimalResponse): "gold" | "urgent" | "neutra
 }
 
 export default function AnimalsPage() {
+  const t = useTranslations();
   const { selectedFarmId, selectedFarmMembership, selectedFarmRole } = useAuth();
   const [items, setItems] = useState<AnimalResponse[]>([]);
   const [total, setTotal] = useState(0);
@@ -153,12 +157,14 @@ export default function AnimalsPage() {
         setTotal(res.total);
       } catch (err) {
         if (err instanceof DOMException && err.name === "AbortError") return;
-        setError(err instanceof ApiError ? err.detail : "Failed to load animals.");
+        setError(err instanceof ApiError ? err.detail : t.animals.failedToLoad);
       } finally {
         if (!signal?.aborted) setLoading(false);
       }
     },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [offset, selectedFarmId, speciesFilter, statusFilter]
+    // t.animals is stable from useTranslations hook
   );
 
   useEffect(() => {
@@ -222,7 +228,7 @@ export default function AnimalsPage() {
         dob: dob || null,
         dob_is_estimated: dobEstimated,
       });
-      toast.success("Animal registered");
+      toast.success(t.animals.animalRegistered);
       setAddOpen(false);
       setTag("");
       setDisplayName("");
@@ -231,7 +237,7 @@ export default function AnimalsPage() {
       setDobEstimated(false);
       await loadAnimals();
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.detail : "Failed to register animal.");
+      toast.error(err instanceof ApiError ? err.detail : t.animals.failedToRegister);
     } finally {
       setSubmitting(false);
     }
@@ -242,16 +248,16 @@ export default function AnimalsPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Animals"
+        title={t.animals.pageTitle}
         description={
           selectedFarmMembership
-            ? `Registered cattle and buffalo for ${selectedFarmMembership.farm_name}.`
-            : "Registered cattle and buffalo scoped to your selected farm."
+            ? `${t.animals.pageDescription} ${selectedFarmMembership.farm_name}.`
+            : t.animals.pageDescriptionFallback
         }
         badge={
           !error ? (
             <Badge variant="gold" className="tabular-nums text-xs">
-              {total} total
+              {total} {t.animals.totalBadge}
             </Badge>
           ) : undefined
         }
@@ -259,7 +265,7 @@ export default function AnimalsPage() {
           canRegister ? (
             <Button size="touch" onClick={() => setAddOpen(true)}>
               <Plus className="h-4 w-4" aria-hidden="true" />
-              Register animal
+              {t.animals.registerAnimal}
             </Button>
           ) : undefined
         }
@@ -276,16 +282,16 @@ export default function AnimalsPage() {
       {!error && items.length > 0 && (
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-sm border border-rule-strong bg-surface px-4 py-2.5 text-xs">
           <span className="font-bold text-ink tabular-nums">
-            Showing {items.length} of {total}
+            {t.animals.showing} {items.length} {t.animals.of} {total}
           </span>
           <span className="text-muted-foreground tabular-nums">
-            Active on page: <strong className="text-ink">{pageCounts.active}</strong>
+            {t.animals.activeOnPage} <strong className="text-ink">{pageCounts.active}</strong>
           </span>
           <span className="text-muted-foreground tabular-nums">
-            Cows: <strong className="text-ink">{pageCounts.cows}</strong>
+            {t.animals.cows} <strong className="text-ink">{pageCounts.cows}</strong>
           </span>
           <span className="text-muted-foreground tabular-nums">
-            Buffaloes: <strong className="text-ink">{pageCounts.buffaloes}</strong>
+            {t.animals.buffaloes} <strong className="text-ink">{pageCounts.buffaloes}</strong>
           </span>
         </div>
       )}
@@ -301,8 +307,8 @@ export default function AnimalsPage() {
             <Input
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search tag, name, or breed..."
-              aria-label="Search animals by tag, name, or breed"
+              placeholder={t.animals.searchPlaceholder}
+              aria-label={t.animals.searchAriaLabel}
               className="pl-9"
             />
           </div>
@@ -317,14 +323,14 @@ export default function AnimalsPage() {
             >
               <SelectTrigger
                 className="w-full sm:w-40"
-                aria-label="Filter by species"
+                aria-label={t.animals.filterBySpecies}
               >
-                <SelectValue placeholder="Species" />
+                <SelectValue placeholder={t.animals.species} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All species</SelectItem>
-                <SelectItem value="cow">Cow</SelectItem>
-                <SelectItem value="buffalo">Buffalo</SelectItem>
+                <SelectItem value="all">{t.animals.allSpecies}</SelectItem>
+                <SelectItem value="cow">{t.animals.cow}</SelectItem>
+                <SelectItem value="buffalo">{t.animals.buffalo}</SelectItem>
               </SelectContent>
             </Select>
 
@@ -337,17 +343,17 @@ export default function AnimalsPage() {
             >
               <SelectTrigger
                 className="w-full sm:w-44"
-                aria-label="Filter by status"
+                aria-label={t.animals.filterByStatus}
               >
-                <SelectValue placeholder="Status" />
+                <SelectValue placeholder={t.animals.status} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All statuses</SelectItem>
-                <SelectItem value="active">Active</SelectItem>
-                <SelectItem value="transferred">Transferred</SelectItem>
-                <SelectItem value="sold">Sold</SelectItem>
-                <SelectItem value="deceased">Deceased</SelectItem>
-                <SelectItem value="inactive">Inactive</SelectItem>
+                <SelectItem value="all">{t.animals.allStatuses}</SelectItem>
+                <SelectItem value="active">{t.animals.active}</SelectItem>
+                <SelectItem value="transferred">{t.animals.transferred}</SelectItem>
+                <SelectItem value="sold">{t.animals.sold}</SelectItem>
+                <SelectItem value="deceased">{t.animals.deceased}</SelectItem>
+                <SelectItem value="inactive">{t.animals.inactive}</SelectItem>
               </SelectContent>
             </Select>
 
@@ -355,16 +361,16 @@ export default function AnimalsPage() {
               variant="outline"
               onClick={() => setSortAsc((s) => !s)}
               className="shrink-0"
-              aria-label={`Sort by tag ${sortAsc ? "descending" : "ascending"}`}
+              aria-label={sortAsc ? t.animals.sortDescending : t.animals.sortAscending}
             >
               <ArrowUpDown className="h-4 w-4" aria-hidden="true" />
-              Tag {sortAsc ? "A–Z" : "Z–A"}
+              {sortAsc ? t.animals.tagAZ : t.animals.tagZA}
             </Button>
 
             {hasActiveFilters && (
               <Button variant="ghost" onClick={resetFilters} className="shrink-0">
                 <X className="h-4 w-4" aria-hidden="true" />
-                Clear
+                {t.animals.clear}
               </Button>
             )}
           </div>
@@ -373,28 +379,28 @@ export default function AnimalsPage() {
 
       {error && (
         <ErrorState
-          title="Unable to load farm animals"
+          title={t.animals.unableToLoad}
           message={error}
           onRetry={() => void loadAnimals()}
         />
       )}
 
       {loading ? (
-        <LoadingState label="Loading farm herd registry..." />
+        <LoadingState label={t.stateViews.loadingRecords} />
       ) : !error && filteredItems.length === 0 ? (
         <EmptyState
           icon={Search}
-          title={hasActiveFilters ? "No matching animals" : "No animals registered yet"}
+          title={hasActiveFilters ? t.animals.noMatchingAnimals : t.animals.noAnimalsYet}
           description={
             hasActiveFilters
-              ? "Try clearing your search or changing the species/status filters."
-              : "Register the first cow or buffalo on this farm to begin tracking reproductive, recovery, and welfare records."
+              ? t.animals.noMatchingDescription
+              : t.animals.noAnimalsDescription
           }
           actionLabel={
             hasActiveFilters
-              ? "Clear filters"
+              ? t.animals.clearFilters
               : canRegister
-              ? "Register animal"
+              ? t.animals.registerAnimal
               : undefined
           }
           onAction={
@@ -412,13 +418,13 @@ export default function AnimalsPage() {
             <Table>
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
-                  <TableHead>Animal</TableHead>
-                  <TableHead>Pashu Aadhaar Tag</TableHead>
-                  <TableHead>Species &amp; Breed</TableHead>
-                  <TableHead>Sex</TableHead>
-                  <TableHead>Date of Birth</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Action</TableHead>
+                  <TableHead>{t.animals.animal}</TableHead>
+                  <TableHead>{t.animals.pashuAadhaarTag}</TableHead>
+                  <TableHead>{t.animals.speciesAndBreed}</TableHead>
+                  <TableHead>{t.animals.sex}</TableHead>
+                  <TableHead>{t.animals.dateOfBirth}</TableHead>
+                  <TableHead>{t.animals.status}</TableHead>
+                  <TableHead className="text-right">{t.animals.action}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -426,7 +432,7 @@ export default function AnimalsPage() {
                   const name =
                     animal.display_name?.trim() ||
                     animal.pashu_aadhaar_tag ||
-                    `Animal ${animal.id.slice(0, 8)}`;
+                    `${t.animals.animalFallback} ${animal.id.slice(0, 8)}`;
                   return (
                     <TableRow key={animal.id}>
                       <TableCell>
@@ -447,20 +453,20 @@ export default function AnimalsPage() {
                         </div>
                       </TableCell>
                       <TableCell className="font-mono text-xs font-medium text-ink/90 whitespace-nowrap">
-                        {animal.pashu_aadhaar_tag || "Not recorded"}
+                        {animal.pashu_aadhaar_tag || t.animals.notRecorded}
                       </TableCell>
                       <TableCell className="text-xs capitalize">
                         <span className="font-semibold text-ink">{animal.species}</span>
                         <span className="text-muted-foreground">
-                          {animal.breed ? ` · ${animal.breed}` : " · Breed not recorded"}
+                          {animal.breed ? ` · ${animal.breed}` : ` · ${t.animals.breedNotRecorded}`}
                         </span>
                       </TableCell>
                       <TableCell className="text-xs capitalize text-ink">
                         {animal.sex}
                       </TableCell>
                       <TableCell className="text-xs tabular-nums text-ink whitespace-nowrap">
-                        {animal.dob ? formatShortDate(animal.dob) : "Not recorded"}
-                        {animal.dob && animal.dob_is_estimated ? " (est.)" : ""}
+                        {animal.dob ? formatShortDate(animal.dob) : t.animals.notRecorded}
+                        {animal.dob && animal.dob_is_estimated ? ` (${t.animals.estimated})` : ""}
                       </TableCell>
                       <TableCell>
                         <AnimalStatusBadge animal={animal} />
@@ -468,7 +474,7 @@ export default function AnimalsPage() {
                       <TableCell className="text-right">
                         <Button asChild size="sm" variant="outline">
                           <Link href={`/animals/${animal.id}`}>
-                            Open
+                            {t.animals.open}
                             <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                           </Link>
                         </Button>
@@ -481,12 +487,12 @@ export default function AnimalsPage() {
           </div>
 
           {/* Mobile stacked card view */}
-          <ul className="divide-y divide-rule md:hidden" aria-label="Registered animals">
+          <ul className="divide-y divide-rule md:hidden" aria-label={t.animals.registeredAnimalsLabel}>
             {filteredItems.map((animal) => {
               const name =
                 animal.display_name?.trim() ||
                 animal.pashu_aadhaar_tag ||
-                `Animal ${animal.id.slice(0, 8)}`;
+                `${t.animals.animalFallback} ${animal.id.slice(0, 8)}`;
               return (
                 <li key={animal.id} className="p-4 space-y-3">
                   <div className="flex items-start justify-between gap-3">
@@ -506,7 +512,7 @@ export default function AnimalsPage() {
                           {name}
                         </Link>
                         <p className="font-mono text-[11px] text-muted-foreground truncate">
-                          {animal.pashu_aadhaar_tag || "No tag recorded"}
+                          {animal.pashu_aadhaar_tag || t.animals.noTagRecorded}
                         </p>
                       </div>
                     </div>
@@ -520,14 +526,14 @@ export default function AnimalsPage() {
                     </span>
                     <span className="capitalize">{animal.sex}</span>
                     <span className="tabular-nums">
-                      DOB: {animal.dob ? formatShortDate(animal.dob) : "Not recorded"}
-                      {animal.dob && animal.dob_is_estimated ? " (est.)" : ""}
+                      {t.animals.dob} {animal.dob ? formatShortDate(animal.dob) : t.animals.notRecorded}
+                      {animal.dob && animal.dob_is_estimated ? ` (${t.animals.estimated})` : ""}
                     </span>
                   </div>
 
                   <Button asChild variant="outline" size="touch" className="w-full">
                     <Link href={`/animals/${animal.id}`}>
-                      Open profile
+                      {t.animals.openProfile}
                       <ArrowRight className="h-4 w-4" aria-hidden="true" />
                     </Link>
                   </Button>
@@ -539,7 +545,7 @@ export default function AnimalsPage() {
           {total > limit && (
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-t-2 border-rule bg-[#F3ECDF] px-4 py-3 text-xs text-ink">
               <span className="font-semibold tabular-nums">
-                Showing {offset + 1}–{Math.min(offset + limit, total)} of {total} animals
+                {t.animals.showing} {offset + 1}–{Math.min(offset + limit, total)} {t.animals.of} {total} {t.animals.pageTitle.toLowerCase()}
               </span>
               <div className="flex gap-2">
                 <Button
@@ -548,7 +554,7 @@ export default function AnimalsPage() {
                   disabled={offset === 0}
                   onClick={() => setOffset(Math.max(0, offset - limit))}
                 >
-                  Previous
+                  {t.animals.previous}
                 </Button>
                 <Button
                   size="sm"
@@ -556,7 +562,7 @@ export default function AnimalsPage() {
                   disabled={offset + limit >= total}
                   onClick={() => setOffset(offset + limit)}
                 >
-                  Next
+                  {t.animals.next}
                 </Button>
               </div>
             </div>
@@ -567,33 +573,33 @@ export default function AnimalsPage() {
       <Dialog open={addOpen} onOpenChange={setAddOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Register animal</DialogTitle>
+            <DialogTitle>{t.animals.registerDialogTitle}</DialogTitle>
             <DialogDescription>
-              Adds a new cow or buffalo to the currently selected farm. Leave optional fields blank if not yet recorded.
+              {t.animals.registerDialogDescription}
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleRegister} className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <Label htmlFor="tag">Pashu Aadhaar tag</Label>
+                <Label htmlFor="tag">{t.animals.pashuAadhaarTagLabel}</Label>
                 <Input
                   id="tag"
                   value={tag}
                   onChange={(e) => setTag(e.target.value)}
-                  placeholder="Optional ear tag"
+                  placeholder={t.animals.pashuAadhaarTagPlaceholder}
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="display_name">Animal name</Label>
+                <Label htmlFor="display_name">{t.animals.animalNameLabel}</Label>
                 <Input
                   id="display_name"
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
-                  placeholder="Optional display name"
+                  placeholder={t.animals.animalNamePlaceholder}
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="species-select">Species *</Label>
+                <Label htmlFor="species-select">{t.animals.speciesLabel}</Label>
                 <Select
                   value={species}
                   onValueChange={(v) => setSpecies(v as "cow" | "buffalo")}
@@ -602,13 +608,13 @@ export default function AnimalsPage() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="cow">Cow</SelectItem>
-                    <SelectItem value="buffalo">Buffalo</SelectItem>
+                    <SelectItem value="cow">{t.animals.cow}</SelectItem>
+                    <SelectItem value="buffalo">{t.animals.buffalo}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="sex-select">Sex *</Label>
+                <Label htmlFor="sex-select">{t.animals.sexLabel}</Label>
                 <Select
                   value={sex}
                   onValueChange={(v) => setSex(v as "female" | "male" | "unknown")}
@@ -617,23 +623,23 @@ export default function AnimalsPage() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="female">Female</SelectItem>
-                    <SelectItem value="male">Male</SelectItem>
-                    <SelectItem value="unknown">Unknown</SelectItem>
+                    <SelectItem value="female">{t.animals.female}</SelectItem>
+                    <SelectItem value="male">{t.animals.male}</SelectItem>
+                    <SelectItem value="unknown">{t.animals.unknown}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="breed">Breed</Label>
+                <Label htmlFor="breed">{t.animals.breedLabel}</Label>
                 <Input
                   id="breed"
                   value={breed}
                   onChange={(e) => setBreed(e.target.value)}
-                  placeholder="e.g. Gir, Murrah, Deoni"
+                  placeholder={t.animals.breedPlaceholder}
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="dob">Date of birth</Label>
+                <Label htmlFor="dob">{t.animals.dobLabel}</Label>
                 <Input
                   id="dob"
                   type="date"
@@ -650,7 +656,7 @@ export default function AnimalsPage() {
                 onChange={(e) => setDobEstimated(e.target.checked)}
                 className="h-4 w-4 rounded-sm border-2 border-ink accent-header"
               />
-              Date of birth is estimated
+              {t.animals.dobEstimated}
             </label>
 
             <DialogFooter>
@@ -659,10 +665,10 @@ export default function AnimalsPage() {
                 variant="outline"
                 onClick={() => setAddOpen(false)}
               >
-                Cancel
+                {t.animals.cancel}
               </Button>
               <Button type="submit" disabled={submitting}>
-                {submitting ? "Registering..." : "Register animal"}
+                {submitting ? t.animals.registering : t.animals.registerAnimal}
               </Button>
             </DialogFooter>
           </form>

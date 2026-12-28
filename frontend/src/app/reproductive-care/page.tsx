@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { HeartPulse, Plus, CheckCircle2, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
+import { useTranslations } from "@/i18n";
 import { useAuth } from "@/contexts/auth-context";
 import { ApiError } from "@/lib/api-client";
 import { vatasaraApi } from "@/services/vatasara-api";
@@ -41,6 +42,7 @@ import {
 
 export default function ReproductiveCarePage() {
   const { selectedFarmId, selectedFarmRole } = useAuth();
+  const t = useTranslations();
   const [animals, setAnimals] = useState<AnimalResponse[]>([]);
   const [selectedAnimalId, setSelectedAnimalId] = useState<string>("");
   const [events, setEvents] = useState<ReproductiveEventResponse[]>([]);
@@ -124,7 +126,7 @@ export default function ReproductiveCarePage() {
         setError(
           err instanceof ApiError
             ? err.detail
-            : "Failed to load breeding context."
+            : t.reproductiveCare.failedToLoadContext
         );
       } finally {
         if (!signal?.aborted) setLoading(false);
@@ -165,7 +167,7 @@ export default function ReproductiveCarePage() {
         toast.error(
           err instanceof ApiError
             ? err.detail
-            : "Failed to load reproductive events."
+            : t.reproductiveCare.failedToLoadEvents
         );
       }
     },
@@ -195,12 +197,12 @@ export default function ReproductiveCarePage() {
         occurred_at: new Date(occurredAt).toISOString(),
         notes: notes.trim() || null,
       });
-      toast.success("Reproductive event recorded");
+      toast.success(t.reproductiveCare.eventRecorded);
       setNotes("");
       await loadAnimalEvents(selectedAnimalId);
     } catch (err) {
       toast.error(
-        err instanceof ApiError ? err.detail : "Failed to record event."
+        err instanceof ApiError ? err.detail : t.reproductiveCare.failedToRecord
       );
     } finally {
       setSubmitting(false);
@@ -216,11 +218,11 @@ export default function ReproductiveCarePage() {
         version: ev.version,
         vet_verification_status: status,
       });
-      toast.success(`Event marked ${status}`);
+      toast.success(`${t.reproductiveCare.eventMarked} ${status}`);
       await loadAnimalEvents(selectedAnimalId);
     } catch (err) {
       toast.error(
-        err instanceof ApiError ? err.detail : "Failed to verify event."
+        err instanceof ApiError ? err.detail : t.reproductiveCare.failedToVerify
       );
     }
   };
@@ -231,10 +233,10 @@ export default function ReproductiveCarePage() {
       .slice(0, 10);
     try {
       await vatasaraApi.recovery.openCase(eventId, { due_date: dueDate });
-      toast.success("Recovery case opened from reproductive event");
+      toast.success(t.reproductiveCare.recoveryCaseOpened);
     } catch (err) {
       toast.error(
-        err instanceof ApiError ? err.detail : "Unable to open recovery case."
+        err instanceof ApiError ? err.detail : t.reproductiveCare.unableToOpenRecovery
       );
     }
   };
@@ -249,13 +251,13 @@ export default function ReproductiveCarePage() {
         severity: compSeverity,
         description: compDescription.trim() || null,
       });
-      toast.success("Complication recorded");
+      toast.success(t.reproductiveCare.complicationRecorded);
       setCompEventId(null);
       setCompDescription("");
       await loadAnimalEvents(selectedAnimalId);
     } catch (err) {
       toast.error(
-        err instanceof ApiError ? err.detail : "Failed to record complication."
+        err instanceof ApiError ? err.detail : t.reproductiveCare.failedToRecordComplication
       );
     } finally {
       setCompSubmitting(false);
@@ -272,20 +274,20 @@ export default function ReproductiveCarePage() {
       });
       toast.success(
         approved
-          ? "Complication category approved by veterinarian"
-          : "Complication approval removed"
+          ? t.reproductiveCare.categoryApproved
+          : t.reproductiveCare.approvalRemoved
       );
       await loadAnimalEvents(selectedAnimalId);
     } catch (err) {
       toast.error(
-        err instanceof ApiError ? err.detail : "Failed to verify complication."
+        err instanceof ApiError ? err.detail : t.reproductiveCare.failedToVerifyComplication
       );
     }
   };
 
   if (!selectedFarmId) return <EmptyFarmState />;
   if (loading && animals.length === 0)
-    return <LoadingState label="Loading breeding records..." />;
+    return <LoadingState label={t.reproductiveCare.loadingBreedingRecords} />;
 
   return (
     <div className="space-y-4">
@@ -298,15 +300,15 @@ export default function ReproductiveCarePage() {
           <div>
             <h2 className="text-sm font-semibold text-charcoal flex items-center gap-2">
               <HeartPulse className="h-4 w-4 text-forest" />
-              Animal Reproductive Timeline
+              {t.reproductiveCare.animalTimeline}
             </h2>
             <p className="text-xs text-muted-foreground">
-              Manual &amp; veterinarian-verified reproductive records (not inferred from Smart Shed CCTV).
+              {t.reproductiveCare.manualVerifiedRecords}
             </p>
           </div>
           <Select value={selectedAnimalId} onValueChange={setSelectedAnimalId}>
             <SelectTrigger className="w-full sm:w-72 text-xs">
-              <SelectValue placeholder="Select an animal" />
+              <SelectValue placeholder={t.reproductiveCare.selectAnimal} />
             </SelectTrigger>
             <SelectContent>
               {animals.map((a) => (
@@ -325,7 +327,7 @@ export default function ReproductiveCarePage() {
           <CardHeader className="pb-2">
             <CardTitle className="text-sm flex items-center gap-1.5">
               <Plus className="h-4 w-4 text-forest" />
-              Record Reproductive Event
+              {t.reproductiveCare.recordEvent}
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -336,12 +338,12 @@ export default function ReproductiveCarePage() {
               />
             ) : !selectedAnimalId ? (
               <p className="text-xs text-muted-foreground">
-                Register an animal first to record breeding events.
+                {t.reproductiveCare.registerAnimalFirst}
               </p>
             ) : (
               <form onSubmit={handleCreateEvent} className="space-y-3">
                 <div className="space-y-1.5">
-                  <Label>Event Type *</Label>
+                  <Label>{t.reproductiveCare.eventType}</Label>
                   <Select
                     value={eventType}
                     onValueChange={(v) => setEventType(v as typeof eventType)}
@@ -350,17 +352,17 @@ export default function ReproductiveCarePage() {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="service_ai">Service / AI</SelectItem>
+                      <SelectItem value="service_ai">{t.reproductiveCare.serviceAi}</SelectItem>
                       <SelectItem value="pregnancy_check">
-                        Pregnancy Check
+                        {t.reproductiveCare.pregnancyCheck}
                       </SelectItem>
-                      <SelectItem value="calving">Calving</SelectItem>
-                      <SelectItem value="complication">Complication</SelectItem>
+                      <SelectItem value="calving">{t.reproductiveCare.calving}</SelectItem>
+                      <SelectItem value="complication">{t.reproductiveCare.complicationEvent}</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
                 <div className="space-y-1.5">
-                  <Label>Occurred At *</Label>
+                  <Label>{t.reproductiveCare.occurredAt}</Label>
                   <Input
                     type="datetime-local"
                     required
@@ -369,11 +371,11 @@ export default function ReproductiveCarePage() {
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label>Notes</Label>
+                  <Label>{t.reproductiveCare.notes}</Label>
                   <Textarea
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
-                    placeholder="Observed details..."
+                    placeholder={t.reproductiveCare.observedDetails}
                     rows={3}
                   />
                 </div>
@@ -383,7 +385,7 @@ export default function ReproductiveCarePage() {
                   className="w-full bg-forest text-white"
                   disabled={submitting}
                 >
-                  {submitting ? "Saving..." : "Record Event"}
+                  {submitting ? t.reproductiveCare.saving : t.reproductiveCare.recordEventButton}
                 </Button>
               </form>
             )}
@@ -393,13 +395,13 @@ export default function ReproductiveCarePage() {
         <Card className="border-border bg-white lg:col-span-2">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm">
-              Recorded Events ({events.length})
+              {t.reproductiveCare.recordedEvents} ({events.length})
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-2.5">
             {events.length === 0 ? (
               <p className="text-xs text-muted-foreground py-6 text-center">
-                No reproductive events recorded for this animal.
+                {t.reproductiveCare.noEventsRecorded}
               </p>
             ) : (
               events.map((ev) => {
@@ -434,7 +436,7 @@ export default function ReproductiveCarePage() {
                                 }
                               >
                                 <CheckCircle2 className="h-3 w-3 mr-1 text-forest" />
-                                Verify
+                                {t.reproductiveCare.verify}
                               </Button>
                               <Button
                                 size="sm"
@@ -445,7 +447,7 @@ export default function ReproductiveCarePage() {
                                 }
                               >
                                 <AlertTriangle className="h-3 w-3 mr-1 text-amber-muted" />
-                                Flag
+                                {t.reproductiveCare.flag}
                               </Button>
                             </>
                           )}
@@ -456,7 +458,7 @@ export default function ReproductiveCarePage() {
                             className="h-6 text-[11px]"
                             onClick={() => setCompEventId(ev.id)}
                           >
-                            + Complication
+                            {t.reproductiveCare.addComplication}
                           </Button>
                         )}
                         {canWrite && (
@@ -466,7 +468,7 @@ export default function ReproductiveCarePage() {
                             className="h-6 text-[11px] text-forest"
                             onClick={() => void handleOpenRecovery(ev.id)}
                           >
-                            Open Recovery
+                            {t.reproductiveCare.openRecovery}
                           </Button>
                         )}
                       </div>
@@ -486,18 +488,18 @@ export default function ReproductiveCarePage() {
                               className="flex flex-wrap items-center justify-between gap-2 text-[11px]"
                             >
                               <span className="text-charcoal/90">
-                                Complication:{" "}
+                                {t.reproductiveCare.complication}:{" "}
                                 <strong>
                                   {cat?.label || c.category_id.slice(0, 8)}
                                 </strong>{" "}
-                                · Severity: {c.severity} ·{" "}
-                                {c.description || "No description"}
+                                · {t.reproductiveCare.severity}: {c.severity} ·{" "}
+                                {c.description || t.reproductiveCare.noDescription}
                               </span>
                               <div className="flex items-center gap-1.5">
                                 <Badge variant="outline" className="text-[10px]">
                                   {c.vet_approved_category
-                                    ? "vet_approved"
-                                    : "pending_vet_approval"}
+                                    ? t.reproductiveCare.vetApproved
+                                    : t.reproductiveCare.pendingVetApproval}
                                 </Badge>
                                 {isVet && !c.vet_approved_category && (
                                   <Button
@@ -508,7 +510,7 @@ export default function ReproductiveCarePage() {
                                       void handleVerifyComplication(c.id, true)
                                     }
                                   >
-                                    Approve (Vet)
+                                    {t.reproductiveCare.approveVet}
                                   </Button>
                                 )}
                               </div>
@@ -534,14 +536,14 @@ export default function ReproductiveCarePage() {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Record Reproductive Complication</DialogTitle>
+            <DialogTitle>{t.reproductiveCare.recordComplication}</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleCreateComplication} className="space-y-3">
             <div className="space-y-1.5">
-              <Label>Complication Category *</Label>
+              <Label>{t.reproductiveCare.complicationCategory}</Label>
               <Select value={compCategoryId} onValueChange={setCompCategoryId}>
                 <SelectTrigger className="text-xs">
-                  <SelectValue placeholder="Select category" />
+                  <SelectValue placeholder={t.reproductiveCare.selectCategory} />
                 </SelectTrigger>
                 <SelectContent>
                   {categories.map((cat) => (
@@ -553,7 +555,7 @@ export default function ReproductiveCarePage() {
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label>Severity</Label>
+              <Label>{t.reproductiveCare.severity}</Label>
               <Select
                 value={compSeverity}
                 onValueChange={(v) => setCompSeverity(v as typeof compSeverity)}
@@ -562,19 +564,19 @@ export default function ReproductiveCarePage() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="mild">Mild</SelectItem>
-                  <SelectItem value="moderate">Moderate</SelectItem>
-                  <SelectItem value="severe">Severe</SelectItem>
-                  <SelectItem value="unknown">Unknown</SelectItem>
+                  <SelectItem value="mild">{t.reproductiveCare.mild}</SelectItem>
+                  <SelectItem value="moderate">{t.reproductiveCare.moderate}</SelectItem>
+                  <SelectItem value="severe">{t.reproductiveCare.severe}</SelectItem>
+                  <SelectItem value="unknown">{t.reproductiveCare.unknown}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label>Description</Label>
+              <Label>{t.reproductiveCare.description}</Label>
               <Textarea
                 value={compDescription}
                 onChange={(e) => setCompDescription(e.target.value)}
-                placeholder="Clinical observations..."
+                placeholder={t.reproductiveCare.clinicalObservations}
                 rows={3}
               />
             </div>
@@ -584,14 +586,14 @@ export default function ReproductiveCarePage() {
                 variant="outline"
                 onClick={() => setCompEventId(null)}
               >
-                Cancel
+                {t.reproductiveCare.cancel}
               </Button>
               <Button
                 type="submit"
                 className="bg-forest text-white"
                 disabled={compSubmitting || !compCategoryId}
               >
-                {compSubmitting ? "Saving..." : "Record Complication"}
+                {compSubmitting ? t.reproductiveCare.saving : t.reproductiveCare.recordComplicationButton}
               </Button>
             </DialogFooter>
           </form>

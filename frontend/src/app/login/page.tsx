@@ -31,10 +31,12 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
+import { useTranslations } from "@/i18n";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function LoginFormInner() {
+  const t = useTranslations();
   const router = useRouter();
   const searchParams = useSearchParams();
   const nextPath = sanitizeNextPath(searchParams.get("next"));
@@ -121,19 +123,21 @@ function LoginFormInner() {
     setErrorMsg(null);
     void signInWithToken(result.accessToken, result.refreshToken)
       .then(() => {
-        toast.success(`Email verified — signed in to ${BRAND.name}`);
+        toast.success(`${t.login.emailVerified} ${BRAND.name}`);
         router.replace(nextPath);
       })
       .catch((err) => {
         setErrorMsg(
           err instanceof Error
             ? err.message
-            : "Email verification succeeded, but sign-in could not be completed. Please sign in manually."
+            : t.login.emailVerificationFailedManual
         );
       })
       .finally(() => {
         setCallbackBusy(false);
       });
+    // Translation functions are stable references and don't need to be in deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [callbackHandled, nextPath, router, signInWithToken]);
 
   useEffect(() => {
@@ -148,16 +152,16 @@ function LoginFormInner() {
     setErrorMsg(null);
     const cleanedEmail = email.trim();
     if (!EMAIL_RE.test(cleanedEmail)) {
-      setErrorMsg("Please enter a valid email address.");
+      setErrorMsg(t.login.invalidEmail);
       return;
     }
     setSubmitting(true);
     try {
       await signInWithPassword(cleanedEmail, password);
-      toast.success(`Signed in to ${BRAND.name}`);
+      toast.success(`${t.login.signedInTo} ${BRAND.name}`);
       router.replace(nextPath);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Sign-in failed.");
+      setErrorMsg(err instanceof Error ? err.message : t.login.signInFailed);
     } finally {
       setSubmitting(false);
     }
@@ -173,19 +177,19 @@ function LoginFormInner() {
     const cleanedEmail = signUpEmail.trim();
 
     if (cleanedName.length < 2) {
-      setErrorMsg("Full name must be at least 2 characters.");
+      setErrorMsg(t.login.fullNameTooShort);
       return;
     }
     if (!EMAIL_RE.test(cleanedEmail)) {
-      setErrorMsg("Please enter a valid email address.");
+      setErrorMsg(t.login.invalidEmail);
       return;
     }
     if (signUpPassword.length < 8) {
-      setErrorMsg("Password must be at least 8 characters.");
+      setErrorMsg(t.login.passwordTooShort);
       return;
     }
     if (signUpPassword !== confirmPassword) {
-      setErrorMsg("Passwords do not match.");
+      setErrorMsg(t.login.passwordsDoNotMatch);
       return;
     }
 
@@ -203,14 +207,14 @@ function LoginFormInner() {
         });
         setSignUpPassword("");
         setConfirmPassword("");
-        toast.success("Account created — email verification required");
+        toast.success(t.login.accountCreatedVerificationRequired);
       } else {
-        toast.success("Account created and signed in");
+        toast.success(t.login.accountCreatedAndSignedIn);
         router.replace(nextPath);
       }
     } catch (err) {
       setErrorMsg(
-        err instanceof Error ? err.message : "Account creation failed."
+        err instanceof Error ? err.message : t.login.accountCreationFailed
       );
     } finally {
       setSubmitting(false);
@@ -224,11 +228,11 @@ function LoginFormInner() {
     setSubmitting(true);
     try {
       await signInWithToken(token);
-      toast.success("Session verified with backend");
+      toast.success(t.login.sessionVerified);
       router.replace(nextPath);
     } catch (err) {
       setErrorMsg(
-        err instanceof Error ? err.message : "Token verification failed."
+        err instanceof Error ? err.message : t.login.tokenVerificationFailed
       );
     } finally {
       setSubmitting(false);
@@ -242,17 +246,17 @@ function LoginFormInner() {
     setStatusNotice(null);
     const cleanedEmail = forgotEmail.trim();
     if (!EMAIL_RE.test(cleanedEmail)) {
-      setErrorMsg("Please enter a valid email address.");
+      setErrorMsg(t.login.invalidEmail);
       return;
     }
     setSubmitting(true);
     try {
       await requestPasswordReset(cleanedEmail);
       setForgotSent(true);
-      toast.success("Password reset email requested");
+      toast.success(t.login.passwordResetRequested);
     } catch (err) {
       setErrorMsg(
-        err instanceof Error ? err.message : "Unable to send reset email."
+        err instanceof Error ? err.message : t.login.unableToSendResetEmail
       );
     } finally {
       setSubmitting(false);
@@ -264,15 +268,15 @@ function LoginFormInner() {
     if (submitting) return;
     setErrorMsg(null);
     if (!recoveryToken) {
-      setErrorMsg("Missing or expired recovery link. Please request a new password reset.");
+      setErrorMsg(t.login.missingRecoveryLink);
       return;
     }
     if (newPassword.length < 8) {
-      setErrorMsg("New password must be at least 8 characters.");
+      setErrorMsg(t.login.newPasswordTooShort);
       return;
     }
     if (newPassword !== confirmNewPassword) {
-      setErrorMsg("Passwords do not match.");
+      setErrorMsg(t.login.passwordsDoNotMatch);
       return;
     }
     setSubmitting(true);
@@ -283,11 +287,11 @@ function LoginFormInner() {
       setConfirmNewPassword("");
       setAuthMode("auth");
       setAuthTab("signin");
-      setStatusNotice("Password updated successfully. Please sign in with your new password.");
-      toast.success("Password updated");
+      setStatusNotice(t.login.passwordUpdatedMessage);
+      toast.success(t.login.passwordUpdated);
     } catch (err) {
       setErrorMsg(
-        err instanceof Error ? err.message : "Unable to update password."
+        err instanceof Error ? err.message : t.login.unableToUpdatePassword
       );
     } finally {
       setSubmitting(false);
@@ -300,11 +304,11 @@ function LoginFormInner() {
     setSubmitting(true);
     try {
       await signInAsDemo();
-      toast.success(`Entered ${BRAND.name} Demo Mode (read-only)`);
+      toast.success(`${t.login.enteredDemoMode} ${BRAND.name} ${t.login.enteredDemoModeSuffix}`);
       router.replace("/dashboard");
     } catch (err) {
       setErrorMsg(
-        err instanceof Error ? err.message : "Unable to start demo session."
+        err instanceof Error ? err.message : t.login.unableToStartDemoSession
       );
     } finally {
       setSubmitting(false);
@@ -335,7 +339,7 @@ function LoginFormInner() {
               {BRAND.fullName}
             </h1>
             <p className="text-xs text-muted-foreground">
-              Ethical Dairy Welfare &amp; Traceability Platform
+              {t.login.platformSubtitle}
             </p>
           </div>
         </div>
@@ -344,21 +348,21 @@ function LoginFormInner() {
           <CardHeader className="pb-3">
             <CardTitle className="text-base">
               {authMode === "forgot"
-                ? "Reset your password"
+                ? t.login.resetYourPassword
                 : authMode === "reset"
-                  ? "Choose a new password"
+                  ? t.login.chooseNewPassword
                   : authTab === "signin"
-                    ? "Sign in"
-                    : "Create Account"}
+                    ? t.login.signIn
+                    : t.login.createAccount}
             </CardTitle>
             <CardDescription className="text-xs">
               {authMode === "forgot"
-                ? "Enter your account email and we will send a password recovery link."
+                ? t.login.forgotPasswordDescription
                 : authMode === "reset"
-                  ? `Enter a new password (minimum 8 characters) for your ${BRAND.name} account.`
+                  ? `${t.login.resetPasswordDescription} ${BRAND.name} ${t.login.resetPasswordDescriptionAccount}`
                   : authTab === "signin"
-                    ? "Authenticate via Supabase ES256 JWT to access your farm records."
-                    : "Register a Supabase account. Farm roles require membership assignment."}
+                    ? t.login.signInDescription
+                    : t.login.signUpDescription}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -384,21 +388,21 @@ function LoginFormInner() {
 
             {callbackBusy ? (
               <p className="text-xs text-muted-foreground rounded-md border border-border bg-muted/50 p-3">
-                Verifying your email link and completing sign-in...
+                {t.login.verifyingEmailLink}
               </p>
             ) : authMode === "forgot" ? (
               !supabaseConfigured ? (
                 <p className="text-xs text-muted-foreground rounded-md border border-border bg-muted/50 p-3">
-                  Password recovery requires{" "}
-                  <code className="font-mono">NEXT_PUBLIC_SUPABASE_URL</code> and{" "}
+                  {t.login.passwordRecoveryRequired}{" "}
+                  <code className="font-mono">NEXT_PUBLIC_SUPABASE_URL</code> {t.login.supabaseRequiredFields}{" "}
                   <code className="font-mono">NEXT_PUBLIC_SUPABASE_ANON_KEY</code>.
                 </p>
               ) : forgotSent ? (
                 <div className="space-y-3 rounded-md border border-forest/30 bg-sage-soft/50 p-4 text-xs">
                   <p className="text-muted-foreground">
-                    If an account exists for{" "}
+                    {t.login.passwordResetSentIf}{" "}
                     <span className="font-mono text-charcoal">{forgotEmail.trim()}</span>,
-                    a password reset link has been sent. Please check your inbox and spam folder.
+                    {t.login.passwordResetSentMessage}
                   </p>
                   <Button
                     type="button"
@@ -406,13 +410,13 @@ function LoginFormInner() {
                     className="w-full"
                     onClick={handleReturnToSignIn}
                   >
-                    Return to Sign In
+                    {t.login.returnToSignIn}
                   </Button>
                 </div>
               ) : (
                 <form onSubmit={handleForgotSubmit} className="space-y-3">
                   <div className="space-y-1.5">
-                    <Label htmlFor="forgot-email">Email</Label>
+                    <Label htmlFor="forgot-email">{t.login.emailLabel}</Label>
                     <Input
                       id="forgot-email"
                       type="email"
@@ -420,7 +424,7 @@ function LoginFormInner() {
                       required
                       value={forgotEmail}
                       onChange={(e) => setForgotEmail(e.target.value)}
-                      placeholder="farmer@cooperative.org"
+                      placeholder={t.login.emailPlaceholder}
                     />
                   </div>
                   <Button
@@ -428,7 +432,7 @@ function LoginFormInner() {
                     className="w-full bg-forest hover:bg-deep-green text-white"
                     disabled={submitting}
                   >
-                    {submitting ? "Sending link..." : "Send reset link"}
+                    {submitting ? t.login.sendingLink : t.login.sendResetLink}
                   </Button>
                   <Button
                     type="button"
@@ -436,14 +440,14 @@ function LoginFormInner() {
                     className="w-full"
                     onClick={handleReturnToSignIn}
                   >
-                    Back to Sign In
+                    {t.login.backToSignIn}
                   </Button>
                 </form>
               )
             ) : authMode === "reset" ? (
               <form onSubmit={handleResetSubmit} className="space-y-3">
                 <div className="space-y-1.5">
-                  <Label htmlFor="new-password">New password</Label>
+                  <Label htmlFor="new-password">{t.login.newPasswordLabel}</Label>
                   <div className="relative">
                     <Input
                       id="new-password"
@@ -453,13 +457,13 @@ function LoginFormInner() {
                       minLength={8}
                       value={newPassword}
                       onChange={(e) => setNewPassword(e.target.value)}
-                      placeholder="Minimum 8 characters"
+                      placeholder={t.login.newPasswordPlaceholder}
                       className="pr-9"
                     />
                     <button
                       type="button"
                       onClick={() => setShowNewPassword((prev) => !prev)}
-                      aria-label={showNewPassword ? "Hide password" : "Show password"}
+                      aria-label={showNewPassword ? t.login.hidePassword : t.login.showPassword}
                       className="absolute right-2.5 top-2.5 text-muted-foreground hover:text-charcoal"
                     >
                       {showNewPassword ? (
@@ -471,7 +475,7 @@ function LoginFormInner() {
                   </div>
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="confirm-new-password">Confirm new password</Label>
+                  <Label htmlFor="confirm-new-password">{t.login.confirmNewPasswordLabel}</Label>
                   <Input
                     id="confirm-new-password"
                     type={showNewPassword ? "text" : "password"}
@@ -487,7 +491,7 @@ function LoginFormInner() {
                   className="w-full bg-forest hover:bg-deep-green text-white"
                   disabled={submitting}
                 >
-                  {submitting ? "Updating password..." : "Update password"}
+                  {submitting ? t.login.updatingPassword : t.login.updatePassword}
                 </Button>
                 <Button
                   type="button"
@@ -495,7 +499,7 @@ function LoginFormInner() {
                   className="w-full"
                   onClick={handleReturnToSignIn}
                 >
-                  Cancel
+                  {t.login.cancel}
                 </Button>
               </form>
             ) : (
@@ -510,11 +514,11 @@ function LoginFormInner() {
               <TabsList className="grid w-full grid-cols-2">
                 <TabsTrigger value="signin">
                   <Mail className="h-3.5 w-3.5 mr-1.5" />
-                  Sign In
+                  {t.login.signIn}
                 </TabsTrigger>
                 <TabsTrigger value="signup">
                   <UserPlus className="h-3.5 w-3.5 mr-1.5" />
-                  Create Account
+                  {t.login.createAccount}
                 </TabsTrigger>
               </TabsList>
 
@@ -523,27 +527,26 @@ function LoginFormInner() {
                   <TabsList className="grid w-full grid-cols-2">
                     <TabsTrigger value="password">
                       <Mail className="h-3.5 w-3.5 mr-1.5" />
-                      Email &amp; Password
+                      {t.login.emailAndPassword}
                     </TabsTrigger>
                     <TabsTrigger value="token">
                       <KeyRound className="h-3.5 w-3.5 mr-1.5" />
-                      ES256 JWT
+                      {t.login.es256JWT}
                     </TabsTrigger>
                   </TabsList>
 
                   <TabsContent value="password" className="pt-3">
                     {!supabaseConfigured ? (
                       <p className="text-xs text-muted-foreground rounded-md border border-border bg-muted/50 p-3">
-                        Email/password sign-in requires{" "}
+                        {t.login.supabaseRequired}{" "}
                         <code className="font-mono">
                           NEXT_PUBLIC_SUPABASE_URL
                         </code>{" "}
-                        and{" "}
+                        {t.login.supabaseRequiredFields}{" "}
                         <code className="font-mono">
                           NEXT_PUBLIC_SUPABASE_ANON_KEY
                         </code>
-                        . You can still sign in using a valid ES256 Bearer JWT
-                        on the adjacent tab.
+                        . {t.login.supabaseRequiredAlt}
                       </p>
                     ) : (
                       <form
@@ -551,7 +554,7 @@ function LoginFormInner() {
                         className="space-y-3"
                       >
                         <div className="space-y-1.5">
-                          <Label htmlFor="email">Email</Label>
+                          <Label htmlFor="email">{t.login.emailLabel}</Label>
                           <Input
                             id="email"
                             type="email"
@@ -559,11 +562,11 @@ function LoginFormInner() {
                             required
                             value={email}
                             onChange={(e) => setEmail(e.target.value)}
-                            placeholder="farmer@cooperative.org"
+                            placeholder={t.login.emailPlaceholder}
                           />
                         </div>
                         <div className="space-y-1.5">
-                          <Label htmlFor="password">Password</Label>
+                          <Label htmlFor="password">{t.login.passwordLabel}</Label>
                           <div className="relative">
                             <Input
                               id="password"
@@ -573,6 +576,7 @@ function LoginFormInner() {
                               value={password}
                               onChange={(e) => setPassword(e.target.value)}
                               className="pr-9"
+                              placeholder={t.login.passwordPlaceholder}
                             />
                             <button
                               type="button"
@@ -581,8 +585,8 @@ function LoginFormInner() {
                               }
                               aria-label={
                                 showSignInPassword
-                                  ? "Hide password"
-                                  : "Show password"
+                                  ? t.login.hidePassword
+                                  : t.login.showPassword
                               }
                               className="absolute right-2.5 top-2.5 text-muted-foreground hover:text-charcoal"
                             >
@@ -599,7 +603,7 @@ function LoginFormInner() {
                           className="w-full bg-forest hover:bg-deep-green text-white"
                           disabled={submitting}
                         >
-                          {submitting ? "Signing in..." : "Sign in"}
+                          {submitting ? t.login.signingIn : t.login.signInButton}
                         </Button>
                         <div className="text-center">
                           <button
@@ -613,7 +617,7 @@ function LoginFormInner() {
                             }}
                             className="text-xs text-forest hover:underline"
                           >
-                            Forgot password?
+                            {t.login.forgotPassword}
                           </button>
                         </div>
                       </form>
@@ -623,14 +627,14 @@ function LoginFormInner() {
                   <TabsContent value="token" className="pt-3">
                     <form onSubmit={handleTokenSubmit} className="space-y-3">
                       <div className="space-y-1.5">
-                        <Label htmlFor="jwt">Supabase ES256 Access Token</Label>
+                        <Label htmlFor="jwt">{t.login.jwtLabel}</Label>
                         <Textarea
                           id="jwt"
                           rows={4}
                           required
                           value={token}
                           onChange={(e) => setToken(e.target.value)}
-                          placeholder="Paste ES256 Bearer JWT..."
+                          placeholder={t.login.jwtPlaceholder}
                           className="font-mono text-xs"
                         />
                       </div>
@@ -640,8 +644,8 @@ function LoginFormInner() {
                         disabled={submitting}
                       >
                         {submitting
-                          ? "Verifying token..."
-                          : "Verify & Continue"}
+                          ? t.login.verifyingToken
+                          : t.login.verifyAndContinue}
                       </Button>
                     </form>
                   </TabsContent>
@@ -651,13 +655,13 @@ function LoginFormInner() {
               <TabsContent value="signup" className="pt-3">
                 {!supabaseConfigured ? (
                   <p className="text-xs text-muted-foreground rounded-md border border-border bg-muted/50 p-3">
-                    Account registration requires{" "}
+                    {t.login.accountRegistrationRequired}{" "}
                     <code className="font-mono">NEXT_PUBLIC_SUPABASE_URL</code>{" "}
-                    and{" "}
+                    {t.login.supabaseRequiredFields}{" "}
                     <code className="font-mono">
                       NEXT_PUBLIC_SUPABASE_ANON_KEY
                     </code>{" "}
-                    in <code className="font-mono">frontend/.env.local</code>.
+                    {t.login.accountRegistrationRequiredIn} <code className="font-mono">frontend/.env.local</code>.
                   </p>
                 ) : confirmationNotice ? (
                   <div className="space-y-3 rounded-md border border-forest/30 bg-sage-soft/50 p-4 text-xs">
@@ -665,7 +669,7 @@ function LoginFormInner() {
                       <MailCheck className="h-5 w-5 text-forest shrink-0 mt-0.5" />
                       <div className="space-y-1">
                         <p className="font-semibold text-charcoal">
-                          Verify your email address
+                          {t.login.verifyEmailTitle}
                         </p>
                         <p className="text-muted-foreground">
                           {confirmationNotice.message}
@@ -681,13 +685,13 @@ function LoginFormInner() {
                       className="w-full"
                       onClick={handleReturnToSignIn}
                     >
-                      Return to Sign In
+                      {t.login.returnToSignIn}
                     </Button>
                   </div>
                 ) : (
                   <form onSubmit={handleSignUpSubmit} className="space-y-3">
                     <div className="space-y-1.5">
-                      <Label htmlFor="full-name">Full name</Label>
+                      <Label htmlFor="full-name">{t.login.fullNameLabel}</Label>
                       <Input
                         id="full-name"
                         type="text"
@@ -696,11 +700,11 @@ function LoginFormInner() {
                         minLength={2}
                         value={fullName}
                         onChange={(e) => setFullName(e.target.value)}
-                        placeholder="Asha Deshmukh"
+                        placeholder={t.login.fullNamePlaceholder}
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="signup-email">Email address</Label>
+                      <Label htmlFor="signup-email">{t.login.emailAddressLabel}</Label>
                       <Input
                         id="signup-email"
                         type="email"
@@ -708,11 +712,11 @@ function LoginFormInner() {
                         required
                         value={signUpEmail}
                         onChange={(e) => setSignUpEmail(e.target.value)}
-                        placeholder="farmer@cooperative.org"
+                        placeholder={t.login.emailPlaceholder}
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="signup-password">Password</Label>
+                      <Label htmlFor="signup-password">{t.login.passwordLabel}</Label>
                       <div className="relative">
                         <Input
                           id="signup-password"
@@ -722,7 +726,7 @@ function LoginFormInner() {
                           minLength={8}
                           value={signUpPassword}
                           onChange={(e) => setSignUpPassword(e.target.value)}
-                          placeholder="Minimum 8 characters"
+                          placeholder={t.login.newPasswordPlaceholder}
                           className="pr-9"
                         />
                         <button
@@ -732,8 +736,8 @@ function LoginFormInner() {
                           }
                           aria-label={
                             showSignUpPassword
-                              ? "Hide password"
-                              : "Show password"
+                              ? t.login.hidePassword
+                              : t.login.showPassword
                           }
                           className="absolute right-2.5 top-2.5 text-muted-foreground hover:text-charcoal"
                         >
@@ -746,7 +750,7 @@ function LoginFormInner() {
                       </div>
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="confirm-password">Confirm password</Label>
+                      <Label htmlFor="confirm-password">{t.login.confirmPasswordLabel}</Label>
                       <div className="relative">
                         <Input
                           id="confirm-password"
@@ -756,6 +760,7 @@ function LoginFormInner() {
                           minLength={8}
                           value={confirmPassword}
                           onChange={(e) => setConfirmPassword(e.target.value)}
+                          placeholder={t.login.confirmPasswordPlaceholder}
                           className="pr-9"
                         />
                         <button
@@ -765,8 +770,8 @@ function LoginFormInner() {
                           }
                           aria-label={
                             showConfirmPassword
-                              ? "Hide confirm password"
-                              : "Show confirm password"
+                              ? t.login.hideConfirmPassword
+                              : t.login.showConfirmPassword
                           }
                           className="absolute right-2.5 top-2.5 text-muted-foreground hover:text-charcoal"
                         >
@@ -783,7 +788,7 @@ function LoginFormInner() {
                       className="w-full bg-forest hover:bg-deep-green text-white"
                       disabled={submitting}
                     >
-                      {submitting ? "Creating account..." : "Create Account"}
+                      {submitting ? t.login.creatingAccount : t.login.signUpButton}
                     </Button>
                   </form>
                 )}
@@ -796,11 +801,11 @@ function LoginFormInner() {
         {authMode === "auth" && (
           <div className="rounded-md border border-border bg-white/80 p-3 flex items-center justify-between gap-3">
             <div className="text-xs">
-              <p className="font-medium text-charcoal">Just exploring?</p>
+              <p className="font-medium text-charcoal">{t.login.exploreDemoTitle}</p>
               <p className="text-[11px] text-muted-foreground">
                 {demoConfigured
-                  ? "View a read-only demo farm populated with illustrative backend records."
-                  : "Demo viewer credentials are not configured in this environment."}
+                  ? t.login.exploreDemoDescription
+                  : t.login.exploreDemoDescriptionDisabled}
               </p>
             </div>
             <Button
@@ -811,7 +816,7 @@ function LoginFormInner() {
               disabled={!demoConfigured || submitting}
               onClick={() => void handleDemoSubmit()}
             >
-              Explore Demo
+              {t.login.exploreDemoButton}
             </Button>
           </div>
         )}
