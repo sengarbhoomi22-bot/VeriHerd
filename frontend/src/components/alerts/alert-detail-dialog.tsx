@@ -20,6 +20,7 @@ import {
   VerificationBadge,
 } from "@/components/shared/status-badge";
 import { useVeriHerd } from "@/hooks/use-veriherd-store";
+import { useLanguage } from "@/i18n";
 import { formatDateTime } from "@/lib/utils";
 import { toast } from "sonner";
 import type { AlertStatus, WelfareAlert } from "@/types";
@@ -30,6 +31,7 @@ interface AlertDetailDialogProps {
 }
 
 export function AlertDetailDialog({ alert, onClose }: AlertDetailDialogProps) {
+  const { locale } = useLanguage();
   const { veterinarians, getFarmById, getAnimalById, updateAlert } = useVeriHerd();
   const [status, setStatus] = useState<AlertStatus>("Open");
   const [assignedVet, setAssignedVet] = useState<string>("");
@@ -74,7 +76,7 @@ export function AlertDetailDialog({ alert, onClose }: AlertDetailDialogProps) {
           </div>
           <DialogTitle>{alert.title}</DialogTitle>
           <DialogDescription>
-            {alert.category} · Created {formatDateTime(alert.createdAt)}
+            {alert.category} · Created {formatDateTime(alert.createdAt, locale)}
           </DialogDescription>
         </DialogHeader>
 

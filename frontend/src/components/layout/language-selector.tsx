@@ -14,7 +14,7 @@ import { LANGUAGES } from "@/i18n";
 import type { Language } from "@/i18n/types";
 
 export function LanguageSelector() {
-  const { language, setLanguage, isHydrated } = useLanguage();
+  const { language, setLanguage, isHydrated, t } = useLanguage();
 
   // Show current language while hydrating to prevent flash
   const displayLanguage = isHydrated ? language : "en";
@@ -34,7 +34,7 @@ export function LanguageSelector() {
       <Select value={displayLanguage} onValueChange={handleLanguageChange}>
         <SelectTrigger
           className="h-10 w-[100px] sm:w-[130px] rounded-sm border-2 border-surface/65 bg-deep-green text-xs font-semibold text-surface hover:bg-[#1E3D2A] focus:ring-accent-gold focus:border-accent-gold [&>svg]:text-surface [&>svg]:opacity-90"
-          aria-label="Select language"
+          aria-label={t.header.selectLanguage}
         >
           <SelectValue>
             {LANGUAGES.find((l) => l.code === displayLanguage)?.nativeLabel}

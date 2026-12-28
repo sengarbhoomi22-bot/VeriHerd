@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useCallback, useEffect, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   Bell,
@@ -12,7 +12,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
-import { useTranslations } from "@/i18n";
+import { formatDate, useLanguage, useTranslations } from "@/i18n";
 import { useAuth } from "@/contexts/auth-context";
 import { ApiError } from "@/lib/api-client";
 import { vatasaraApi } from "@/services/vatasara-api";
@@ -55,12 +55,74 @@ import {
 
 function RecoveryWorkspaceInner() {
   const t = useTranslations();
+  const tRef = useRef(t);
+  useEffect(() => {
+    tRef.current = t;
+  }, [t]);
+  const { language } = useLanguage();
   const searchParams = useSearchParams();
+
+  const formatCaseStatus = (status: RecoveryCaseResponse["status"]) => {
+    switch (status) {
+      case "planned":
+        return t.recovery.planned;
+      case "completed":
+        return t.reports.caseStatusCompleted;
+      case "overdue":
+        return t.reports.caseStatusOverdue;
+      case "not_verified":
+        return t.recovery.notVerified;
+      default:
+        return status;
+    }
+  };
+
+  const formatFollowupStatus = (status: FollowupResponse["status"]) => {
+    switch (status) {
+      case "planned":
+        return t.recovery.planned;
+      case "completed":
+        return t.reports.caseStatusCompleted;
+      case "overdue":
+        return t.reports.caseStatusOverdue;
+      case "not_verified":
+        return t.recovery.notVerified;
+      case "cancelled":
+        return t.recovery.statusCancelled;
+      default:
+        return status;
+    }
+  };
+
+  const formatReminderStatus = (status: ReminderJobResponse["status"]) => {
+    switch (status) {
+      case "pending":
+        return t.recovery.statusPending;
+      case "dispatched":
+        return t.recovery.statusDispatched;
+      case "acknowledged":
+        return t.recovery.statusAcknowledged;
+      case "cancelled":
+        return t.recovery.statusCancelled;
+      case "failed":
+        return t.recovery.statusFailed;
+      default:
+        return status;
+    }
+  };
   const initialTab = searchParams.get("tab") || "cases";
   const { selectedFarmId, selectedFarmRole } = useAuth();
 
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<
+    { kind: "api"; detail: string } | { kind: "loadRecovery" } | null
+  >(null);
+  const errorMessage =
+    error === null
+      ? null
+      : error.kind === "api"
+      ? error.detail
+      : t.recovery.failedToLoadRecovery;
   const [cases, setCases] = useState<RecoveryCaseResponse[]>([]);
   const [selectedCaseId, setSelectedCaseId] = useState<string>("");
   const [followups, setFollowups] = useState<FollowupResponse[]>([]);
@@ -136,7 +198,11 @@ function RecoveryWorkspaceInner() {
       );
     } catch (err) {
       if (err instanceof DOMException && err.name === "AbortError") return;
-      setError(err instanceof ApiError ? err.detail : t.recovery.failedToLoadRecovery);
+      setError(
+        err instanceof ApiError
+          ? { kind: "api", detail: err.detail }
+          : { kind: "loadRecovery" }
+      );
     } finally {
       if (!signal?.aborted) setLoading(false);
     }
@@ -149,7 +215,7 @@ function RecoveryWorkspaceInner() {
       if (!signal?.aborted) setFollowups(res.items);
     } catch (err) {
       if (err instanceof DOMException && err.name === "AbortError") return;
-      toast.error(err instanceof ApiError ? err.detail : t.recovery.failedToLoadFollowups);
+      toast.error(err instanceof ApiError ? err.detail : tRef.current.recovery.failedToLoadFollowups);
     }
   }, []);
 
@@ -352,7 +418,7 @@ function RecoveryWorkspaceInner() {
 
   return (
     <div className="space-y-4">
-      {error && <ErrorState message={error} onRetry={() => void loadRecovery()} />}
+      {errorMessage && <ErrorState message={errorMessage} onRetry={() => void loadRecovery()} />}
 
       <Tabs defaultValue={initialTab}>
         <TabsList className="flex-wrap h-auto">
@@ -384,10 +450,10 @@ function RecoveryWorkspaceInner() {
                   >
                     <div className="flex items-center justify-between">
                       <span className="font-semibold">{t.recovery.caseId} {c.id.slice(0, 8)}</span>
-                      <Badge variant="outline" className="capitalize">{c.status}</Badge>
+                      <Badge variant="outline">{formatCaseStatus(c.status)}</Badge>
                     </div>
                     <p className="text-muted-foreground">
-                      {t.recovery.animal}: {c.animal_id.slice(0, 8)} · {t.recovery.opened}: {new Date(c.opened_at).toLocaleDateString()}
+                      {t.recovery.animal}: {c.animal_id.slice(0, 8)} · {t.recovery.opened}: {formatDate(c.opened_at, language)}
                     </p>
                     <div className="flex flex-wrap gap-1.5 mt-1">
                       {canWrite && c.status !== "completed" && (
@@ -448,9 +514,9 @@ function RecoveryWorkspaceInner() {
                 followups.map((f) => (
                   <div key={f.id} className="rounded-md border border-border p-2.5 text-xs space-y-1.5">
                     <div className="flex items-center justify-between">
-                      <span className="font-medium">{t.recovery.due}: {new Date(f.due_at).toLocaleString()}</span>
+                      <span className="font-medium">{t.recovery.due}: {formatDate(f.due_at, language, { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}</span>
                       <div className="flex gap-1">
-                        <Badge variant="outline" className="text-[10px]">{f.status}</Badge>
+                        <Badge variant="outline" className="text-[10px]">{formatFollowupStatus(f.status)}</Badge>
                         <Badge variant="outline" className="text-[10px]">
                           {f.verified_at ? t.recovery.vetVerified : t.recovery.unverified}
                         </Badge>
@@ -508,7 +574,7 @@ function RecoveryWorkspaceInner() {
                     <div>
                       <p className="font-medium capitalize">{r.reminder_type.replace(/_/g, " ")}</p>
                       <p className="text-muted-foreground">
-                        {t.recovery.scheduled}: {new Date(r.scheduled_for).toLocaleString()} · {t.recovery.status}: {r.status}
+                        {t.recovery.scheduled}: {formatDate(r.scheduled_for, language, { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })} · {t.recovery.status}: {formatReminderStatus(r.status)}
                       </p>
                     </div>
                     {canAck && (r.status === "pending" || r.status === "dispatched") && (

@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/auth-context";
-import { useTranslations } from "@/i18n";
+import { useLanguage, useTranslations } from "@/i18n";
 import { ApiError } from "@/lib/api-client";
 import { vatasaraApi } from "@/services/vatasara-api";
 import { formatShortDate } from "@/lib/today-tasks";
@@ -102,6 +102,7 @@ function badgeToneForAnimal(animal: AnimalResponse): "gold" | "urgent" | "neutra
 
 export default function AnimalsPage() {
   const t = useTranslations();
+  const { locale } = useLanguage();
   const { selectedFarmId, selectedFarmMembership, selectedFarmRole } = useAuth();
   const [items, setItems] = useState<AnimalResponse[]>([]);
   const [total, setTotal] = useState(0);
@@ -465,7 +466,7 @@ export default function AnimalsPage() {
                         {animal.sex}
                       </TableCell>
                       <TableCell className="text-xs tabular-nums text-ink whitespace-nowrap">
-                        {animal.dob ? formatShortDate(animal.dob) : t.animals.notRecorded}
+                        {animal.dob ? formatShortDate(animal.dob, locale) : t.animals.notRecorded}
                         {animal.dob && animal.dob_is_estimated ? ` (${t.animals.estimated})` : ""}
                       </TableCell>
                       <TableCell>
@@ -526,7 +527,7 @@ export default function AnimalsPage() {
                     </span>
                     <span className="capitalize">{animal.sex}</span>
                     <span className="tabular-nums">
-                      {t.animals.dob} {animal.dob ? formatShortDate(animal.dob) : t.animals.notRecorded}
+                      {t.animals.dob} {animal.dob ? formatShortDate(animal.dob, locale) : t.animals.notRecorded}
                       {animal.dob && animal.dob_is_estimated ? ` (${t.animals.estimated})` : ""}
                     </span>
                   </div>

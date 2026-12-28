@@ -188,7 +188,7 @@ export function Sidebar({
 
   const renderContent = (isMobile = false) => (
     <div className="flex flex-1 flex-col overflow-y-auto px-3 py-4 gap-5">
-      <nav className="space-y-5" aria-label="Main Navigation">
+      <nav className="space-y-5" aria-label={t.header.mainNavigation}>
         {renderGroup(t.nav.dailyOps, DAILY_NAV_ITEMS, isMobile)}
         <div className="border-t border-sidebar-border" />
         {renderGroup(t.nav.operations, OPS_NAV_ITEMS, isMobile)}
@@ -265,7 +265,7 @@ export function Sidebar({
           className="fixed inset-0 z-50 lg:hidden no-print"
           role="dialog"
           aria-modal="true"
-          aria-label="Navigation menu"
+          aria-label={t.header.navigationMenu}
         >
           <div
             className="fixed inset-0 bg-ink/50"

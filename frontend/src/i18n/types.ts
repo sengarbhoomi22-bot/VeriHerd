@@ -94,6 +94,14 @@ export interface TranslationKeys {
     noFarmMembership: string;
     account: string;
     platformAdmin: string;
+    selectLanguage: string;
+    mainNavigation: string;
+    navigationMenu: string;
+    breadcrumb: string;
+    farmIdentity: string;
+    noFarmSelected: string;
+    rolePrefix: string;
+    openAnimal: string;
   };
 
   // Demo Mode
@@ -550,6 +558,34 @@ export interface TranslationKeys {
     healthReport: string;
     productionReport: string;
     welfareReport: string;
+    loadingLabel: string;
+    herdCompositionTitle: string;
+    noAnimalsYet: string;
+    recoveryCasesByStatusTitle: string;
+    noRecoveryCasesYet: string;
+    operationalExportsTitle: string;
+    animalRegistryLabel: string;
+    welfareTiersLabel: string;
+    recoveryCasesLabel: string;
+    calvesLabel: string;
+    exportCsvButton: string;
+    countLabel: string;
+    failedToLoadAnimals: string;
+    failedToLoadTiers: string;
+    failedToLoadCases: string;
+    failedToLoadCalves: string;
+    partialAnimalsPrefix: string;
+    partialAnimalsSingular: string;
+    partialAnimalsPlural: string;
+    speciesCow: string;
+    speciesBuffalo: string;
+    sexFemale: string;
+    sexMale: string;
+    sexUnknown: string;
+    caseStatusPlanned: string;
+    caseStatusCompleted: string;
+    caseStatusOverdue: string;
+    caseStatusNotVerified: string;
   };
 
   // Smart Shed
@@ -671,17 +707,6 @@ export interface TranslationKeys {
   };
 
   // Calf Care
-  calfCare: {
-    title: string;
-    adoptions: string;
-    survival: string;
-    ngo: string;
-    checkups: string;
-    feeding: string;
-    health: string;
-    growth: string;
-  };
-
   // Recovery
   recovery: {
     title: string;
@@ -778,6 +803,11 @@ export interface TranslationKeys {
     failedToLoadRecovery: string;
     failedToLoadFollowups: string;
     cancelFollowupConfirm: string;
+    statusPending: string;
+    statusDispatched: string;
+    statusAcknowledged: string;
+    statusCancelled: string;
+    statusFailed: string;
   };
 
   // Traceability
@@ -790,6 +820,150 @@ export interface TranslationKeys {
     scanQr: string;
     batchInfo: string;
     history: string;
+    
+    // Page header
+    pageTitle: string;
+    pageSubtitle: string;
+    selectCooperative: string;
+    noCooperativeMembership: string;
+    
+    // Tab labels
+    milkBatchesTab: string;
+    bonusRunsTab: string;
+    passportsTab: string;
+    
+    // Milk Batches - Create form
+    createMilkBatch: string;
+    batchCodeLabel: string;
+    batchCodePlaceholder: string;
+    periodStartLabel: string;
+    periodEndLabel: string;
+    totalVolumeLabel: string;
+    volumeUnitLabel: string;
+    unitLitres: string;
+    unitKg: string;
+    createDraftBatch: string;
+    
+    // Milk Batches - List
+    noMilkBatches: string;
+    selectCoopForBatches: string;
+    volumeDisplay: string;
+    qrCodeLabel: string;
+    statusDraft: string;
+    statusPublished: string;
+    addFarmShare: string;
+    publishButton: string;
+    publishTooltip: string;
+    publishTooltipDisabled: string;
+    publicView: string;
+    
+    // Add Farm Share Dialog
+    addFarmShareTitle: string;
+    farmUuidLabel: string;
+    tierAtCollectionLabel: string;
+    tierGold: string;
+    tierSilver: string;
+    tierBronze: string;
+    tierNeedsSupport: string;
+    tierNotVerified: string;
+    shareValueLabel: string;
+    shareValuePlaceholder: string;
+    shareUnitLabel: string;
+    unitPercent: string;
+    cancel: string;
+    addShare: string;
+    
+    // Bonus Runs - Create form
+    createBonusRun: string;
+    runNumberLabel: string;
+    createBonusRunButton: string;
+    
+    // Bonus Runs - List
+    noBonusRuns: string;
+    selectCoopForBonusRuns: string;
+    runNumberPeriod: string;
+    totalAmountLabel: string;
+    statusCalculated: string;
+    statusPendingApproval: string;
+    statusApproved: string;
+    detailsButton: string;
+    calculateButton: string;
+    approveButton: string;
+    runDetailTitle: string;
+    runDetailLine: string;
+    
+    // Calculate Bonus Run Dialog
+    calculateBonusRunTitle: string;
+    verifiedLitresLabel: string;
+    calculateDialogButton: string;
+    
+    // Passports - Lookup
+    passportsTitle: string;
+    passportUuidPlaceholder: string;
+    loadPassportButton: string;
+    
+    // Passports - Display
+    passportCodeLabel: string;
+    generatedAtLabel: string;
+    grantConsentTitle: string;
+    grantConsentSubtitle: string;
+    recipientUserUuidPlaceholder: string;
+    recipientLabelPlaceholder: string;
+    grantSummaryConsent: string;
+    issuedConsentsTitle: string;
+    revokeButton: string;
+    
+    // Toast messages - Success
+    milkBatchCreated: string;
+    farmShareAdded: string;
+    milkBatchPublished: string;
+    bonusRunCreated: string;
+    bonusRunCalculated: string;
+    bonusRunApproved: string;
+    passportLoaded: string;
+    passportConsentGranted: string;
+    passportConsentRevoked: string;
+    
+    // Toast messages - Errors
+    failedToLoadCooperatives: string;
+    failedToLoadCooperativeTraceability: string;
+    failedToCreateMilkBatch: string;
+    failedToAddFarmShare: string;
+    failedToPublishMilkBatch: string;
+    failedToCreateBonusRun: string;
+    failedToCalculateBonusRun: string;
+    failedToApproveBonusRun: string;
+    failedToLoadBonusDetail: string;
+    passportNotFound: string;
+    failedToGrantConsent: string;
+    failedToRevokeConsent: string;
+    
+    // Loading states
+    loadingCooperativeTraceability: string;
+
+    // Public Milk Batch Details (QR verification page)
+    batchDetails: {
+      pageTitle: string;
+      pageSubtitle: string;
+      qrCodeLabel: string;
+      loadingLabel: string;
+      errorTitle: string;
+      errorFallback: string;
+      statusPublished: string;
+      collectionWindow: string;
+      totalBatchVolume: string;
+      publishedAt: string;
+      verifiedTierAggregates: string;
+      noTierShares: string;
+      unitLitres: string;
+      unitKg: string;
+      unitPercent: string;
+      tierGold: string;
+      tierSilver: string;
+      tierBronze: string;
+      tierNeedsSupport: string;
+      tierNotVerified: string;
+    };
   };
 
   // Forms
@@ -1098,5 +1272,92 @@ export interface TranslationKeys {
     animalNotFound: string;
     failedToLoadProfile: string;
     loadingProfile: string;
+  };
+
+  // Settings
+  settings: {
+    userProfileTitle: string;
+    nameLabel: string;
+    emailLabel: string;
+    platformRoleLabel: string;
+    userIdLabel: string;
+    notRecorded: string;
+    registerFarmTitle: string;
+    demoModeRequiredRole: string;
+    farmNameLabel: string;
+    farmNamePlaceholder: string;
+    regionDistrictPlaceholder: string;
+    regionLabel: string;
+    housingTypeLabel: string;
+    housingLabel: string;
+    addressLabel: string;
+    activeLabel: string;
+    yes: string;
+    no: string;
+    housingLoose: string;
+    housingTied: string;
+    housingMixed: string;
+    housingUnknown: string;
+    createFarmButton: string;
+    selectedFarmLabel: string;
+    saveFarmSettingsButton: string;
+    farmMembershipsTitle: string;
+    ownerOrAdminRequiredRole: string;
+    userUuidPlaceholder: string;
+    addMemberButton: string;
+    suspendButton: string;
+    activateButton: string;
+    roleOwner: string;
+    roleFarmer: string;
+    roleVeterinarian: string;
+    roleInspector: string;
+    roleViewer: string;
+    roleStandard: string;
+    rolePlatformAdmin: string;
+    statusActive: string;
+    statusSuspended: string;
+    statusRevoked: string;
+    farmCreatedPrefix: string;
+    farmCreatedSuffix: string;
+    farmUpdatedSuccess: string;
+    membershipCreatedSuccess: string;
+    membershipUpdatedPrefix: string;
+    failedToLoadSettings: string;
+    failedToCreateFarm: string;
+    failedToUpdateFarm: string;
+    failedToCreateMembership: string;
+    failedToUpdateMembership: string;
+  };
+
+  // Shared Badges
+  badges: {
+    verified: string;
+    pendingReview: string;
+    unverified: string;
+    notVerified: string;
+    notRecorded: string;
+    cameraObserved: string;
+    simulated: string;
+    manuallyRecorded: string;
+    tier1Exemplary: string;
+    tier2Assured: string;
+    tier3Developing: string;
+    provisional: string;
+    critical: string;
+    warning: string;
+    info: string;
+    open: string;
+    assigned: string;
+    reviewed: string;
+    resolved: string;
+    available: string;
+    applicationReceived: string;
+    underReview: string;
+    approved: string;
+    adopted: string;
+    openActiveCare: string;
+    monitoringProgress: string;
+    followupScheduled: string;
+    resolvedVetCleared: string;
   };
 }

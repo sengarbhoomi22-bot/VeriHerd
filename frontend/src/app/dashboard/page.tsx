@@ -14,7 +14,7 @@ import {
 import { toast } from "sonner";
 import { BRAND } from "@/lib/brand";
 import { useAuth } from "@/contexts/auth-context";
-import { useTranslations } from "@/i18n";
+import { formatDate, useLanguage, useTranslations } from "@/i18n";
 import { ApiError } from "@/lib/api-client";
 import { vatasaraApi } from "@/services/vatasara-api";
 import { buildTodayModel, formatShortDate } from "@/lib/today-tasks";
@@ -48,6 +48,7 @@ const EMPTY_SECTION = { data: null, error: null, status: null };
 
 export default function DashboardPage() {
   const t = useTranslations();
+  const { language, locale } = useLanguage();
   const { user, farmMemberships, selectedFarmId, selectedFarmRole } = useAuth();
   const [loading, setLoading] = useState(false);
   const [syncing, setSyncing] = useState(false);
@@ -251,7 +252,7 @@ export default function DashboardPage() {
 
   const taskDataHasError = Boolean(cases.error || reminders.error);
   const latestTier = tiers.data?.items[0] ?? null;
-  const todayLabel = new Date().toLocaleDateString("en-IN", {
+  const todayLabel = formatDate(new Date(), language, {
     weekday: "short",
     day: "numeric",
     month: "short",
@@ -367,7 +368,7 @@ export default function DashboardPage() {
               </div>
               {latestTier && (
                 <p className="text-[11px] text-muted-foreground mt-0.5 tabular-nums">
-                  {t.dashboard.periodEnding} {formatShortDate(latestTier.period_end)}
+                  {t.dashboard.periodEnding} {formatShortDate(latestTier.period_end, locale)}
                 </p>
               )}
             </div>

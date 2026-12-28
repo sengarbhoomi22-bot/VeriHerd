@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   QrCode,
@@ -47,8 +47,15 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { ErrorState, LoadingState } from "@/components/shared/state-views";
+import { formatDate, useLanguage, useTranslations } from "@/i18n";
 
 export default function TraceabilityPage() {
+  const t = useTranslations();
+  const tRef = useRef(t);
+  useEffect(() => {
+    tRef.current = t;
+  }, [t]);
+  const { language } = useLanguage();
   const { cooperativeMemberships, farmMemberships } = useAuth();
   const [coops, setCoops] = useState<CooperativeResponse[]>([]);
   const [selectedCoopId, setSelectedCoopId] = useState("");
@@ -58,7 +65,15 @@ export default function TraceabilityPage() {
   >({});
   const [bonusRuns, setBonusRuns] = useState<BonusRunResponse[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<
+    { kind: "api"; detail: string } | { kind: "loadCoops" } | null
+  >(null);
+  const errorMessage =
+    error === null
+      ? null
+      : error.kind === "api"
+      ? error.detail
+      : t.traceability.failedToLoadCooperatives;
 
   // Create batch
   const [batchCode, setBatchCode] = useState("");
@@ -122,7 +137,9 @@ export default function TraceabilityPage() {
       } catch (err) {
         if (err instanceof DOMException && err.name === "AbortError") return;
         setError(
-          err instanceof ApiError ? err.detail : "Failed to load cooperatives."
+          err instanceof ApiError
+            ? { kind: "api", detail: err.detail }
+            : { kind: "loadCoops" }
         );
       } finally {
         if (!signal?.aborted) setLoading(false);
@@ -155,7 +172,7 @@ export default function TraceabilityPage() {
         toast.error(
           err instanceof ApiError
             ? err.detail
-            : "Failed to load cooperative traceability."
+            : tRef.current.traceability.failedToLoadCooperativeTraceability
         );
       }
     },
@@ -196,13 +213,13 @@ export default function TraceabilityPage() {
         total_volume: Number(totalVolume),
         volume_unit: volumeUnit,
       });
-      toast.success("Milk batch created (draft)");
+      toast.success(t.traceability.milkBatchCreated);
       setBatchCode("");
       setTotalVolume("");
       await loadCoopData(selectedCoopId);
     } catch (err) {
       toast.error(
-        err instanceof ApiError ? err.detail : "Failed to create milk batch."
+        err instanceof ApiError ? err.detail : t.traceability.failedToCreateMilkBatch
       );
     }
   };
@@ -224,12 +241,12 @@ export default function TraceabilityPage() {
         ...prev,
         [shareBatch.id]: [...(prev[shareBatch.id] ?? []), created],
       }));
-      toast.success("Farm share added to milk batch");
+      toast.success(t.traceability.farmShareAdded);
       setShareBatch(null);
       setShareValue("");
     } catch (err) {
       toast.error(
-        err instanceof ApiError ? err.detail : "Failed to add farm share."
+        err instanceof ApiError ? err.detail : t.traceability.failedToAddFarmShare
       );
     }
   };
@@ -237,11 +254,11 @@ export default function TraceabilityPage() {
   const handlePublishBatch = async (batchId: string) => {
     try {
       await vatasaraApi.traceability.publishMilkBatch(batchId);
-      toast.success("Milk batch published for public QR verification");
+      toast.success(t.traceability.milkBatchPublished);
       await loadCoopData(selectedCoopId);
     } catch (err) {
       toast.error(
-        err instanceof ApiError ? err.detail : "Failed to publish milk batch."
+        err instanceof ApiError ? err.detail : t.traceability.failedToPublishMilkBatch
       );
     }
   };
@@ -263,11 +280,11 @@ export default function TraceabilityPage() {
           not_verified: "0.00",
         },
       });
-      toast.success("Bonus run created (draft)");
+      toast.success(t.traceability.bonusRunCreated);
       await loadCoopData(selectedCoopId);
     } catch (err) {
       toast.error(
-        err instanceof ApiError ? err.detail : "Failed to create bonus run."
+        err instanceof ApiError ? err.detail : t.traceability.failedToCreateBonusRun
       );
     }
   };
@@ -291,11 +308,11 @@ export default function TraceabilityPage() {
       setRunDetail(detail);
       setCalcRunTarget(null);
       setCalcLitres("");
-      toast.success("Bonus run calculated");
+      toast.success(t.traceability.bonusRunCalculated);
       await loadCoopData(selectedCoopId);
     } catch (err) {
       toast.error(
-        err instanceof ApiError ? err.detail : "Failed to calculate bonus run."
+        err instanceof ApiError ? err.detail : t.traceability.failedToCalculateBonusRun
       );
     }
   };
@@ -303,11 +320,11 @@ export default function TraceabilityPage() {
   const handleApproveBonusRun = async (runId: string) => {
     try {
       await vatasaraApi.traceability.approveBonusRun(runId, {});
-      toast.success("Bonus run approved");
+      toast.success(t.traceability.bonusRunApproved);
       await loadCoopData(selectedCoopId);
     } catch (err) {
       toast.error(
-        err instanceof ApiError ? err.detail : "Failed to approve bonus run."
+        err instanceof ApiError ? err.detail : t.traceability.failedToApproveBonusRun
       );
     }
   };
@@ -318,7 +335,7 @@ export default function TraceabilityPage() {
       setRunDetail(detail);
     } catch (err) {
       toast.error(
-        err instanceof ApiError ? err.detail : "Failed to load bonus detail."
+        err instanceof ApiError ? err.detail : t.traceability.failedToLoadBonusDetail
       );
     }
   };
@@ -331,11 +348,11 @@ export default function TraceabilityPage() {
         passportIdInput.trim()
       );
       setPassport(res);
-      toast.success("Passport loaded");
+      toast.success(t.traceability.passportLoaded);
     } catch (err) {
       setPassport(null);
       toast.error(
-        err instanceof ApiError ? err.detail : "Passport not found or inaccessible."
+        err instanceof ApiError ? err.detail : t.traceability.passportNotFound
       );
     }
   };
@@ -352,10 +369,10 @@ export default function TraceabilityPage() {
       setIssuedConsents((prev) => [consent, ...prev]);
       setConsentRecipientUserId("");
       setConsentLabel("");
-      toast.success("Passport consent granted");
+      toast.success(t.traceability.passportConsentGranted);
     } catch (err) {
       toast.error(
-        err instanceof ApiError ? err.detail : "Failed to grant passport consent."
+        err instanceof ApiError ? err.detail : t.traceability.failedToGrantConsent
       );
     }
   };
@@ -368,18 +385,18 @@ export default function TraceabilityPage() {
       setIssuedConsents((prev) =>
         prev.map((c) => (c.id === consentId ? revoked : c))
       );
-      toast.success("Passport consent revoked");
+      toast.success(t.traceability.passportConsentRevoked);
     } catch (err) {
       toast.error(
-        err instanceof ApiError ? err.detail : "Failed to revoke consent."
+        err instanceof ApiError ? err.detail : t.traceability.failedToRevokeConsent
       );
     }
   };
 
   if (loading && coops.length === 0)
-    return <LoadingState label="Loading cooperative traceability..." />;
+    return <LoadingState label={t.traceability.loadingCooperativeTraceability} />;
   if (error)
-    return <ErrorState message={error} onRetry={() => void loadCoops()} />;
+    return <ErrorState message={errorMessage ?? ""} onRetry={() => void loadCoops()} />;
 
   return (
     <div className="space-y-4">
@@ -388,16 +405,16 @@ export default function TraceabilityPage() {
           <div>
             <h2 className="text-sm font-semibold text-charcoal flex items-center gap-2">
               <QrCode className="h-4 w-4 text-forest" />
-              Cooperative Milk Batches, Bonus Runs &amp; Passports
+              {t.traceability.pageTitle}
             </h2>
             <p className="text-xs text-muted-foreground">
-              Public QR links expose published batch tier aggregates only (zero farmer PII).
+              {t.traceability.pageSubtitle}
             </p>
           </div>
           {coops.length > 0 ? (
             <Select value={selectedCoopId} onValueChange={setSelectedCoopId}>
               <SelectTrigger className="w-full sm:w-64 text-xs">
-                <SelectValue placeholder="Select cooperative" />
+                <SelectValue placeholder={t.traceability.selectCooperative} />
               </SelectTrigger>
               <SelectContent>
                 {coops.map((c) => (
@@ -409,7 +426,7 @@ export default function TraceabilityPage() {
             </Select>
           ) : (
             <span className="text-xs text-muted-foreground">
-              No cooperative membership
+              {t.traceability.noCooperativeMembership}
             </span>
           )}
         </CardContent>
@@ -418,12 +435,12 @@ export default function TraceabilityPage() {
       <Tabs defaultValue="batches">
         <TabsList>
           <TabsTrigger value="batches">
-            Milk Batches ({batches.length})
+            {t.traceability.milkBatchesTab} ({batches.length})
           </TabsTrigger>
           <TabsTrigger value="bonuses">
-            Bonus Runs ({bonusRuns.length})
+            {t.traceability.bonusRunsTab} ({bonusRuns.length})
           </TabsTrigger>
-          <TabsTrigger value="passports">Passports &amp; Consents</TabsTrigger>
+          <TabsTrigger value="passports">{t.traceability.passportsTab}</TabsTrigger>
         </TabsList>
 
         <TabsContent
@@ -432,7 +449,7 @@ export default function TraceabilityPage() {
         >
           {!selectedCoopId ? (
             <p className="text-xs text-muted-foreground col-span-3">
-              Select a cooperative to view milk batches.
+              {t.traceability.selectCoopForBatches}
             </p>
           ) : (
             <>
@@ -441,22 +458,22 @@ export default function TraceabilityPage() {
                   <CardHeader className="pb-2">
                     <CardTitle className="text-sm flex items-center gap-1.5">
                       <Plus className="h-4 w-4 text-forest" />
-                      Create Milk Batch
+                      {t.traceability.createMilkBatch}
                     </CardTitle>
                   </CardHeader>
                   <CardContent>
                     <form onSubmit={handleCreateBatch} className="space-y-2.5">
                       <div className="space-y-1">
-                        <Label className="text-xs">Batch Code *</Label>
+                        <Label className="text-xs">{t.traceability.batchCodeLabel} *</Label>
                         <Input
                           required
                           value={batchCode}
                           onChange={(e) => setBatchCode(e.target.value)}
-                          placeholder="BATCH-2026-01"
+                          placeholder={t.traceability.batchCodePlaceholder}
                         />
                       </div>
                       <div className="space-y-1">
-                        <Label className="text-xs">Period Start *</Label>
+                        <Label className="text-xs">{t.traceability.periodStartLabel} *</Label>
                         <Input
                           type="datetime-local"
                           required
@@ -465,7 +482,7 @@ export default function TraceabilityPage() {
                         />
                       </div>
                       <div className="space-y-1">
-                        <Label className="text-xs">Period End *</Label>
+                        <Label className="text-xs">{t.traceability.periodEndLabel} *</Label>
                         <Input
                           type="datetime-local"
                           required
@@ -475,7 +492,7 @@ export default function TraceabilityPage() {
                       </div>
                       <div className="grid grid-cols-2 gap-2">
                         <div className="space-y-1">
-                          <Label className="text-xs">Total Volume *</Label>
+                          <Label className="text-xs">{t.traceability.totalVolumeLabel} *</Label>
                           <Input
                             type="number"
                             step="0.01"
@@ -485,7 +502,7 @@ export default function TraceabilityPage() {
                           />
                         </div>
                         <div className="space-y-1">
-                          <Label className="text-xs">Unit</Label>
+                          <Label className="text-xs">{t.traceability.volumeUnitLabel}</Label>
                           <Select
                             value={volumeUnit}
                             onValueChange={(v) =>
@@ -496,8 +513,8 @@ export default function TraceabilityPage() {
                               <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
-                              <SelectItem value="litres">litres</SelectItem>
-                              <SelectItem value="kg">kg</SelectItem>
+                              <SelectItem value="litres">{t.traceability.unitLitres}</SelectItem>
+                              <SelectItem value="kg">{t.traceability.unitKg}</SelectItem>
                             </SelectContent>
                           </Select>
                         </div>
@@ -507,7 +524,7 @@ export default function TraceabilityPage() {
                         size="sm"
                         className="w-full bg-forest text-white"
                       >
-                        Create Draft Batch
+                        {t.traceability.createDraftBatch}
                       </Button>
                     </form>
                   </CardContent>
@@ -522,7 +539,7 @@ export default function TraceabilityPage() {
                 <CardContent className="p-4 space-y-3">
                   {batches.length === 0 ? (
                     <p className="text-xs text-muted-foreground">
-                      No milk batches recorded.
+                      {t.traceability.noMilkBatches}
                     </p>
                   ) : (
                     batches.map((b) => {
@@ -544,7 +561,7 @@ export default function TraceabilityPage() {
                                 </Badge>
                               </div>
                               <p className="text-muted-foreground">
-                                Volume: {b.total_volume} {b.volume_unit} · QR Code:{" "}
+                                {t.traceability.volumeDisplay} {b.total_volume} {b.volume_unit} · {t.traceability.qrCodeLabel}{" "}
                                 <code className="font-mono">
                                   {b.public_qr_code}
                                 </code>
@@ -565,7 +582,7 @@ export default function TraceabilityPage() {
                                         b.public_qr_code
                                       )}`}
                                     >
-                                      Public View{" "}
+                                      {t.traceability.publicView}{" "}
                                       <ExternalLink className="h-3 w-3 ml-1" />
                                     </Link>
                                   </Button>
@@ -582,7 +599,7 @@ export default function TraceabilityPage() {
                                       setShareUnit("percent");
                                     }}
                                   >
-                                    + Farm Share
+                                    {t.traceability.addFarmShare}
                                   </Button>
                                   <Button
                                     size="sm"
@@ -590,13 +607,13 @@ export default function TraceabilityPage() {
                                     disabled={!canPublishNow}
                                     title={
                                       canPublishNow
-                                        ? "Publish batch"
-                                        : "Add at least one farm share before publishing"
+                                        ? t.traceability.publishTooltip
+                                        : t.traceability.publishTooltipDisabled
                                     }
                                     onClick={() => void handlePublishBatch(b.id)}
                                   >
                                     <CheckCircle2 className="h-3.5 w-3.5 mr-1" />{" "}
-                                    Publish
+                                    {t.traceability.publishButton}
                                   </Button>
                                 </>
                               )}
@@ -633,7 +650,7 @@ export default function TraceabilityPage() {
         >
           {!selectedCoopId ? (
             <p className="text-xs text-muted-foreground col-span-3">
-              Select a cooperative to view bonus runs.
+              {t.traceability.selectCoopForBonusRuns}
             </p>
           ) : (
             <>
@@ -642,7 +659,7 @@ export default function TraceabilityPage() {
                   <CardHeader className="pb-2">
                     <CardTitle className="text-sm flex items-center gap-1.5">
                       <Plus className="h-4 w-4 text-forest" />
-                      Create Bonus Run
+                      {t.traceability.createBonusRun}
                     </CardTitle>
                   </CardHeader>
                   <CardContent>
@@ -651,7 +668,7 @@ export default function TraceabilityPage() {
                       className="space-y-2.5 text-xs"
                     >
                       <div className="space-y-1">
-                        <Label className="text-xs">Run Number *</Label>
+                        <Label className="text-xs">{t.traceability.runNumberLabel} *</Label>
                         <Input
                           type="number"
                           min="1"
@@ -661,7 +678,7 @@ export default function TraceabilityPage() {
                         />
                       </div>
                       <div className="space-y-1">
-                        <Label className="text-xs">Period Start *</Label>
+                        <Label className="text-xs">{t.traceability.periodStartLabel} *</Label>
                         <Input
                           type="date"
                           required
@@ -670,7 +687,7 @@ export default function TraceabilityPage() {
                         />
                       </div>
                       <div className="space-y-1">
-                        <Label className="text-xs">Period End *</Label>
+                        <Label className="text-xs">{t.traceability.periodEndLabel} *</Label>
                         <Input
                           type="date"
                           required
@@ -683,7 +700,7 @@ export default function TraceabilityPage() {
                         size="sm"
                         className="w-full bg-forest text-white"
                       >
-                        Create Bonus Run
+                        {t.traceability.createBonusRunButton}
                       </Button>
                     </form>
                   </CardContent>
@@ -698,7 +715,7 @@ export default function TraceabilityPage() {
                 <CardContent className="p-4 space-y-2.5">
                   {bonusRuns.length === 0 ? (
                     <p className="text-xs text-muted-foreground">
-                      No cooperative bonus runs recorded.
+                      {t.traceability.noBonusRuns}
                     </p>
                   ) : (
                     bonusRuns.map((r) => (
@@ -708,11 +725,11 @@ export default function TraceabilityPage() {
                       >
                         <div>
                           <p className="font-medium">
-                            Run #{r.run_number} ({r.period_start} →{" "}
+                            {t.traceability.runNumberPeriod}{r.run_number} ({r.period_start} →{" "}
                             {r.period_end})
                           </p>
                           <p className="text-muted-foreground">
-                            Total: {r.total_amount} {r.currency}
+                            {t.traceability.totalAmountLabel} {r.total_amount} {r.currency}
                           </p>
                         </div>
                         <div className="flex items-center gap-1.5">
@@ -725,7 +742,7 @@ export default function TraceabilityPage() {
                             className="h-7 text-xs"
                             onClick={() => void handleViewBonusDetail(r.id)}
                           >
-                            Details
+                            {t.traceability.detailsButton}
                           </Button>
                           {isCoopAdmin && r.status === "draft" && (
                             <Button
@@ -734,7 +751,7 @@ export default function TraceabilityPage() {
                               className="h-7 text-xs"
                               onClick={() => setCalcRunTarget(r)}
                             >
-                              <Calculator className="h-3 w-3 mr-1" /> Calculate
+                              <Calculator className="h-3 w-3 mr-1" /> {t.traceability.calculateButton}
                             </Button>
                           )}
                           {isCoopAdmin &&
@@ -745,7 +762,7 @@ export default function TraceabilityPage() {
                                 className="h-7 text-xs bg-forest text-white"
                                 onClick={() => void handleApproveBonusRun(r.id)}
                               >
-                                Approve
+                                {t.traceability.approveButton}
                               </Button>
                             )}
                         </div>
@@ -756,7 +773,7 @@ export default function TraceabilityPage() {
                   {runDetail && (
                     <div className="rounded-md border border-forest/30 bg-sage-soft/30 p-3 text-xs space-y-1.5 mt-3">
                       <p className="font-semibold">
-                        Run #{runDetail.run.run_number} Lines (
+                        {t.traceability.runDetailTitle}{runDetail.run.run_number} {t.traceability.runDetailLine} (
                         {runDetail.lines.length})
                       </p>
                       {runDetail.lines.map((line) => (
@@ -786,7 +803,7 @@ export default function TraceabilityPage() {
             <CardHeader className="pb-2">
               <CardTitle className="text-sm flex items-center gap-2">
                 <FileCheck2 className="h-4 w-4 text-forest" />
-                Digital Welfare Passport &amp; Consent Lookup
+                {t.traceability.passportsTitle}
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-3 text-xs">
@@ -795,11 +812,11 @@ export default function TraceabilityPage() {
                   required
                   value={passportIdInput}
                   onChange={(e) => setPassportIdInput(e.target.value)}
-                  placeholder="Enter Passport UUID..."
+                  placeholder={t.traceability.passportUuidPlaceholder}
                   className="font-mono text-xs"
                 />
                 <Button type="submit" size="sm" className="bg-forest text-white">
-                  Load Passport
+                  {t.traceability.loadPassportButton}
                 </Button>
               </form>
 
@@ -807,12 +824,12 @@ export default function TraceabilityPage() {
                 <div className="rounded-md border border-border p-3 space-y-3 bg-warm/40">
                   <div className="flex items-center justify-between">
                     <span className="font-semibold">
-                      Passport {passport.passport_code}
+                      {t.traceability.passportCodeLabel} {passport.passport_code}
                     </span>
                     <Badge variant="outline">{passport.status}</Badge>
                   </div>
                   <p className="text-muted-foreground">
-                    Generated: {new Date(passport.generated_at).toLocaleString()}
+                    {t.traceability.generatedAtLabel} {formatDate(passport.generated_at, language, { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
                   </p>
 
                   {"farm_id" in passport && (
@@ -821,7 +838,7 @@ export default function TraceabilityPage() {
                       className="space-y-2 pt-2 border-t border-border"
                     >
                       <p className="font-semibold">
-                        Grant Consent (Owning Farm Owner Only)
+                        {t.traceability.grantConsentSubtitle}
                       </p>
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                         <Input
@@ -830,13 +847,13 @@ export default function TraceabilityPage() {
                           onChange={(e) =>
                             setConsentRecipientUserId(e.target.value)
                           }
-                          placeholder="Recipient User UUID"
+                          placeholder={t.traceability.recipientUserUuidPlaceholder}
                           className="font-mono text-xs"
                         />
                         <Input
                           value={consentLabel}
                           onChange={(e) => setConsentLabel(e.target.value)}
-                          placeholder="Recipient label (optional)"
+                          placeholder={t.traceability.recipientLabelPlaceholder}
                           className="text-xs"
                         />
                         <Button
@@ -845,7 +862,7 @@ export default function TraceabilityPage() {
                           variant="outline"
                           className="text-xs"
                         >
-                          Grant Summary Consent
+                          {t.traceability.grantSummaryConsent}
                         </Button>
                       </div>
                     </form>
@@ -853,7 +870,7 @@ export default function TraceabilityPage() {
 
                   {issuedConsents.length > 0 && (
                     <div className="space-y-1.5 pt-2 border-t border-border">
-                      <p className="font-semibold">Issued Consents</p>
+                      <p className="font-semibold">{t.traceability.issuedConsentsTitle}</p>
                       {issuedConsents.map((c) => (
                         <div
                           key={c.id}
@@ -870,7 +887,7 @@ export default function TraceabilityPage() {
                               className="h-6 text-[11px] text-red-muted"
                               onClick={() => void handleRevokeConsent(c.id)}
                             >
-                              <ShieldAlert className="h-3 w-3 mr-1" /> Revoke
+                              <ShieldAlert className="h-3 w-3 mr-1" /> {t.traceability.revokeButton}
                             </Button>
                           )}
                         </div>
@@ -894,12 +911,12 @@ export default function TraceabilityPage() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
-              Add Farm Share — {shareBatch?.batch_code}
+              {t.traceability.addFarmShareTitle} — {shareBatch?.batch_code}
             </DialogTitle>
           </DialogHeader>
           <form onSubmit={handleAddShare} className="space-y-3 text-xs">
             <div className="space-y-1">
-              <Label>Farm UUID *</Label>
+              <Label>{t.traceability.farmUuidLabel} *</Label>
               <Input
                 required
                 value={shareFarmId}
@@ -908,7 +925,7 @@ export default function TraceabilityPage() {
               />
             </div>
             <div className="space-y-1">
-              <Label>Tier at Collection *</Label>
+              <Label>{t.traceability.tierAtCollectionLabel} *</Label>
               <Select
                 value={shareTier}
                 onValueChange={(v) => setShareTier(v as typeof shareTier)}
@@ -917,28 +934,28 @@ export default function TraceabilityPage() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="gold">gold</SelectItem>
-                  <SelectItem value="silver">silver</SelectItem>
-                  <SelectItem value="bronze">bronze</SelectItem>
-                  <SelectItem value="needs_support">needs_support</SelectItem>
-                  <SelectItem value="not_verified">not_verified</SelectItem>
+                  <SelectItem value="gold">{t.traceability.tierGold}</SelectItem>
+                  <SelectItem value="silver">{t.traceability.tierSilver}</SelectItem>
+                  <SelectItem value="bronze">{t.traceability.tierBronze}</SelectItem>
+                  <SelectItem value="needs_support">{t.traceability.tierNeedsSupport}</SelectItem>
+                  <SelectItem value="not_verified">{t.traceability.tierNotVerified}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
             <div className="grid grid-cols-2 gap-2">
               <div className="space-y-1">
-                <Label>Share Value *</Label>
+                <Label>{t.traceability.shareValueLabel} *</Label>
                 <Input
                   type="number"
                   step="0.01"
                   required
                   value={shareValue}
                   onChange={(e) => setShareValue(e.target.value)}
-                  placeholder="100 for 100%"
+                  placeholder={t.traceability.shareValuePlaceholder}
                 />
               </div>
               <div className="space-y-1">
-                <Label>Share Unit *</Label>
+                <Label>{t.traceability.shareUnitLabel} *</Label>
                 <Select
                   value={shareUnit}
                   onValueChange={(v) => setShareUnit(v as typeof shareUnit)}
@@ -947,9 +964,9 @@ export default function TraceabilityPage() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="percent">percent</SelectItem>
-                    <SelectItem value="litres">litres</SelectItem>
-                    <SelectItem value="kg">kg</SelectItem>
+                    <SelectItem value="percent">{t.traceability.unitPercent}</SelectItem>
+                    <SelectItem value="litres">{t.traceability.unitLitres}</SelectItem>
+                    <SelectItem value="kg">{t.traceability.unitKg}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -960,10 +977,10 @@ export default function TraceabilityPage() {
                 variant="outline"
                 onClick={() => setShareBatch(null)}
               >
-                Cancel
+                {t.traceability.cancel}
               </Button>
               <Button type="submit" className="bg-forest text-white">
-                Add Share
+                {t.traceability.addShare}
               </Button>
             </DialogFooter>
           </form>
@@ -980,12 +997,12 @@ export default function TraceabilityPage() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
-              Calculate Bonus Run #{calcRunTarget?.run_number}
+              {t.traceability.calculateBonusRunTitle}{calcRunTarget?.run_number}
             </DialogTitle>
           </DialogHeader>
           <form onSubmit={handleCalculateBonusRun} className="space-y-3 text-xs">
             <div className="space-y-1">
-              <Label>Farm UUID *</Label>
+              <Label>{t.traceability.farmUuidLabel} *</Label>
               <Input
                 required
                 value={calcFarmId}
@@ -994,7 +1011,7 @@ export default function TraceabilityPage() {
               />
             </div>
             <div className="space-y-1">
-              <Label>Verified Litres *</Label>
+              <Label>{t.traceability.verifiedLitresLabel} *</Label>
               <Input
                 type="number"
                 step="0.01"
@@ -1009,10 +1026,10 @@ export default function TraceabilityPage() {
                 variant="outline"
                 onClick={() => setCalcRunTarget(null)}
               >
-                Cancel
+                {t.traceability.cancel}
               </Button>
               <Button type="submit" className="bg-forest text-white">
-                Calculate
+                {t.traceability.calculateDialogButton}
               </Button>
             </DialogFooter>
           </form>

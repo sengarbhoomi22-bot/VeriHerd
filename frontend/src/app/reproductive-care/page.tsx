@@ -1,9 +1,9 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { HeartPulse, Plus, CheckCircle2, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
-import { useTranslations } from "@/i18n";
+import { formatDate, useLanguage, useTranslations } from "@/i18n";
 import { useAuth } from "@/contexts/auth-context";
 import { ApiError } from "@/lib/api-client";
 import { vatasaraApi } from "@/services/vatasara-api";
@@ -43,6 +43,11 @@ import {
 export default function ReproductiveCarePage() {
   const { selectedFarmId, selectedFarmRole } = useAuth();
   const t = useTranslations();
+  const tRef = useRef(t);
+  useEffect(() => {
+    tRef.current = t;
+  }, [t]);
+  const { language } = useLanguage();
   const [animals, setAnimals] = useState<AnimalResponse[]>([]);
   const [selectedAnimalId, setSelectedAnimalId] = useState<string>("");
   const [events, setEvents] = useState<ReproductiveEventResponse[]>([]);
@@ -51,7 +56,15 @@ export default function ReproductiveCarePage() {
     Record<string, ComplicationResponse[]>
   >({});
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<
+    { kind: "api"; detail: string } | { kind: "loadContext" } | null
+  >(null);
+  const errorMessage =
+    error === null
+      ? null
+      : error.kind === "api"
+      ? error.detail
+      : t.reproductiveCare.failedToLoadContext;
 
   // New event form
   const [eventType, setEventType] = useState<
@@ -125,8 +138,8 @@ export default function ReproductiveCarePage() {
         if (err instanceof DOMException && err.name === "AbortError") return;
         setError(
           err instanceof ApiError
-            ? err.detail
-            : t.reproductiveCare.failedToLoadContext
+            ? { kind: "api", detail: err.detail }
+            : { kind: "loadContext" }
         );
       } finally {
         if (!signal?.aborted) setLoading(false);
@@ -167,7 +180,7 @@ export default function ReproductiveCarePage() {
         toast.error(
           err instanceof ApiError
             ? err.detail
-            : t.reproductiveCare.failedToLoadEvents
+            : tRef.current.reproductiveCare.failedToLoadEvents
         );
       }
     },
@@ -291,8 +304,8 @@ export default function ReproductiveCarePage() {
 
   return (
     <div className="space-y-4">
-      {error && (
-        <ErrorState message={error} onRetry={() => void loadFarmAnimals()} />
+      {errorMessage && (
+        <ErrorState message={errorMessage} onRetry={() => void loadFarmAnimals()} />
       )}
 
       <Card className="border-border bg-white">
@@ -417,7 +430,7 @@ export default function ReproductiveCarePage() {
                           {ev.event_type.replace(/_/g, " ")}
                         </span>
                         <span className="text-muted-foreground ml-2">
-                          {new Date(ev.occurred_at).toLocaleString()}
+                          {formatDate(ev.occurred_at, language, { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
                         </span>
                       </div>
                       <div className="flex flex-wrap items-center gap-1.5">
