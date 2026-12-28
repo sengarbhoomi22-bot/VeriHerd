@@ -801,6 +801,126 @@ export const en: TranslationKeys = {
     scanQr: "Scan QR Code",
     batchInfo: "Batch Information",
     history: "Batch History",
+    
+    // Page header
+    pageTitle: "Cooperative Milk Batches, Bonus Runs & Passports",
+    pageSubtitle: "Public QR links expose published batch tier aggregates only (zero farmer PII).",
+    selectCooperative: "Select cooperative",
+    noCooperativeMembership: "No cooperative membership",
+    
+    // Tab labels
+    milkBatchesTab: "Milk Batches",
+    bonusRunsTab: "Bonus Runs",
+    passportsTab: "Passports & Consents",
+    
+    // Milk Batches - Create form
+    createMilkBatch: "Create Milk Batch",
+    batchCodeLabel: "Batch Code",
+    batchCodePlaceholder: "BATCH-2026-01",
+    periodStartLabel: "Period Start",
+    periodEndLabel: "Period End",
+    totalVolumeLabel: "Total Volume",
+    volumeUnitLabel: "Unit",
+    unitLitres: "litres",
+    unitKg: "kg",
+    createDraftBatch: "Create Draft Batch",
+    
+    // Milk Batches - List
+    noMilkBatches: "No milk batches recorded.",
+    selectCoopForBatches: "Select a cooperative to view milk batches.",
+    volumeDisplay: "Volume:",
+    qrCodeLabel: "QR Code:",
+    statusDraft: "draft",
+    statusPublished: "published",
+    addFarmShare: "+ Farm Share",
+    publishButton: "Publish",
+    publishTooltip: "Publish batch",
+    publishTooltipDisabled: "Add at least one farm share before publishing",
+    publicView: "Public View",
+    
+    // Add Farm Share Dialog
+    addFarmShareTitle: "Add Farm Share",
+    farmUuidLabel: "Farm UUID",
+    tierAtCollectionLabel: "Tier at Collection",
+    tierGold: "gold",
+    tierSilver: "silver",
+    tierBronze: "bronze",
+    tierNeedsSupport: "needs_support",
+    tierNotVerified: "not_verified",
+    shareValueLabel: "Share Value",
+    shareValuePlaceholder: "100 for 100%",
+    shareUnitLabel: "Share Unit",
+    unitPercent: "percent",
+    cancel: "Cancel",
+    addShare: "Add Share",
+    
+    // Bonus Runs - Create form
+    createBonusRun: "Create Bonus Run",
+    runNumberLabel: "Run Number",
+    createBonusRunButton: "Create Bonus Run",
+    
+    // Bonus Runs - List
+    noBonusRuns: "No cooperative bonus runs recorded.",
+    selectCoopForBonusRuns: "Select a cooperative to view bonus runs.",
+    runNumberPeriod: "Run #",
+    totalAmountLabel: "Total:",
+    statusCalculated: "calculated",
+    statusPendingApproval: "pending_approval",
+    statusApproved: "approved",
+    detailsButton: "Details",
+    calculateButton: "Calculate",
+    approveButton: "Approve",
+    runDetailTitle: "Run #",
+    runDetailLine: "Lines",
+    
+    // Calculate Bonus Run Dialog
+    calculateBonusRunTitle: "Calculate Bonus Run #",
+    verifiedLitresLabel: "Verified Litres",
+    calculateDialogButton: "Calculate",
+    
+    // Passports - Lookup
+    passportsTitle: "Digital Welfare Passport & Consent Lookup",
+    passportUuidPlaceholder: "Enter Passport UUID...",
+    loadPassportButton: "Load Passport",
+    
+    // Passports - Display
+    passportCodeLabel: "Passport",
+    generatedAtLabel: "Generated:",
+    grantConsentTitle: "Grant Consent",
+    grantConsentSubtitle: "Grant Consent (Owning Farm Owner Only)",
+    recipientUserUuidPlaceholder: "Recipient User UUID",
+    recipientLabelPlaceholder: "Recipient label (optional)",
+    grantSummaryConsent: "Grant Summary Consent",
+    issuedConsentsTitle: "Issued Consents",
+    revokeButton: "Revoke",
+    
+    // Toast messages - Success
+    milkBatchCreated: "Milk batch created (draft)",
+    farmShareAdded: "Farm share added to milk batch",
+    milkBatchPublished: "Milk batch published for public QR verification",
+    bonusRunCreated: "Bonus run created (draft)",
+    bonusRunCalculated: "Bonus run calculated",
+    bonusRunApproved: "Bonus run approved",
+    passportLoaded: "Passport loaded",
+    passportConsentGranted: "Passport consent granted",
+    passportConsentRevoked: "Passport consent revoked",
+    
+    // Toast messages - Errors
+    failedToLoadCooperatives: "Failed to load cooperatives.",
+    failedToLoadCooperativeTraceability: "Failed to load cooperative traceability.",
+    failedToCreateMilkBatch: "Failed to create milk batch.",
+    failedToAddFarmShare: "Failed to add farm share.",
+    failedToPublishMilkBatch: "Failed to publish milk batch.",
+    failedToCreateBonusRun: "Failed to create bonus run.",
+    failedToCalculateBonusRun: "Failed to calculate bonus run.",
+    failedToApproveBonusRun: "Failed to approve bonus run.",
+    failedToLoadBonusDetail: "Failed to load bonus detail.",
+    passportNotFound: "Passport not found or inaccessible.",
+    failedToGrantConsent: "Failed to grant passport consent.",
+    failedToRevokeConsent: "Failed to revoke consent.",
+    
+    // Loading states
+    loadingCooperativeTraceability: "Loading cooperative traceability...",
   },
 
   forms: {

@@ -793,6 +793,126 @@ export const hi: TranslationKeys = {
     scanQr: "QR कोड स्कैन करें",
     batchInfo: "बैच जानकारी",
     history: "बैच इतिहास",
+    
+    // Page header
+    pageTitle: "सहकारी दूध बैच, बोनस रन और पासपोर्ट",
+    pageSubtitle: "सार्वजनिक QR लिंक केवल प्रकाशित बैच टियर समग्र को उजागर करते हैं (शून्य किसान PII)।",
+    selectCooperative: "सहकारी चुनें",
+    noCooperativeMembership: "कोई सहकारी सदस्यता नहीं",
+    
+    // Tab labels
+    milkBatchesTab: "दूध बैच",
+    bonusRunsTab: "बोनस रन",
+    passportsTab: "पासपोर्ट और सहमति",
+    
+    // Milk Batches - Create form
+    createMilkBatch: "दूध बैच बनाएं",
+    batchCodeLabel: "बैच कोड",
+    batchCodePlaceholder: "BATCH-2026-01",
+    periodStartLabel: "अवधि प्रारंभ",
+    periodEndLabel: "अवधि समाप्ति",
+    totalVolumeLabel: "कुल मात्रा",
+    volumeUnitLabel: "इकाई",
+    unitLitres: "लीटर",
+    unitKg: "किलो",
+    createDraftBatch: "ड्राफ्ट बैच बनाएं",
+    
+    // Milk Batches - List
+    noMilkBatches: "कोई दूध बैच रिकॉर्ड नहीं किए गए।",
+    selectCoopForBatches: "दूध बैच देखने के लिए एक सहकारी चुनें।",
+    volumeDisplay: "मात्रा:",
+    qrCodeLabel: "QR कोड:",
+    statusDraft: "ड्राफ्ट",
+    statusPublished: "प्रकाशित",
+    addFarmShare: "+ फार्म शेयर",
+    publishButton: "प्रकाशित करें",
+    publishTooltip: "बैच प्रकाशित करें",
+    publishTooltipDisabled: "प्रकाशित करने से पहले कम से कम एक फार्म शेयर जोड़ें",
+    publicView: "सार्वजनिक दृश्य",
+    
+    // Add Farm Share Dialog
+    addFarmShareTitle: "फार्म शेयर जोड़ें",
+    farmUuidLabel: "फार्म UUID",
+    tierAtCollectionLabel: "संग्रह पर टियर",
+    tierGold: "गोल्ड",
+    tierSilver: "सिल्वर",
+    tierBronze: "ब्रॉन्ज",
+    tierNeedsSupport: "समर्थन चाहिए",
+    tierNotVerified: "सत्यापित नहीं",
+    shareValueLabel: "शेयर मूल्य",
+    shareValuePlaceholder: "100% के लिए 100",
+    shareUnitLabel: "शेयर इकाई",
+    unitPercent: "प्रतिशत",
+    cancel: "रद्द करें",
+    addShare: "शेयर जोड़ें",
+    
+    // Bonus Runs - Create form
+    createBonusRun: "बोनस रन बनाएं",
+    runNumberLabel: "रन नंबर",
+    createBonusRunButton: "बोनस रन बनाएं",
+    
+    // Bonus Runs - List
+    noBonusRuns: "कोई सहकारी बोनस रन रिकॉर्ड नहीं किए गए।",
+    selectCoopForBonusRuns: "बोनस रन देखने के लिए एक सहकारी चुनें।",
+    runNumberPeriod: "रन #",
+    totalAmountLabel: "कुल:",
+    statusCalculated: "गणना की गई",
+    statusPendingApproval: "अनुमोदन लंबित",
+    statusApproved: "अनुमोदित",
+    detailsButton: "विवरण",
+    calculateButton: "गणना करें",
+    approveButton: "अनुमोदित करें",
+    runDetailTitle: "रन #",
+    runDetailLine: "लाइनें",
+    
+    // Calculate Bonus Run Dialog
+    calculateBonusRunTitle: "बोनस रन की गणना करें #",
+    verifiedLitresLabel: "सत्यापित लीटर",
+    calculateDialogButton: "गणना करें",
+    
+    // Passports - Lookup
+    passportsTitle: "डिजिटल कल्याण पासपोर्ट और सहमति लुकअप",
+    passportUuidPlaceholder: "पासपोर्ट UUID दर्ज करें...",
+    loadPassportButton: "पासपोर्ट लोड करें",
+    
+    // Passports - Display
+    passportCodeLabel: "पासपोर्ट",
+    generatedAtLabel: "उत्पन्न:",
+    grantConsentTitle: "सहमति दें",
+    grantConsentSubtitle: "सहमति दें (केवल फार्म मालिक)",
+    recipientUserUuidPlaceholder: "प्राप्तकर्ता उपयोगकर्ता UUID",
+    recipientLabelPlaceholder: "प्राप्तकर्ता लेबल (वैकल्पिक)",
+    grantSummaryConsent: "सारांश सहमति दें",
+    issuedConsentsTitle: "जारी की गई सहमतियां",
+    revokeButton: "रद्द करें",
+    
+    // Toast messages - Success
+    milkBatchCreated: "दूध बैच बनाया गया (ड्राफ्ट)",
+    farmShareAdded: "दूध बैच में फार्म शेयर जोड़ा गया",
+    milkBatchPublished: "सार्वजनिक QR सत्यापन के लिए दूध बैच प्रकाशित",
+    bonusRunCreated: "बोनस रन बनाया गया (ड्राफ्ट)",
+    bonusRunCalculated: "बोनस रन की गणना की गई",
+    bonusRunApproved: "बोनस रन अनुमोदित",
+    passportLoaded: "पासपोर्ट लोड किया गया",
+    passportConsentGranted: "पासपोर्ट सहमति दी गई",
+    passportConsentRevoked: "पासपोर्ट सहमति रद्द की गई",
+    
+    // Toast messages - Errors
+    failedToLoadCooperatives: "सहकारी समितियां लोड करने में विफल।",
+    failedToLoadCooperativeTraceability: "सहकारी अनुरेखणीयता लोड करने में विफल।",
+    failedToCreateMilkBatch: "दूध बैच बनाने में विफल।",
+    failedToAddFarmShare: "फार्म शेयर जोड़ने में विफल।",
+    failedToPublishMilkBatch: "दूध बैच प्रकाशित करने में विफल।",
+    failedToCreateBonusRun: "बोनस रन बनाने में विफल।",
+    failedToCalculateBonusRun: "बोनस रन की गणना करने में विफल।",
+    failedToApproveBonusRun: "बोनस रन अनुमोदित करने में विफल।",
+    failedToLoadBonusDetail: "बोनस विवरण लोड करने में विफल।",
+    passportNotFound: "पासपोर्ट नहीं मिला या अप्राप्य।",
+    failedToGrantConsent: "पासपोर्ट सहमति देने में विफल।",
+    failedToRevokeConsent: "सहमति रद्द करने में विफल।",
+    
+    // Loading states
+    loadingCooperativeTraceability: "सहकारी अनुरेखणीयता लोड हो रही है...",
   },
 
   forms: {

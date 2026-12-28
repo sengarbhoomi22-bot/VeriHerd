@@ -790,6 +790,126 @@ export interface TranslationKeys {
     scanQr: string;
     batchInfo: string;
     history: string;
+    
+    // Page header
+    pageTitle: string;
+    pageSubtitle: string;
+    selectCooperative: string;
+    noCooperativeMembership: string;
+    
+    // Tab labels
+    milkBatchesTab: string;
+    bonusRunsTab: string;
+    passportsTab: string;
+    
+    // Milk Batches - Create form
+    createMilkBatch: string;
+    batchCodeLabel: string;
+    batchCodePlaceholder: string;
+    periodStartLabel: string;
+    periodEndLabel: string;
+    totalVolumeLabel: string;
+    volumeUnitLabel: string;
+    unitLitres: string;
+    unitKg: string;
+    createDraftBatch: string;
+    
+    // Milk Batches - List
+    noMilkBatches: string;
+    selectCoopForBatches: string;
+    volumeDisplay: string;
+    qrCodeLabel: string;
+    statusDraft: string;
+    statusPublished: string;
+    addFarmShare: string;
+    publishButton: string;
+    publishTooltip: string;
+    publishTooltipDisabled: string;
+    publicView: string;
+    
+    // Add Farm Share Dialog
+    addFarmShareTitle: string;
+    farmUuidLabel: string;
+    tierAtCollectionLabel: string;
+    tierGold: string;
+    tierSilver: string;
+    tierBronze: string;
+    tierNeedsSupport: string;
+    tierNotVerified: string;
+    shareValueLabel: string;
+    shareValuePlaceholder: string;
+    shareUnitLabel: string;
+    unitPercent: string;
+    cancel: string;
+    addShare: string;
+    
+    // Bonus Runs - Create form
+    createBonusRun: string;
+    runNumberLabel: string;
+    createBonusRunButton: string;
+    
+    // Bonus Runs - List
+    noBonusRuns: string;
+    selectCoopForBonusRuns: string;
+    runNumberPeriod: string;
+    totalAmountLabel: string;
+    statusCalculated: string;
+    statusPendingApproval: string;
+    statusApproved: string;
+    detailsButton: string;
+    calculateButton: string;
+    approveButton: string;
+    runDetailTitle: string;
+    runDetailLine: string;
+    
+    // Calculate Bonus Run Dialog
+    calculateBonusRunTitle: string;
+    verifiedLitresLabel: string;
+    calculateDialogButton: string;
+    
+    // Passports - Lookup
+    passportsTitle: string;
+    passportUuidPlaceholder: string;
+    loadPassportButton: string;
+    
+    // Passports - Display
+    passportCodeLabel: string;
+    generatedAtLabel: string;
+    grantConsentTitle: string;
+    grantConsentSubtitle: string;
+    recipientUserUuidPlaceholder: string;
+    recipientLabelPlaceholder: string;
+    grantSummaryConsent: string;
+    issuedConsentsTitle: string;
+    revokeButton: string;
+    
+    // Toast messages - Success
+    milkBatchCreated: string;
+    farmShareAdded: string;
+    milkBatchPublished: string;
+    bonusRunCreated: string;
+    bonusRunCalculated: string;
+    bonusRunApproved: string;
+    passportLoaded: string;
+    passportConsentGranted: string;
+    passportConsentRevoked: string;
+    
+    // Toast messages - Errors
+    failedToLoadCooperatives: string;
+    failedToLoadCooperativeTraceability: string;
+    failedToCreateMilkBatch: string;
+    failedToAddFarmShare: string;
+    failedToPublishMilkBatch: string;
+    failedToCreateBonusRun: string;
+    failedToCalculateBonusRun: string;
+    failedToApproveBonusRun: string;
+    failedToLoadBonusDetail: string;
+    passportNotFound: string;
+    failedToGrantConsent: string;
+    failedToRevokeConsent: string;
+    
+    // Loading states
+    loadingCooperativeTraceability: string;
   };
 
   // Forms
