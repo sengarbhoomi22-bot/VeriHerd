@@ -182,6 +182,7 @@ export interface TranslationKeys {
     noAnimalsRegistered: string;
     addAnimals: string;
     herdStatusGrid: string;
+    tag: string;
     taskDue: string;
     fine: string;
     
@@ -442,6 +443,7 @@ export interface TranslationKeys {
     failedToVerifyNgo: string;
     verifiedNgoOrg: string;
     regionNotRecorded: string;
+    calf: string;
   };
 
   // Animals
@@ -639,6 +641,8 @@ export interface TranslationKeys {
     scoringDisabled: string;
     insufficientEvidence: string;
     welfareScoresSuppressed: string;
+    job: string;
+    of: string;
     annotatedOutputVideo: string;
     download: string;
     nonH264CodecTitle: string;
@@ -927,6 +931,7 @@ export interface TranslationKeys {
     // Toast messages - Errors
     failedToLoadCooperatives: string;
     failedToLoadCooperativeTraceability: string;
+    farm: string;
     failedToCreateMilkBatch: string;
     failedToAddFarmShare: string;
     failedToPublishMilkBatch: string;
@@ -1272,6 +1277,14 @@ export interface TranslationKeys {
     animalNotFound: string;
     failedToLoadProfile: string;
     loadingProfile: string;
+    idLabel: string;
+    editAnimalDescription: string;
+    logInterventionDescription: string;
+    initiateTransferDescription: string;
+    reportDeathDescription: string;
+    optional: string;
+    destinationFarmUuid: string;
+    dateAndTime: string;
   };
 
   // Settings

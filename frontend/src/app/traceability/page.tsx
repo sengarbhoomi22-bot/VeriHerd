@@ -627,7 +627,7 @@ export default function TraceabilityPage() {
                                   key={s.id}
                                   className="text-[11px] text-muted-foreground"
                                 >
-                                  Farm {s.farm_id.slice(0, 8)} ·{" "}
+                                  {t.traceability.farm} {s.farm_id.slice(0, 8)} ·{" "}
                                   {s.tier_at_collection} · {s.share_value}{" "}
                                   {s.share_unit}
                                 </p>
@@ -782,7 +782,7 @@ export default function TraceabilityPage() {
                           className="flex justify-between border-b border-border/60 py-1"
                         >
                           <span className="font-mono text-[11px]">
-                            Farm {line.farm_id.slice(0, 8)} ({line.eligible_tier})
+                            {t.traceability.farm} {line.farm_id.slice(0, 8)} ({line.eligible_tier})
                           </span>
                           <span>
                             {line.litres} L × {line.rate_per_litre} ={" "}

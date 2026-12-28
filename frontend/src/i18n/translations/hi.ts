@@ -213,6 +213,7 @@ export const hi: TranslationKeys = {
     noAnimalsRegistered: "इस फार्म के लिए अभी तक कोई पशु पंजीकृत नहीं है।",
     addAnimals: "पशु जोड़ें",
     herdStatusGrid: "कळप स्थिति ग्रिड",
+    tag: "टैग",
     taskDue: "कार्य देय",
     fine: "ठीक है",
     
@@ -439,6 +440,7 @@ export const hi: TranslationKeys = {
     failedToVerifyNgo: "एनजीओ सत्यापित करने में विफल।",
     verifiedNgoOrg: "सत्यापित एनजीओ संगठन *",
     regionNotRecorded: "क्षेत्र रिकॉर्ड नहीं किया गया",
+    calf: "बछड़ा",
   },
 
   animals: {
@@ -646,6 +648,8 @@ export const hi: TranslationKeys = {
     scoringDisabled: "स्कोरिंग अक्षम",
     insufficientEvidence: "अपर्याप्त साक्ष्य",
     welfareScoresSuppressed: "ने अपर्याप्त साक्ष्य लौटाया। कल्याण स्कोर तब तक दबे रहते हैं जब तक साक्ष्य सीमा पूरी नहीं होती और एक मान्य मुद्रा मॉडल सक्षम नहीं होता।",
+    job: "जॉब",
+    of: "में से",
     annotatedOutputVideo: "एनोटेटेड आउटपुट वीडियो",
     download: "डाउनलोड",
     nonH264CodecTitle: "गैर-H.264 आउटपुट कोडेक का पता चला",
@@ -930,6 +934,7 @@ export const hi: TranslationKeys = {
     // Toast messages - Errors
     failedToLoadCooperatives: "सहकारी समितियां लोड करने में विफल।",
     failedToLoadCooperativeTraceability: "सहकारी अनुरेखणीयता लोड करने में विफल।",
+    farm: "फार्म",
     failedToCreateMilkBatch: "दूध बैच बनाने में विफल।",
     failedToAddFarmShare: "फार्म शेयर जोड़ने में विफल।",
     failedToPublishMilkBatch: "दूध बैच प्रकाशित करने में विफल।",
@@ -1270,6 +1275,14 @@ export const hi: TranslationKeys = {
     animalNotFound: "पशु नहीं मिला या आपके फार्म एक्सेस के बाहर।",
     failedToLoadProfile: "पशु प्रोफ़ाइल लोड करने में विफल।",
     loadingProfile: "पशु प्रोफ़ाइल और नैदानिक इतिहास लोड हो रहा है...",
+    idLabel: "आईडी:",
+    editAnimalDescription: "ऑप्टिमिस्टिक समवर्ती नियंत्रण का उपयोग करके प्रदर्शित नाम और नस्ल को अपडेट करता है।",
+    logInterventionDescription: "इस पशु से जुड़े नैदानिक या सहायक देखभाल हस्तक्षेप को दर्ज करता है।",
+    initiateTransferDescription: "गंतव्य स्वामी की स्वीकृति की प्रतीक्षा में एक फार्म-से-फार्म स्थानांतरण अनुरोध शुरू करता है।",
+    reportDeathDescription: "पशु चिकित्सक के सत्यापन लंबित रहते इस पशु को मृत चिह्नित करता है।",
+    optional: "वैकल्पिक",
+    destinationFarmUuid: "गंतव्य फार्म UUID",
+    dateAndTime: "तिथि और समय",
   },
 
   settings: {

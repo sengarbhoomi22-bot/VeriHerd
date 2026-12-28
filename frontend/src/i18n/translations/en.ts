@@ -221,6 +221,7 @@ export const en: TranslationKeys = {
     noAnimalsRegistered: "No animals registered for this farm yet.",
     addAnimals: "Add animals",
     herdStatusGrid: "Herd status grid",
+    tag: "tag",
     taskDue: "Task due",
     fine: "Fine",
     
@@ -447,6 +448,7 @@ export const en: TranslationKeys = {
     failedToVerifyNgo: "Failed to verify NGO.",
     verifiedNgoOrg: "Verified NGO Organization *",
     regionNotRecorded: "Region not recorded",
+    calf: "calf",
   },
 
   animals: {
@@ -654,6 +656,8 @@ export const en: TranslationKeys = {
     scoringDisabled: "scoring disabled",
     insufficientEvidence: "INSUFFICIENT_EVIDENCE",
     welfareScoresSuppressed: "returned INSUFFICIENT_EVIDENCE. Welfare scores remain suppressed until evidence thresholds are met and a validated posture model is enabled.",
+    job: "Job",
+    of: "of",
     annotatedOutputVideo: "Annotated output video",
     download: "Download",
     nonH264CodecTitle: "Non-H.264 output codec detected",
@@ -938,6 +942,7 @@ export const en: TranslationKeys = {
     // Toast messages - Errors
     failedToLoadCooperatives: "Failed to load cooperatives.",
     failedToLoadCooperativeTraceability: "Failed to load cooperative traceability.",
+    farm: "Farm",
     failedToCreateMilkBatch: "Failed to create milk batch.",
     failedToAddFarmShare: "Failed to add farm share.",
     failedToPublishMilkBatch: "Failed to publish milk batch.",
@@ -1315,6 +1320,14 @@ export const en: TranslationKeys = {
     animalNotFound: "Animal not found or outside your farm access.",
     failedToLoadProfile: "Failed to load animal profile.",
     loadingProfile: "Loading animal profile and clinical history...",
+    idLabel: "ID:",
+    editAnimalDescription: "Updates display name and breed using optimistic concurrency control.",
+    logInterventionDescription: "Logs a clinical or supportive care intervention linked to this animal.",
+    initiateTransferDescription: "Starts a farm-to-farm transfer request awaiting destination owner acceptance.",
+    reportDeathDescription: "Marks this animal as deceased pending veterinarian verification.",
+    optional: "Optional",
+    destinationFarmUuid: "Destination farm UUID",
+    dateAndTime: "Date & time",
   },
 
   settings: {

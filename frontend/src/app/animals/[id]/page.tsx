@@ -374,7 +374,7 @@ export default function AnimalDetailPage() {
             </Link>
           </Button>
           <span className="font-mono text-[11px] text-muted-foreground">
-            ID: {animal.id.slice(0, 8)} · v{animal.version}
+            {t.animalDetail.idLabel} {animal.id.slice(0, 8)} · v{animal.version}
           </span>
         </div>
 
@@ -479,7 +479,7 @@ export default function AnimalDetailPage() {
               {animal.dob ? formatShortDate(animal.dob) : t.animalDetail.notRecorded}
               {animal.dob && animal.dob_is_estimated ? (
                 <span className="ml-1 font-sans text-[11px] font-medium text-muted-foreground">
-                  (est.)
+                  ({t.animals.estimated})
                 </span>
               ) : null}
             </p>
@@ -826,7 +826,7 @@ export default function AnimalDetailPage() {
           <DialogHeader>
             <DialogTitle>{t.animalDetail.editAnimalProfile}</DialogTitle>
             <DialogDescription>
-              Updates display name and breed using optimistic concurrency control.
+              {t.animalDetail.editAnimalDescription}
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleUpdate} className="space-y-4">
@@ -861,7 +861,7 @@ export default function AnimalDetailPage() {
           <DialogHeader>
             <DialogTitle>{t.animalDetail.recordIntervention}</DialogTitle>
             <DialogDescription>
-              Logs a clinical or supportive care intervention linked to this animal.
+              {t.animalDetail.logInterventionDescription}
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleCreateIntervention} className="space-y-4">
@@ -890,7 +890,7 @@ export default function AnimalDetailPage() {
                 id="itv-outcome"
                 value={itvOutcome}
                 onChange={(e) => setItvOutcome(e.target.value)}
-                placeholder="Optional"
+                placeholder={t.animalDetail.optional}
               />
             </div>
             <DialogFooter>
@@ -908,12 +908,12 @@ export default function AnimalDetailPage() {
           <DialogHeader>
             <DialogTitle>{t.animalDetail.initiateTransfer}</DialogTitle>
             <DialogDescription>
-              Starts a farm-to-farm transfer request awaiting destination owner acceptance.
+              {t.animalDetail.initiateTransferDescription}
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleInitiateTransfer} className="space-y-4">
             <div className="space-y-1.5">
-              <Label htmlFor="transfer-farm-id">Destination farm UUID *</Label>
+              <Label htmlFor="transfer-farm-id">{t.animalDetail.destinationFarmUuid} *</Label>
               <Input
                 id="transfer-farm-id"
                 required
@@ -949,12 +949,12 @@ export default function AnimalDetailPage() {
           <DialogHeader>
             <DialogTitle>{t.animalDetail.reportAnimalDeath}</DialogTitle>
             <DialogDescription>
-              Marks this animal as deceased pending veterinarian verification.
+              {t.animalDetail.reportDeathDescription}
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleReportDeath} className="space-y-4">
             <div className="space-y-1.5">
-              <Label htmlFor="death-date">Date &amp; time *</Label>
+              <Label htmlFor="death-date">{t.animalDetail.dateAndTime} *</Label>
               <Input
                 id="death-date"
                 type="datetime-local"

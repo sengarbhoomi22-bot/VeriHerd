@@ -213,6 +213,7 @@ export const mr: TranslationKeys = {
     noAnimalsRegistered: "या शेताकरिता अद्याप कोणतीही जनावरे नोंदणीकृत नाहीत।",
     addAnimals: "जनावरे जोडा",
     herdStatusGrid: "कळप स्थिती ग्रिड",
+    tag: "टॅग",
     taskDue: "कार्य देय",
     fine: "ठीक आहे",
     
@@ -439,6 +440,7 @@ export const mr: TranslationKeys = {
     failedToVerifyNgo: "एनजीओ सत्यापित करण्यात अयशस्वी.",
     verifiedNgoOrg: "सत्यापित एनजीओ संस्था *",
     regionNotRecorded: "प्रदेश नोंदवलेला नाही",
+    calf: "वासरू",
   },
 
   animals: {
@@ -646,6 +648,8 @@ export const mr: TranslationKeys = {
     scoringDisabled: "स्कोरिंग अक्षम",
     insufficientEvidence: "अपुरा पुरावा",
     welfareScoresSuppressed: "ने अपुरा पुरावा परत केला। कल्याण स्कोअर तोपर्यंत दाबले जातात जोपर्यंत पुराव्याची मर्यादा पूर्ण होत नाही आणि एक मान्य मुद्रा मॉडेल सक्षम होत नाही।",
+    job: "जॉब",
+    of: "पैकी",
     annotatedOutputVideo: "भाष्यांकित आउटपुट व्हिडिओ",
     download: "डाउनलोड",
     nonH264CodecTitle: "नॉन-H.264 आउटपुट कोडेक आढळला",
@@ -930,6 +934,7 @@ export const mr: TranslationKeys = {
     // Toast messages - Errors
     failedToLoadCooperatives: "सहकारी संस्था लोड करण्यात अयशस्वी.",
     failedToLoadCooperativeTraceability: "सहकारी अनुरेखणीयता लोड करण्यात अयशस्वी.",
+    farm: "शेत",
     failedToCreateMilkBatch: "दूध बॅच तयार करण्यात अयशस्वी.",
     failedToAddFarmShare: "शेत शेअर जोडण्यात अयशस्वी.",
     failedToPublishMilkBatch: "दूध बॅच प्रकाशित करण्यात अयशस्वी.",
@@ -1270,6 +1275,14 @@ export const mr: TranslationKeys = {
     animalNotFound: "जनावर सापडले नाही किंवा तुमच्या शेत प्रवेशाबाहेर.",
     failedToLoadProfile: "जनावर प्रोफाइल लोड करण्यात अयशस्वी.",
     loadingProfile: "जनावर प्रोफाइल आणि क्लिनिकल इतिहास लोड करत आहे...",
+    idLabel: "आयडी:",
+    editAnimalDescription: "ऑप्टिमिस्टिक कॉनकरन्सी कंट्रोल वापरून प्रदर्शित नाव आणि जात अद्ययावत करते.",
+    logInterventionDescription: "या जनावराशी संबंधित वैद्यकीय किंवा सहाय्यक काळजी हस्तक्षेप नोंदवते.",
+    initiateTransferDescription: "गंतव्य मालकाच्या मंजुरीची प्रतीक्षा करणारी शेत-ते-शेत हस्तांतरण विनंती सुरू करते.",
+    reportDeathDescription: "पशुवैद्यांच्या पडताळणीसाठी प्रलंबित ठेवून या जनावराला मृत म्हणून चिन्हांकित करते.",
+    optional: "पर्यायी",
+    destinationFarmUuid: "गंतव्य शेत UUID",
+    dateAndTime: "तारीख आणि वेळ",
   },
 
   settings: {

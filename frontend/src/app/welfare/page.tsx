@@ -447,7 +447,7 @@ export default function WelfarePage() {
       <Dialog open={createRuleOpen} onOpenChange={setCreateRuleOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{t.welfare.createRuleVersion} (Platform Admin)</DialogTitle>
+            <DialogTitle>{t.welfare.createRuleVersion} ({t.settings.rolePlatformAdmin})</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleCreateRuleVersion} className="space-y-3 text-xs">
             <div className="grid grid-cols-2 gap-2">

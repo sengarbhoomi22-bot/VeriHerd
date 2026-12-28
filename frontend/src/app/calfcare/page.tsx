@@ -434,7 +434,7 @@ export default function CalfCarePage() {
                   >
                     <div>
                       <p className="font-medium capitalize">
-                        {c.sex === 'male' ? t.calfcare.male : c.sex === 'female' ? t.calfcare.female : t.calfcare.unknown} calf · {t.calfcare.born}{" "}
+                        {c.sex === 'male' ? t.calfcare.male : c.sex === 'female' ? t.calfcare.female : t.calfcare.unknown} {t.calfcare.calf} · {t.calfcare.born}{" "}
                         {formatDate(c.born_at, language)}
                       </p>
                       <p className="text-muted-foreground">
