@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
 import { useTranslations } from "@/contexts/language-context";
+import { formatRoleLabel } from "@/i18n";
 import { BRAND } from "@/lib/brand";
 import { getRouteMeta } from "@/components/layout/route-meta";
 import { LanguageSelector } from "@/components/layout/language-selector";
@@ -132,7 +133,7 @@ export function Topbar({
               <SelectContent>
                 {farmMemberships.map((m) => (
                   <SelectItem key={m.farm_id} value={m.farm_id}>
-                    {m.farm_name} ({m.membership_role})
+                    {m.farm_name} ({formatRoleLabel(m.membership_role, t)})
                   </SelectItem>
                 ))}
               </SelectContent>

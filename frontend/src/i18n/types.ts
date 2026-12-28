@@ -1373,4 +1373,67 @@ export interface TranslationKeys {
     followupScheduled: string;
     resolvedVetCleared: string;
   };
+
+  // Supported cattle and buffalo breed display names
+  breeds: {
+    gir: string;
+    sahiwal: string;
+    redSindhi: string;
+    murrah: string;
+    murrahBuffalo: string;
+    mehsana: string;
+    mehsanaBuffalo: string;
+    jersey: string;
+    jerseyCrossbred: string;
+    holsteinFriesian: string;
+    holsteinFriesianCrossbred: string;
+  };
+
+  // Shared dynamic API enum display labels
+  dynamicLabels: {
+    coopAdmin: string;
+    coopAnalyst: string;
+    coopViewer: string;
+    ngoAdmin: string;
+    ngoStaff: string;
+    transferred: string;
+    sold: string;
+    inactive: string;
+    verified: string;
+    flagged: string;
+    accepted: string;
+    rejected: string;
+    processing: string;
+    draft: string;
+    published: string;
+    pendingApproval: string;
+    calculated: string;
+    paid: string;
+    expired: string;
+    superseded: string;
+    registered: string;
+    listedForAdoption: string;
+    claimed: string;
+    handedOver: string;
+    escalated: string;
+    needsFollowup: string;
+    insufficientEvidence: string;
+    pendingVetVerification: string;
+    confirmedAlive: string;
+    concernFlagged: string;
+    serviceAi: string;
+    pregnancyCheck: string;
+    calving: string;
+    complication: string;
+    routineAudit: string;
+    flaggedCaseReview: string;
+    drugSpotCheck: string;
+    calfAdoptionCheck: string;
+    upcomingDue: string;
+    dueToday: string;
+    overdueFollowup: string;
+    mild: string;
+    moderate: string;
+    severe: string;
+  };
 }

@@ -14,7 +14,14 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/auth-context";
-import { useLanguage, useTranslations } from "@/i18n";
+import {
+  formatBreedLabel,
+  formatDynamicStatusLabel,
+  formatSexLabel,
+  formatSpeciesLabel,
+  useLanguage,
+  useTranslations,
+} from "@/i18n";
 import { ApiError } from "@/lib/api-client";
 import { vatasaraApi } from "@/services/vatasara-api";
 import { formatShortDate } from "@/lib/today-tasks";
@@ -87,7 +94,7 @@ function AnimalStatusBadge({ animal }: { animal: AnimalResponse }) {
       return (
         <Badge variant="neutral" className="capitalize">
           <Minus className="h-3 w-3" aria-hidden="true" />
-          {animal.status.replace(/_/g, " ")}
+          {formatDynamicStatusLabel(animal.status, t)}
         </Badge>
       );
   }
@@ -456,14 +463,14 @@ export default function AnimalsPage() {
                       <TableCell className="font-mono text-xs font-medium text-ink/90 whitespace-nowrap">
                         {animal.pashu_aadhaar_tag || t.animals.notRecorded}
                       </TableCell>
-                      <TableCell className="text-xs capitalize">
-                        <span className="font-semibold text-ink">{animal.species}</span>
+                      <TableCell className="text-xs">
+                        <span className="font-semibold text-ink">{formatSpeciesLabel(animal.species, t)}</span>
                         <span className="text-muted-foreground">
-                          {animal.breed ? ` · ${animal.breed}` : ` · ${t.animals.breedNotRecorded}`}
+                          {animal.breed ? ` · ${formatBreedLabel(animal.breed, t)}` : ` · ${t.animals.breedNotRecorded}`}
                         </span>
                       </TableCell>
-                      <TableCell className="text-xs capitalize text-ink">
-                        {animal.sex}
+                      <TableCell className="text-xs text-ink">
+                        {formatSexLabel(animal.sex, t)}
                       </TableCell>
                       <TableCell className="text-xs tabular-nums text-ink whitespace-nowrap">
                         {animal.dob ? formatShortDate(animal.dob, locale) : t.animals.notRecorded}
@@ -521,11 +528,11 @@ export default function AnimalsPage() {
                   </div>
 
                   <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                    <span className="capitalize">
-                      <strong className="text-ink">{animal.species}</strong>
-                      {animal.breed ? ` · ${animal.breed}` : ""}
+                    <span>
+                      <strong className="text-ink">{formatSpeciesLabel(animal.species, t)}</strong>
+                      {animal.breed ? ` · ${formatBreedLabel(animal.breed, t)}` : ""}
                     </span>
-                    <span className="capitalize">{animal.sex}</span>
+                    <span>{formatSexLabel(animal.sex, t)}</span>
                     <span className="tabular-nums">
                       {t.animals.dob} {animal.dob ? formatShortDate(animal.dob, locale) : t.animals.notRecorded}
                       {animal.dob && animal.dob_is_estimated ? ` (${t.animals.estimated})` : ""}

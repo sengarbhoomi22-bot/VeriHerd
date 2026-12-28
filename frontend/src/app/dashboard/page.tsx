@@ -14,7 +14,12 @@ import {
 import { toast } from "sonner";
 import { BRAND } from "@/lib/brand";
 import { useAuth } from "@/contexts/auth-context";
-import { formatDate, useLanguage, useTranslations } from "@/i18n";
+import {
+  formatDate,
+  formatHousingTypeLabel,
+  useLanguage,
+  useTranslations,
+} from "@/i18n";
 import { ApiError } from "@/lib/api-client";
 import { vatasaraApi } from "@/services/vatasara-api";
 import { buildTodayModel, formatShortDate } from "@/lib/today-tasks";
@@ -274,7 +279,7 @@ export default function DashboardPage() {
   const farmMeta = farm.data
     ? [
         farm.data.region,
-        `${t.dashboard.housing} ${farm.data.housing_type}`,
+        `${t.dashboard.housing} ${formatHousingTypeLabel(farm.data.housing_type, t)}`,
         farm.data.is_active ? t.dashboard.activeFarm : t.dashboard.inactiveFarm,
       ]
         .filter(Boolean)

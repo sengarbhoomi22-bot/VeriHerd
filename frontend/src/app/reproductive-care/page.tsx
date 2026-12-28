@@ -3,7 +3,13 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { HeartPulse, Plus, CheckCircle2, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
-import { formatDate, useLanguage, useTranslations } from "@/i18n";
+import {
+  formatDate,
+  formatDynamicStatusLabel,
+  formatSpeciesLabel,
+  useLanguage,
+  useTranslations,
+} from "@/i18n";
 import { useAuth } from "@/contexts/auth-context";
 import { ApiError } from "@/lib/api-client";
 import { vatasaraApi } from "@/services/vatasara-api";
@@ -327,7 +333,7 @@ export default function ReproductiveCarePage() {
               {animals.map((a) => (
                 <SelectItem key={a.id} value={a.id}>
                   {a.display_name || a.pashu_aadhaar_tag || a.id.slice(0, 8)} (
-                  {a.species})
+                  {formatSpeciesLabel(a.species, t)})
                 </SelectItem>
               ))}
             </SelectContent>
@@ -427,7 +433,7 @@ export default function ReproductiveCarePage() {
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <span className="font-semibold capitalize text-charcoal">
-                          {ev.event_type.replace(/_/g, " ")}
+                          {formatDynamicStatusLabel(ev.event_type, t)}
                         </span>
                         <span className="text-muted-foreground ml-2">
                           {formatDate(ev.occurred_at, language, { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
@@ -435,7 +441,7 @@ export default function ReproductiveCarePage() {
                       </div>
                       <div className="flex flex-wrap items-center gap-1.5">
                         <Badge variant="outline" className="text-[10px]">
-                          {ev.vet_verification_status}
+                          {formatDynamicStatusLabel(ev.vet_verification_status, t)}
                         </Badge>
                         {isVet &&
                           ev.vet_verification_status === "not_verified" && (
@@ -505,7 +511,7 @@ export default function ReproductiveCarePage() {
                                 <strong>
                                   {cat?.label || c.category_id.slice(0, 8)}
                                 </strong>{" "}
-                                · {t.reproductiveCare.severity}: {c.severity} ·{" "}
+                                · {t.reproductiveCare.severity}: {formatDynamicStatusLabel(c.severity, t)} ·{" "}
                                 {c.description || t.reproductiveCare.noDescription}
                               </span>
                               <div className="flex items-center gap-1.5">

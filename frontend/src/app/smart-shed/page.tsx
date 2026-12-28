@@ -14,7 +14,7 @@ import {
   Video,
 } from "lucide-react";
 import { toast } from "sonner";
-import { useTranslations } from "@/i18n";
+import { formatDynamicStatusLabel, useTranslations } from "@/i18n";
 import { useAuth } from "@/contexts/auth-context";
 import { ApiError } from "@/lib/api-client";
 import { vatasaraApi } from "@/services/vatasara-api";
@@ -657,7 +657,7 @@ export default function SmartShedPage() {
                     }
                     className="capitalize"
                   >
-                    {job.status}
+                    {formatDynamicStatusLabel(job.status, t)}
                   </Badge>
                 </div>
 

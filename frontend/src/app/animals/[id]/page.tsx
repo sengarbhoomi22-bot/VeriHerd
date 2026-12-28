@@ -16,7 +16,13 @@ import {
   Sparkles,
 } from "lucide-react";
 import { toast } from "sonner";
-import { useTranslations } from "@/i18n";
+import {
+  formatBreedLabel,
+  formatDynamicStatusLabel,
+  formatSexLabel,
+  formatSpeciesLabel,
+  useTranslations,
+} from "@/i18n";
 import { useAuth } from "@/contexts/auth-context";
 import { ApiError } from "@/lib/api-client";
 import { vatasaraApi } from "@/services/vatasara-api";
@@ -50,12 +56,14 @@ import { EthicalNotice } from "@/components/shared/ethical-notice";
 import { ErrorState, LoadingState } from "@/components/shared/state-views";
 
 function VerificationPill({ status }: { status: string }) {
+  const t = useTranslations();
+  const label = formatDynamicStatusLabel(status, t);
   const norm = status.toLowerCase();
   if (norm === "verified" || norm === "accepted" || norm === "completed") {
     return (
       <Badge variant="success">
         <Check className="h-3 w-3" aria-hidden="true" />
-        {status.replace(/_/g, " ")}
+        {label}
       </Badge>
     );
   }
@@ -63,7 +71,7 @@ function VerificationPill({ status }: { status: string }) {
     return (
       <Badge variant="danger">
         <AlertCircle className="h-3 w-3" aria-hidden="true" />
-        {status.replace(/_/g, " ")}
+        {label}
       </Badge>
     );
   }
@@ -71,14 +79,14 @@ function VerificationPill({ status }: { status: string }) {
     return (
       <Badge variant="warning">
         <AlertTriangle className="h-3 w-3" aria-hidden="true" />
-        {status.replace(/_/g, " ")}
+        {label}
       </Badge>
     );
   }
   return (
     <Badge variant="neutral">
       <Minus className="h-3 w-3" aria-hidden="true" />
-      {status.replace(/_/g, " ")}
+      {label}
     </Badge>
   );
 }
@@ -408,12 +416,12 @@ export default function AnimalDetailPage() {
                   ) : (
                     <Minus className="h-3 w-3" aria-hidden="true" />
                   )}
-                  {animal.status}
+                  {formatDynamicStatusLabel(animal.status, t)}
                 </Badge>
               </div>
-              <p className="text-xs sm:text-sm text-muted-foreground capitalize">
-                <strong className="text-ink">{animal.species}</strong> ·{" "}
-                {animal.breed || t.animalDetail.breedNotRecorded} · {animal.sex} · {t.animalDetail.tag}:{" "}
+              <p className="text-xs sm:text-sm text-muted-foreground">
+                <strong className="text-ink">{formatSpeciesLabel(animal.species, t)}</strong> ·{" "}
+                {animal.breed ? formatBreedLabel(animal.breed, t) : t.animalDetail.breedNotRecorded} · {formatSexLabel(animal.sex, t)} · {t.animalDetail.tag}:{" "}
                 <span className="font-mono text-ink">
                   {animal.pashu_aadhaar_tag || t.animalDetail.notRecorded}
                 </span>
@@ -610,7 +618,7 @@ export default function AnimalDetailPage() {
                     >
                       <div className="space-y-0.5 min-w-0">
                         <p className="font-display text-base font-bold text-ink capitalize">
-                          {ev.event_type.replace(/_/g, " ")}
+                          {formatDynamicStatusLabel(ev.event_type, t)}
                         </p>
                         <p className="text-xs text-muted-foreground">
                           {ev.notes || t.animalDetail.notRecorded}
