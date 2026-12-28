@@ -720,17 +720,6 @@ export const en: TranslationKeys = {
     nextEvent: "Next Event",
   },
 
-  calfCare: {
-    title: "Calf Care",
-    adoptions: "Adoptions",
-    survival: "Survival Checks",
-    ngo: "NGO Partnerships",
-    checkups: "Checkups",
-    feeding: "Feeding",
-    health: "Health",
-    growth: "Growth",
-  },
-
   recovery: {
     title: "Recovery",
     pageTitle: "Recovery",

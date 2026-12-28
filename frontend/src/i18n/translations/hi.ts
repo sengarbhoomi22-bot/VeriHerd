@@ -712,17 +712,6 @@ export const hi: TranslationKeys = {
     nextEvent: "अगली घटना",
   },
 
-  calfCare: {
-    title: "बछड़ा देखभाल",
-    adoptions: "गोद लेना",
-    survival: "जीवित रहना जांच",
-    ngo: "NGO साझेदारी",
-    checkups: "जांच",
-    feeding: "भोजन",
-    health: "स्वास्थ्य",
-    growth: "विकास",
-  },
-
   recovery: {
     title: "स्वास्थ्य लाभ",
     pageTitle: "रिकवरी",

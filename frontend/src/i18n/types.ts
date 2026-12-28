@@ -707,17 +707,6 @@ export interface TranslationKeys {
   };
 
   // Calf Care
-  calfCare: {
-    title: string;
-    adoptions: string;
-    survival: string;
-    ngo: string;
-    checkups: string;
-    feeding: string;
-    health: string;
-    growth: string;
-  };
-
   // Recovery
   recovery: {
     title: string;
