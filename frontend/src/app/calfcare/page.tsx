@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { HeartHandshake, Building, CheckCircle2, Users } from "lucide-react";
 import { toast } from "sonner";
-import { useTranslations } from "@/i18n";
+import { formatDate, useLanguage, useTranslations } from "@/i18n";
 import { useAuth } from "@/contexts/auth-context";
 import { ApiError } from "@/lib/api-client";
 import { vatasaraApi } from "@/services/vatasara-api";
@@ -45,6 +45,7 @@ import {
 export default function CalfCarePage() {
   const { selectedFarmId, selectedFarmRole, isPlatformAdmin } = useAuth();
   const t = useTranslations();
+  const { language } = useLanguage();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [calves, setCalves] = useState<CalfResponse[]>([]);
@@ -426,7 +427,7 @@ export default function CalfCarePage() {
                     <div>
                       <p className="font-medium capitalize">
                         {c.sex === 'male' ? t.calfcare.male : c.sex === 'female' ? t.calfcare.female : t.calfcare.unknown} calf · {t.calfcare.born}{" "}
-                        {new Date(c.born_at).toLocaleDateString()}
+                        {formatDate(c.born_at, language)}
                       </p>
                       <p className="text-muted-foreground">
                         {t.calfcare.registrationStatus}: {c.registration_status.replace(/_/g, " ")}

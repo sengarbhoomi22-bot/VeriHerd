@@ -12,7 +12,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
-import { useTranslations } from "@/i18n";
+import { formatDate, useLanguage, useTranslations } from "@/i18n";
 import { useAuth } from "@/contexts/auth-context";
 import { ApiError } from "@/lib/api-client";
 import { vatasaraApi } from "@/services/vatasara-api";
@@ -55,6 +55,7 @@ import {
 
 function RecoveryWorkspaceInner() {
   const t = useTranslations();
+  const { language } = useLanguage();
   const searchParams = useSearchParams();
   const initialTab = searchParams.get("tab") || "cases";
   const { selectedFarmId, selectedFarmRole } = useAuth();
@@ -387,7 +388,7 @@ function RecoveryWorkspaceInner() {
                       <Badge variant="outline" className="capitalize">{c.status}</Badge>
                     </div>
                     <p className="text-muted-foreground">
-                      {t.recovery.animal}: {c.animal_id.slice(0, 8)} · {t.recovery.opened}: {new Date(c.opened_at).toLocaleDateString()}
+                      {t.recovery.animal}: {c.animal_id.slice(0, 8)} · {t.recovery.opened}: {formatDate(c.opened_at, language)}
                     </p>
                     <div className="flex flex-wrap gap-1.5 mt-1">
                       {canWrite && c.status !== "completed" && (
@@ -448,7 +449,7 @@ function RecoveryWorkspaceInner() {
                 followups.map((f) => (
                   <div key={f.id} className="rounded-md border border-border p-2.5 text-xs space-y-1.5">
                     <div className="flex items-center justify-between">
-                      <span className="font-medium">{t.recovery.due}: {new Date(f.due_at).toLocaleString()}</span>
+                      <span className="font-medium">{t.recovery.due}: {formatDate(f.due_at, language, { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}</span>
                       <div className="flex gap-1">
                         <Badge variant="outline" className="text-[10px]">{f.status}</Badge>
                         <Badge variant="outline" className="text-[10px]">
@@ -508,7 +509,7 @@ function RecoveryWorkspaceInner() {
                     <div>
                       <p className="font-medium capitalize">{r.reminder_type.replace(/_/g, " ")}</p>
                       <p className="text-muted-foreground">
-                        {t.recovery.scheduled}: {new Date(r.scheduled_for).toLocaleString()} · {t.recovery.status}: {r.status}
+                        {t.recovery.scheduled}: {formatDate(r.scheduled_for, language, { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })} · {t.recovery.status}: {r.status}
                       </p>
                     </div>
                     {canAck && (r.status === "pending" || r.status === "dispatched") && (

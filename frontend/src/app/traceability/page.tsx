@@ -47,10 +47,11 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { ErrorState, LoadingState } from "@/components/shared/state-views";
-import { useTranslations } from "@/i18n";
+import { formatDate, useLanguage, useTranslations } from "@/i18n";
 
 export default function TraceabilityPage() {
   const t = useTranslations();
+  const { language } = useLanguage();
   const { cooperativeMemberships, farmMemberships } = useAuth();
   const [coops, setCoops] = useState<CooperativeResponse[]>([]);
   const [selectedCoopId, setSelectedCoopId] = useState("");
@@ -814,7 +815,7 @@ export default function TraceabilityPage() {
                     <Badge variant="outline">{passport.status}</Badge>
                   </div>
                   <p className="text-muted-foreground">
-                    {t.traceability.generatedAtLabel} {new Date(passport.generated_at).toLocaleString()}
+                    {t.traceability.generatedAtLabel} {formatDate(passport.generated_at, language, { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
                   </p>
 
                   {"farm_id" in passport && (

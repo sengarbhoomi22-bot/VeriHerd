@@ -66,11 +66,14 @@ function addDays(dateKey: string, days: number): string {
   return toLocalDateKey(d)!;
 }
 
-export function formatShortDate(raw: string | null | undefined): string {
+export function formatShortDate(
+  raw: string | null | undefined,
+  locale: string = "en-IN"
+): string {
   if (!raw) return "No due date";
   const d = parseDateValue(raw);
   if (!d) return raw;
-  return d.toLocaleDateString("en-IN", {
+  return d.toLocaleDateString(locale, {
     day: "numeric",
     month: "short",
   });

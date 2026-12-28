@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { HeartPulse, Plus, CheckCircle2, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
-import { useTranslations } from "@/i18n";
+import { formatDate, useLanguage, useTranslations } from "@/i18n";
 import { useAuth } from "@/contexts/auth-context";
 import { ApiError } from "@/lib/api-client";
 import { vatasaraApi } from "@/services/vatasara-api";
@@ -43,6 +43,7 @@ import {
 export default function ReproductiveCarePage() {
   const { selectedFarmId, selectedFarmRole } = useAuth();
   const t = useTranslations();
+  const { language } = useLanguage();
   const [animals, setAnimals] = useState<AnimalResponse[]>([]);
   const [selectedAnimalId, setSelectedAnimalId] = useState<string>("");
   const [events, setEvents] = useState<ReproductiveEventResponse[]>([]);
@@ -417,7 +418,7 @@ export default function ReproductiveCarePage() {
                           {ev.event_type.replace(/_/g, " ")}
                         </span>
                         <span className="text-muted-foreground ml-2">
-                          {new Date(ev.occurred_at).toLocaleString()}
+                          {formatDate(ev.occurred_at, language, { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
                         </span>
                       </div>
                       <div className="flex flex-wrap items-center gap-1.5">

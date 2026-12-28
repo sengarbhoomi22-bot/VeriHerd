@@ -5,22 +5,22 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
-export function formatDate(dateStr?: string | null): string {
+export function formatDate(dateStr?: string | null, locale: string = "en-IN"): string {
   if (!dateStr) return "Not Recorded";
   const date = new Date(dateStr);
   if (Number.isNaN(date.getTime())) return dateStr;
-  return new Intl.DateTimeFormat("en-IN", {
+  return new Intl.DateTimeFormat(locale, {
     day: "2-digit",
     month: "short",
     year: "numeric",
   }).format(date);
 }
 
-export function formatDateTime(dateStr?: string | null): string {
+export function formatDateTime(dateStr?: string | null, locale: string = "en-IN"): string {
   if (!dateStr) return "Not Recorded";
   const date = new Date(dateStr);
   if (Number.isNaN(date.getTime())) return dateStr;
-  return new Intl.DateTimeFormat("en-IN", {
+  return new Intl.DateTimeFormat(locale, {
     day: "2-digit",
     month: "short",
     year: "numeric",
