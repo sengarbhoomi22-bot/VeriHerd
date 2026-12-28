@@ -818,6 +818,11 @@ export const mr: TranslationKeys = {
     failedToLoadRecovery: "आरोग्य लाभ लोड करण्यात अयशस्वी",
     failedToLoadFollowups: "पाठपुरावे लोड करण्यात अयशस्वी",
     cancelFollowupConfirm: "तुम्हाला खात्री आहे की तुम्ही हा पाठपुरावा रद्द करू इच्छिता?",
+    statusPending: "प्रलंबित",
+    statusDispatched: "पाठवले",
+    statusAcknowledged: "नोंद घेतली",
+    statusCancelled: "रद्द केले",
+    statusFailed: "अयशस्वी",
   },
 
   traceability: {

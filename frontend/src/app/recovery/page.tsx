@@ -61,6 +61,55 @@ function RecoveryWorkspaceInner() {
   }, [t]);
   const { language } = useLanguage();
   const searchParams = useSearchParams();
+
+  const formatCaseStatus = (status: RecoveryCaseResponse["status"]) => {
+    switch (status) {
+      case "planned":
+        return t.recovery.planned;
+      case "completed":
+        return t.reports.caseStatusCompleted;
+      case "overdue":
+        return t.reports.caseStatusOverdue;
+      case "not_verified":
+        return t.recovery.notVerified;
+      default:
+        return status;
+    }
+  };
+
+  const formatFollowupStatus = (status: FollowupResponse["status"]) => {
+    switch (status) {
+      case "planned":
+        return t.recovery.planned;
+      case "completed":
+        return t.reports.caseStatusCompleted;
+      case "overdue":
+        return t.reports.caseStatusOverdue;
+      case "not_verified":
+        return t.recovery.notVerified;
+      case "cancelled":
+        return t.recovery.statusCancelled;
+      default:
+        return status;
+    }
+  };
+
+  const formatReminderStatus = (status: ReminderJobResponse["status"]) => {
+    switch (status) {
+      case "pending":
+        return t.recovery.statusPending;
+      case "dispatched":
+        return t.recovery.statusDispatched;
+      case "acknowledged":
+        return t.recovery.statusAcknowledged;
+      case "cancelled":
+        return t.recovery.statusCancelled;
+      case "failed":
+        return t.recovery.statusFailed;
+      default:
+        return status;
+    }
+  };
   const initialTab = searchParams.get("tab") || "cases";
   const { selectedFarmId, selectedFarmRole } = useAuth();
 
@@ -401,7 +450,7 @@ function RecoveryWorkspaceInner() {
                   >
                     <div className="flex items-center justify-between">
                       <span className="font-semibold">{t.recovery.caseId} {c.id.slice(0, 8)}</span>
-                      <Badge variant="outline" className="capitalize">{c.status}</Badge>
+                      <Badge variant="outline">{formatCaseStatus(c.status)}</Badge>
                     </div>
                     <p className="text-muted-foreground">
                       {t.recovery.animal}: {c.animal_id.slice(0, 8)} · {t.recovery.opened}: {formatDate(c.opened_at, language)}
@@ -467,7 +516,7 @@ function RecoveryWorkspaceInner() {
                     <div className="flex items-center justify-between">
                       <span className="font-medium">{t.recovery.due}: {formatDate(f.due_at, language, { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}</span>
                       <div className="flex gap-1">
-                        <Badge variant="outline" className="text-[10px]">{f.status}</Badge>
+                        <Badge variant="outline" className="text-[10px]">{formatFollowupStatus(f.status)}</Badge>
                         <Badge variant="outline" className="text-[10px]">
                           {f.verified_at ? t.recovery.vetVerified : t.recovery.unverified}
                         </Badge>
@@ -525,7 +574,7 @@ function RecoveryWorkspaceInner() {
                     <div>
                       <p className="font-medium capitalize">{r.reminder_type.replace(/_/g, " ")}</p>
                       <p className="text-muted-foreground">
-                        {t.recovery.scheduled}: {formatDate(r.scheduled_for, language, { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })} · {t.recovery.status}: {r.status}
+                        {t.recovery.scheduled}: {formatDate(r.scheduled_for, language, { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })} · {t.recovery.status}: {formatReminderStatus(r.status)}
                       </p>
                     </div>
                     {canAck && (r.status === "pending" || r.status === "dispatched") && (

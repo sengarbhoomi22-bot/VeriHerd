@@ -818,6 +818,11 @@ export const hi: TranslationKeys = {
     failedToLoadRecovery: "रिकवरी कार्यक्षेत्र लोड करने में विफल।",
     failedToLoadFollowups: "अनुवर्ती लोड करने में विफल।",
     cancelFollowupConfirm: "इस शेड्यूल किए गए अनुवर्ती को रद्द करें?",
+    statusPending: "लंबित",
+    statusDispatched: "भेजा गया",
+    statusAcknowledged: "स्वीकृत",
+    statusCancelled: "रद्द",
+    statusFailed: "विफल",
   },
 
   traceability: {

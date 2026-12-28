@@ -814,6 +814,11 @@ export interface TranslationKeys {
     failedToLoadRecovery: string;
     failedToLoadFollowups: string;
     cancelFollowupConfirm: string;
+    statusPending: string;
+    statusDispatched: string;
+    statusAcknowledged: string;
+    statusCancelled: string;
+    statusFailed: string;
   };
 
   // Traceability

@@ -22,6 +22,28 @@ export function FarmIdentityPlaceholder({
   className,
 }: FarmIdentityPlaceholderProps) {
   const t = useTranslations();
+
+  const formatRoleLabel = (role: string) => {
+    switch (role) {
+      case "owner":
+        return t.settings.roleOwner;
+      case "farmer":
+        return t.settings.roleFarmer;
+      case "veterinarian":
+        return t.settings.roleVeterinarian;
+      case "inspector":
+        return t.settings.roleInspector;
+      case "viewer":
+        return t.settings.roleViewer;
+      case "standard":
+        return t.settings.roleStandard;
+      case "platform_admin":
+        return t.settings.rolePlatformAdmin;
+      default:
+        return role;
+    }
+  };
+
   return (
     <div
       className={cn(
@@ -44,7 +66,7 @@ export function FarmIdentityPlaceholder({
         </p>
         {roleLabel && (
           <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground truncate">
-            {t.header.rolePrefix} {roleLabel}
+            {t.header.rolePrefix} {formatRoleLabel(roleLabel)}
           </p>
         )}
       </div>

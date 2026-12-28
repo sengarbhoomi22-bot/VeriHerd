@@ -826,6 +826,11 @@ export const en: TranslationKeys = {
     failedToLoadRecovery: "Failed to load recovery workspace.",
     failedToLoadFollowups: "Failed to load follow-ups.",
     cancelFollowupConfirm: "Cancel this scheduled follow-up?",
+    statusPending: "Pending",
+    statusDispatched: "Dispatched",
+    statusAcknowledged: "Acknowledged",
+    statusCancelled: "Cancelled",
+    statusFailed: "Failed",
   },
 
   traceability: {
