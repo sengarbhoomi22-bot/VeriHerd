@@ -913,6 +913,30 @@ export const mr: TranslationKeys = {
     
     // Loading states
     loadingCooperativeTraceability: "सहकारी अनुरेखणीयता लोड करत आहे...",
+
+    // Public Milk Batch Details (QR verification page)
+    batchDetails: {
+      pageTitle: "सार्वजनिक दूध बॅच सत्यापन",
+      pageSubtitle: "गोपनीयता-सुरक्षित सहकारी अनुरेखणीयता सारांश",
+      qrCodeLabel: "QR",
+      loadingLabel: "प्रकाशित दूध बॅचची पडताळणी सुरू आहे...",
+      errorTitle: "सत्यापन उपलब्ध नाही",
+      errorFallback: "या दूध बॅचच्या QR कोडची पडताळणी करता आली नाही.",
+      statusPublished: "प्रकाशित",
+      collectionWindow: "संकलन कालावधी",
+      totalBatchVolume: "एकूण बॅच प्रमाण",
+      publishedAt: "प्रकाशन वेळ",
+      verifiedTierAggregates: "सत्यापित कल्याण स्तर सारांश",
+      noTierShares: "कोणताही स्तर वाटा नोंदवलेला नाही.",
+      unitLitres: "लिटर",
+      unitKg: "किग्रॅ",
+      unitPercent: "टक्के",
+      tierGold: "सुवर्ण",
+      tierSilver: "रजत",
+      tierBronze: "कांस्य",
+      tierNeedsSupport: "मदत आवश्यक",
+      tierNotVerified: "असत्यापित",
+    },
   },
 
   forms: {

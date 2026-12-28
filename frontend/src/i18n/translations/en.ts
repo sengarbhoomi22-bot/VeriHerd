@@ -921,6 +921,30 @@ export const en: TranslationKeys = {
     
     // Loading states
     loadingCooperativeTraceability: "Loading cooperative traceability...",
+
+    // Public Milk Batch Details (QR verification page)
+    batchDetails: {
+      pageTitle: "Public Milk Batch Verification",
+      pageSubtitle: "Privacy-safe cooperative traceability summary",
+      qrCodeLabel: "QR",
+      loadingLabel: "Verifying published milk batch...",
+      errorTitle: "Verification unavailable",
+      errorFallback: "Unable to verify this milk batch QR code.",
+      statusPublished: "Published",
+      collectionWindow: "Collection Window",
+      totalBatchVolume: "Total Batch Volume",
+      publishedAt: "Published At",
+      verifiedTierAggregates: "Verified Welfare Tier Aggregates",
+      noTierShares: "No tier shares recorded.",
+      unitLitres: "litres",
+      unitKg: "kg",
+      unitPercent: "percent",
+      tierGold: "Gold",
+      tierSilver: "Silver",
+      tierBronze: "Bronze",
+      tierNeedsSupport: "Needs Support",
+      tierNotVerified: "Not Verified",
+    },
   },
 
   forms: {

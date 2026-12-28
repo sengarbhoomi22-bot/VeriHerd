@@ -910,6 +910,30 @@ export interface TranslationKeys {
     
     // Loading states
     loadingCooperativeTraceability: string;
+
+    // Public Milk Batch Details (QR verification page)
+    batchDetails: {
+      pageTitle: string;
+      pageSubtitle: string;
+      qrCodeLabel: string;
+      loadingLabel: string;
+      errorTitle: string;
+      errorFallback: string;
+      statusPublished: string;
+      collectionWindow: string;
+      totalBatchVolume: string;
+      publishedAt: string;
+      verifiedTierAggregates: string;
+      noTierShares: string;
+      unitLitres: string;
+      unitKg: string;
+      unitPercent: string;
+      tierGold: string;
+      tierSilver: string;
+      tierBronze: string;
+      tierNeedsSupport: string;
+      tierNotVerified: string;
+    };
   };
 
   // Forms
