@@ -550,6 +550,34 @@ export interface TranslationKeys {
     healthReport: string;
     productionReport: string;
     welfareReport: string;
+    loadingLabel: string;
+    herdCompositionTitle: string;
+    noAnimalsYet: string;
+    recoveryCasesByStatusTitle: string;
+    noRecoveryCasesYet: string;
+    operationalExportsTitle: string;
+    animalRegistryLabel: string;
+    welfareTiersLabel: string;
+    recoveryCasesLabel: string;
+    calvesLabel: string;
+    exportCsvButton: string;
+    countLabel: string;
+    failedToLoadAnimals: string;
+    failedToLoadTiers: string;
+    failedToLoadCases: string;
+    failedToLoadCalves: string;
+    partialAnimalsPrefix: string;
+    partialAnimalsSingular: string;
+    partialAnimalsPlural: string;
+    speciesCow: string;
+    speciesBuffalo: string;
+    sexFemale: string;
+    sexMale: string;
+    sexUnknown: string;
+    caseStatusPlanned: string;
+    caseStatusCompleted: string;
+    caseStatusOverdue: string;
+    caseStatusNotVerified: string;
   };
 
   // Smart Shed

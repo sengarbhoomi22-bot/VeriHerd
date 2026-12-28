@@ -28,22 +28,98 @@ import {
   ErrorState,
   LoadingState,
 } from "@/components/shared/state-views";
+import { formatNumber, useLanguage, useTranslations } from "@/i18n";
 
 const REPORT_ANIMAL_PAGE_SIZE = 100;
 
+type ReportFailure =
+  | { kind: "api"; detail: string }
+  | { kind: "partialAnimals"; count: number }
+  | { kind: "animals" | "tiers" | "cases" | "calves" };
+
 export default function ReportsPage() {
+  const t = useTranslations();
+  const { language } = useLanguage();
   const { selectedFarmId } = useAuth();
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [failures, setFailures] = useState<ReportFailure[]>([]);
   const [animals, setAnimals] = useState<AnimalResponse[]>([]);
   const [tiers, setTiers] = useState<WelfareTierResponse[]>([]);
   const [cases, setCases] = useState<RecoveryCaseResponse[]>([]);
   const [calves, setCalves] = useState<CalfResponse[]>([]);
 
+  const formatSpecies = (species: AnimalResponse["species"]) => {
+    switch (species) {
+      case "cow":
+        return t.reports.speciesCow;
+      case "buffalo":
+        return t.reports.speciesBuffalo;
+      default:
+        return species;
+    }
+  };
+
+  const formatSex = (sex: AnimalResponse["sex"]) => {
+    switch (sex) {
+      case "female":
+        return t.reports.sexFemale;
+      case "male":
+        return t.reports.sexMale;
+      case "unknown":
+        return t.reports.sexUnknown;
+      default:
+        return sex;
+    }
+  };
+
+  const formatCaseStatus = (status: RecoveryCaseResponse["status"]) => {
+    switch (status) {
+      case "planned":
+        return t.reports.caseStatusPlanned;
+      case "completed":
+        return t.reports.caseStatusCompleted;
+      case "overdue":
+        return t.reports.caseStatusOverdue;
+      case "not_verified":
+        return t.reports.caseStatusNotVerified;
+      default:
+        return String(status).replace(/_/g, " ");
+    }
+  };
+
+  const error =
+    failures.length > 0
+      ? failures
+          .map((failure) => {
+            switch (failure.kind) {
+              case "api":
+                return failure.detail;
+              case "partialAnimals":
+                return `${t.reports.partialAnimalsPrefix} ${formatNumber(
+                  failure.count,
+                  language
+                )} ${
+                  failure.count === 1
+                    ? t.reports.partialAnimalsSingular
+                    : t.reports.partialAnimalsPlural
+                }`;
+              case "animals":
+                return t.reports.failedToLoadAnimals;
+              case "tiers":
+                return t.reports.failedToLoadTiers;
+              case "cases":
+                return t.reports.failedToLoadCases;
+              case "calves":
+                return t.reports.failedToLoadCalves;
+            }
+          })
+          .join(" ")
+      : null;
+
   const loadReports = useCallback(async (signal?: AbortSignal) => {
     if (!selectedFarmId) return;
     setLoading(true);
-    setError(null);
+    setFailures([]);
 
     const loadLatestAnimals = async () => {
       const latestAnimals: AnimalResponse[] = [];
@@ -84,56 +160,55 @@ export default function ReportsPage() {
       ]);
       if (signal?.aborted) return;
 
-      const failures: string[] = [];
+      const nextFailures: ReportFailure[] = [];
 
       if (animalResult.status === "fulfilled") {
         setAnimals(animalResult.value.items);
         if (animalResult.value.partialError) {
-          failures.push(
-            `Showing the latest ${animalResult.value.items.length} animal record${
-              animalResult.value.items.length === 1 ? "" : "s"
-            }; additional animal records could not be loaded.`
-          );
+          nextFailures.push({
+            kind: "partialAnimals",
+            count: animalResult.value.items.length,
+          });
         }
       } else {
-        failures.push(
+        nextFailures.push(
           animalResult.reason instanceof ApiError
-            ? animalResult.reason.detail
-            : "Failed to load animal records."
+            ? { kind: "api", detail: animalResult.reason.detail }
+            : { kind: "animals" }
         );
       }
 
       if (tierResult.status === "fulfilled") {
         setTiers(tierResult.value.items);
       } else {
-        failures.push(
+        nextFailures.push(
           tierResult.reason instanceof ApiError
-            ? tierResult.reason.detail
-            : "Failed to load welfare tiers."
+            ? { kind: "api", detail: tierResult.reason.detail }
+            : { kind: "tiers" }
         );
       }
 
       if (caseResult.status === "fulfilled") {
         setCases(caseResult.value.items);
       } else {
-        failures.push(
+        nextFailures.push(
           caseResult.reason instanceof ApiError
-            ? caseResult.reason.detail
-            : "Failed to load recovery cases."
+            ? { kind: "api", detail: caseResult.reason.detail }
+            : { kind: "cases" }
         );
       }
 
       if (calfResult.status === "fulfilled") {
         setCalves(calfResult.value.items);
       } else {
-        failures.push(
+        nextFailures.push(
           calfResult.reason instanceof ApiError
-            ? calfResult.reason.detail
-            : "Failed to load calf records."
+            ? { kind: "api", detail: calfResult.reason.detail }
+            : { kind: "calves" }
         );
       }
 
-      setError(failures.length > 0 ? failures.join(" ") : null);
+      setFailures(nextFailures);
     } finally {
       if (!signal?.aborted) setLoading(false);
     }
@@ -146,11 +221,13 @@ export default function ReportsPage() {
   }, [loadReports]);
 
   if (!selectedFarmId) return <EmptyFarmState />;
-  if (loading && animals.length === 0) return <LoadingState label="Generating farm reports from backend..." />;
+  if (loading && animals.length === 0) {
+    return <LoadingState label={t.reports.loadingLabel} />;
+  }
 
   const speciesCounts = Object.entries(
     animals.reduce<Record<string, number>>((acc, a) => {
-      const k = `${a.species} (${a.sex})`;
+      const k = `${formatSpecies(a.species)} (${formatSex(a.sex)})`;
       acc[k] = (acc[k] ?? 0) + 1;
       return acc;
     }, {})
@@ -158,7 +235,8 @@ export default function ReportsPage() {
 
   const caseStatusCounts = Object.entries(
     cases.reduce<Record<string, number>>((acc, c) => {
-      acc[c.status] = (acc[c.status] ?? 0) + 1;
+      const k = formatCaseStatus(c.status);
+      acc[k] = (acc[k] ?? 0) + 1;
       return acc;
     }, {})
   ).map(([label, count]) => ({ label, count }));
@@ -170,19 +248,35 @@ export default function ReportsPage() {
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card className="border-border bg-white">
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm">Herd Composition (Live Backend Counts)</CardTitle>
+            <CardTitle className="text-sm">
+              {t.reports.herdCompositionTitle}
+            </CardTitle>
           </CardHeader>
           <CardContent className="h-56 text-xs">
             {speciesCounts.length === 0 ? (
-              <p className="text-muted-foreground">No animal records available yet.</p>
+              <p className="text-muted-foreground">{t.reports.noAnimalsYet}</p>
             ) : (
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={speciesCounts}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
                   <XAxis dataKey="label" tick={{ fontSize: 11 }} />
-                  <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
-                  <Tooltip />
-                  <Bar dataKey="count" fill="#2d6a4f" radius={[4, 4, 0, 0]} />
+                  <YAxis
+                    allowDecimals={false}
+                    tick={{ fontSize: 11 }}
+                    tickFormatter={(value) => formatNumber(Number(value), language)}
+                  />
+                  <Tooltip
+                    formatter={(value) => [
+                      formatNumber(Number(value), language),
+                      t.reports.countLabel,
+                    ]}
+                  />
+                  <Bar
+                    dataKey="count"
+                    name={t.reports.countLabel}
+                    fill="#2d6a4f"
+                    radius={[4, 4, 0, 0]}
+                  />
                 </BarChart>
               </ResponsiveContainer>
             )}
@@ -191,19 +285,37 @@ export default function ReportsPage() {
 
         <Card className="border-border bg-white">
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm">Recovery Cases by Status</CardTitle>
+            <CardTitle className="text-sm">
+              {t.reports.recoveryCasesByStatusTitle}
+            </CardTitle>
           </CardHeader>
           <CardContent className="h-56 text-xs">
             {caseStatusCounts.length === 0 ? (
-              <p className="text-muted-foreground">No recovery cases recorded yet.</p>
+              <p className="text-muted-foreground">
+                {t.reports.noRecoveryCasesYet}
+              </p>
             ) : (
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={caseStatusCounts}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
                   <XAxis dataKey="label" tick={{ fontSize: 11 }} />
-                  <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
-                  <Tooltip />
-                  <Bar dataKey="count" fill="#40916c" radius={[4, 4, 0, 0]} />
+                  <YAxis
+                    allowDecimals={false}
+                    tick={{ fontSize: 11 }}
+                    tickFormatter={(value) => formatNumber(Number(value), language)}
+                  />
+                  <Tooltip
+                    formatter={(value) => [
+                      formatNumber(Number(value), language),
+                      t.reports.countLabel,
+                    ]}
+                  />
+                  <Bar
+                    dataKey="count"
+                    name={t.reports.countLabel}
+                    fill="#40916c"
+                    radius={[4, 4, 0, 0]}
+                  />
                 </BarChart>
               </ResponsiveContainer>
             )}
@@ -214,13 +326,15 @@ export default function ReportsPage() {
       <Card className="border-border bg-white">
         <CardHeader className="pb-2">
           <CardTitle className="text-sm flex items-center gap-2">
-            <FileBarChart2 className="h-4 w-4 text-forest" />
-            Farm Operational Exports (CSV)
+            <FileBarChart2 className="h-4 w-4 text-forest" aria-hidden="true" />
+            {t.reports.operationalExportsTitle}
           </CardTitle>
         </CardHeader>
         <CardContent className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
           <div className="rounded border border-border p-3 space-y-2">
-            <p className="font-semibold">Animal Registry ({animals.length})</p>
+            <p className="font-semibold">
+              {t.reports.animalRegistryLabel} ({formatNumber(animals.length, language)})
+            </p>
             <Button
               size="sm"
               variant="outline"
@@ -234,11 +348,14 @@ export default function ReportsPage() {
                 )
               }
             >
-              <Download className="h-3.5 w-3.5 mr-1" /> Export CSV
+              <Download className="h-3.5 w-3.5 mr-1" aria-hidden="true" />{" "}
+              {t.reports.exportCsvButton}
             </Button>
           </div>
           <div className="rounded border border-border p-3 space-y-2">
-            <p className="font-semibold">Welfare Tiers ({tiers.length})</p>
+            <p className="font-semibold">
+              {t.reports.welfareTiersLabel} ({formatNumber(tiers.length, language)})
+            </p>
             <Button
               size="sm"
               variant="outline"
@@ -252,11 +369,14 @@ export default function ReportsPage() {
                 )
               }
             >
-              <Download className="h-3.5 w-3.5 mr-1" /> Export CSV
+              <Download className="h-3.5 w-3.5 mr-1" aria-hidden="true" />{" "}
+              {t.reports.exportCsvButton}
             </Button>
           </div>
           <div className="rounded border border-border p-3 space-y-2">
-            <p className="font-semibold">Recovery Cases ({cases.length})</p>
+            <p className="font-semibold">
+              {t.reports.recoveryCasesLabel} ({formatNumber(cases.length, language)})
+            </p>
             <Button
               size="sm"
               variant="outline"
@@ -270,11 +390,14 @@ export default function ReportsPage() {
                 )
               }
             >
-              <Download className="h-3.5 w-3.5 mr-1" /> Export CSV
+              <Download className="h-3.5 w-3.5 mr-1" aria-hidden="true" />{" "}
+              {t.reports.exportCsvButton}
             </Button>
           </div>
           <div className="rounded border border-border p-3 space-y-2">
-            <p className="font-semibold">Calves ({calves.length})</p>
+            <p className="font-semibold">
+              {t.reports.calvesLabel} ({formatNumber(calves.length, language)})
+            </p>
             <Button
               size="sm"
               variant="outline"
@@ -288,7 +411,8 @@ export default function ReportsPage() {
                 )
               }
             >
-              <Download className="h-3.5 w-3.5 mr-1" /> Export CSV
+              <Download className="h-3.5 w-3.5 mr-1" aria-hidden="true" />{" "}
+              {t.reports.exportCsvButton}
             </Button>
           </div>
         </CardContent>
