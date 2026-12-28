@@ -1436,4 +1436,59 @@ export interface TranslationKeys {
     moderate: string;
     severe: string;
   };
+
+  // Breadcrumb & route titles
+  routeMeta: {
+    signIn: string;
+    today: string;
+    animals: string;
+    animalProfile: string;
+    welfare: string;
+    breedingTitle: string;
+    breedingCrumb: string;
+    recoveryTitle: string;
+    recoveryCrumb: string;
+    calfCare: string;
+    smartShed: string;
+    traceability: string;
+    milkBatchVerification: string;
+    reports: string;
+    settings: string;
+  };
+
+  // Dashboard Today task list & herd grid reasons
+  todayTasks: {
+    noDueDate: string;
+    animalFallback: string;
+    activeNoOpenTasks: string;
+    statusPrefix: string;
+    overdueFollowupReminder: string;
+    reminderDueToday: string;
+    upcomingReminderScheduled: string;
+    recoveryReminder: string;
+    scheduledPrefix: string;
+    acknowledge: string;
+    overdueRecoveryCase: string;
+    recoveryCaseDueToday: string;
+    recoveryDuePrefix: string;
+    openRecoveryCase: string;
+    recoveryCasePrefix: string;
+    duePrefix: string;
+    openedPrefix: string;
+    noDueDateSet: string;
+    openCase: string;
+    deathReportAwaitingVet: string;
+    deathVerificationPending: string;
+    reportedPrefix: string;
+    requiresVetReview: string;
+    reviewRecord: string;
+    bullCalf: string;
+    heiferCalf: string;
+    calfGeneric: string;
+    listedForAdoption: string;
+    bornPrefix: string;
+    damPrefix: string;
+    viewAdoption: string;
+    active: string;
+  };
 }

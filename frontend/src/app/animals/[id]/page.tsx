@@ -98,7 +98,15 @@ export default function AnimalDetailPage() {
   const t = useTranslations();
 
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<
+    { kind: "api"; detail: string } | { kind: "loadProfile" } | null
+  >(null);
+  const errorMessage =
+    error === null
+      ? null
+      : error.kind === "api"
+      ? error.detail
+      : t.animalDetail.failedToLoadProfile;
   const [animal, setAnimal] = useState<AnimalResponse | null>(null);
   const [timeline, setTimeline] = useState<TimelineEntry[]>([]);
   const [events, setEvents] = useState<ReproductiveEventResponse[]>([]);
@@ -151,7 +159,11 @@ export default function AnimalDetailPage() {
       } catch (err) {
         if (err instanceof DOMException && err.name === "AbortError") return;
         setAnimal(null);
-        setError(err instanceof ApiError ? err.detail : "Failed to load animal profile.");
+        setError(
+          err instanceof ApiError
+            ? { kind: "api", detail: err.detail }
+            : { kind: "loadProfile" }
+        );
       } finally {
         if (!signal?.aborted) setLoading(false);
       }
@@ -352,7 +364,7 @@ export default function AnimalDetailPage() {
         </Button>
         <ErrorState
           title={t.animalDetail.unableToOpenProfile}
-          message={error || t.animalDetail.animalNotFound}
+          message={errorMessage || t.animalDetail.animalNotFound}
           onRetry={() => void loadProfile()}
         />
       </div>

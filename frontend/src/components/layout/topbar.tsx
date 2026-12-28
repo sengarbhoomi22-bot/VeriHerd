@@ -45,8 +45,8 @@ export function Topbar({
   sidebarCollapsed,
 }: TopbarProps) {
   const pathname = usePathname();
-  const meta = getRouteMeta(pathname);
   const t = useTranslations();
+  const meta = getRouteMeta(pathname, t);
   const {
     user,
     farmMemberships,

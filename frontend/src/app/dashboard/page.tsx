@@ -190,8 +190,10 @@ export default function DashboardPage() {
         cases: cases.data?.items ?? [],
         reminders: reminders.data?.items ?? [],
         calves: calves.data?.items ?? [],
+        t,
+        locale,
       }),
-    [animals.data, calves.data, cases.data, reminders.data]
+    [animals.data, calves.data, cases.data, reminders.data, t, locale]
   );
 
   if (!selectedFarmId) {
