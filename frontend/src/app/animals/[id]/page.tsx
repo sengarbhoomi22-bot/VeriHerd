@@ -16,6 +16,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { toast } from "sonner";
+import { useTranslations } from "@/i18n";
 import { useAuth } from "@/contexts/auth-context";
 import { ApiError } from "@/lib/api-client";
 import { vatasaraApi } from "@/services/vatasara-api";
@@ -86,6 +87,7 @@ export default function AnimalDetailPage() {
   const params = useParams<{ id: string }>();
   const animalId = params.id;
   const { selectedFarmId, selectedFarmRole } = useAuth();
+  const t = useTranslations();
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -172,11 +174,11 @@ export default function AnimalDetailPage() {
         display_name: editName.trim() || null,
         breed: editBreed.trim() || null,
       });
-      toast.success("Animal profile updated");
+      toast.success(t.animalDetail.profileUpdated);
       setEditOpen(false);
       await loadProfile();
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.detail : "Failed to update animal.");
+      toast.error(err instanceof ApiError ? err.detail : t.animalDetail.failedToUpdate);
     }
   };
 
@@ -190,14 +192,14 @@ export default function AnimalDetailPage() {
         outcome: itvOutcome.trim() || null,
         occurred_at: new Date().toISOString(),
       });
-      toast.success("Intervention recorded");
+      toast.success(t.animalDetail.interventionRecorded);
       setItvOpen(false);
       setItvType("");
       setItvReason("");
       setItvOutcome("");
       await loadProfile();
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.detail : "Failed to record intervention.");
+      toast.error(err instanceof ApiError ? err.detail : t.animalDetail.failedToRecordIntervention);
     }
   };
 
@@ -209,13 +211,13 @@ export default function AnimalDetailPage() {
         to_farm_id: toFarmId.trim(),
         notes: transferNotes.trim() || null,
       });
-      toast.success("Transfer initiated");
+      toast.success(t.animalDetail.transferInitiated);
       setTransferOpen(false);
       setToFarmId("");
       setTransferNotes("");
       await loadProfile();
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.detail : "Failed to initiate transfer.");
+      toast.error(err instanceof ApiError ? err.detail : t.animalDetail.failedToInitiateTransfer);
     }
   };
 
@@ -228,11 +230,11 @@ export default function AnimalDetailPage() {
         deceased_at: new Date(deathDate).toISOString(),
         note: deathNote.trim() || null,
       });
-      toast.success("Death reported (pending vet verification)");
+      toast.success(t.animalDetail.deathReported);
       setDeathOpen(false);
       await loadProfile();
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.detail : "Failed to report death.");
+      toast.error(err instanceof ApiError ? err.detail : t.animalDetail.failedToReportDeath);
     }
   };
 
@@ -243,10 +245,10 @@ export default function AnimalDetailPage() {
         version: animal.version,
         death_verification_status: status,
       });
-      toast.success(`Death record marked ${status}`);
+      toast.success(`${t.animalDetail.deathMarked} ${status}`);
       await loadProfile();
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.detail : "Failed to verify death.");
+      toast.error(err instanceof ApiError ? err.detail : t.animalDetail.failedToVerifyDeath);
     }
   };
 
@@ -254,9 +256,9 @@ export default function AnimalDetailPage() {
     if (!animal) return;
     try {
       const p = await vatasaraApi.passports.generatePassport(animal.id, {});
-      toast.success(`Digital Welfare Passport generated (${p.id.slice(0, 8)})`);
+      toast.success(`${t.animalDetail.passportGenerated} (${p.id.slice(0, 8)})`);
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.detail : "Unable to generate passport.");
+      toast.error(err instanceof ApiError ? err.detail : t.animalDetail.unableToGeneratePassport);
     }
   };
 
@@ -268,11 +270,11 @@ export default function AnimalDetailPage() {
       await vatasaraApi.ai.generateSummary(animal.id, {
         question_text: aiQuestion.trim(),
       });
-      toast.success("Grounded summary generated from database records");
+      toast.success(t.animalDetail.summaryGenerated);
       setAiQuestion("");
       await loadProfile();
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.detail : "Failed to generate summary.");
+      toast.error(err instanceof ApiError ? err.detail : t.animalDetail.failedToGenerateSummary);
     } finally {
       setAiBusy(false);
     }
@@ -287,10 +289,10 @@ export default function AnimalDetailPage() {
         version: itv.version,
         vet_verification_status: status,
       });
-      toast.success(`Intervention marked ${status}`);
+      toast.success(`${t.animalDetail.interventionMarked} ${status}`);
       await loadProfile();
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.detail : "Failed to verify intervention.");
+      toast.error(err instanceof ApiError ? err.detail : t.animalDetail.failedToVerifyIntervention);
     }
   };
 
@@ -300,32 +302,35 @@ export default function AnimalDetailPage() {
   ) => {
     const label =
       action === "accept"
-        ? "Accept this incoming animal transfer?"
+        ? t.animalDetail.acceptTransferConfirm
         : action === "reject"
-        ? "Reject this incoming animal transfer?"
-        : "Cancel this outgoing animal transfer?";
+        ? t.animalDetail.rejectTransferConfirm
+        : t.animalDetail.cancelTransferConfirm;
     if (typeof window !== "undefined" && !window.confirm(label)) return;
     try {
       if (action === "accept") {
         await vatasaraApi.animals.acceptTransfer(transferId, {});
-        toast.success("Animal transfer accepted");
+        toast.success(t.animalDetail.transferAccepted);
       } else if (action === "reject") {
         await vatasaraApi.animals.rejectTransfer(transferId, {});
-        toast.success("Animal transfer rejected");
+        toast.success(t.animalDetail.transferRejected);
       } else {
         await vatasaraApi.animals.cancelTransfer(transferId, {});
-        toast.success("Animal transfer cancelled");
+        toast.success(t.animalDetail.transferCancelled);
       }
       await loadProfile();
     } catch (err) {
       toast.error(
-        err instanceof ApiError ? err.detail : `Failed to ${action} transfer.`
+        err instanceof ApiError ? err.detail : 
+          action === "accept" ? t.animalDetail.failedToAcceptTransfer :
+          action === "reject" ? t.animalDetail.failedToRejectTransfer :
+          t.animalDetail.failedToCancelTransfer
       );
     }
   };
 
   if (loading) {
-    return <LoadingState label="Loading animal profile and clinical history..." />;
+    return <LoadingState label={t.animalDetail.loadingProfile} />;
   }
 
   if (error || !animal) {
@@ -334,12 +339,12 @@ export default function AnimalDetailPage() {
         <Button asChild variant="outline" size="sm">
           <Link href="/animals">
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            Back to herd
+            {t.animalDetail.backToHerd}
           </Link>
         </Button>
         <ErrorState
-          title="Unable to open animal profile"
-          message={error || "Animal not found or outside your farm access."}
+          title={t.animalDetail.unableToOpenProfile}
+          message={error || t.animalDetail.animalNotFound}
           onRetry={() => void loadProfile()}
         />
       </div>
@@ -365,7 +370,7 @@ export default function AnimalDetailPage() {
           <Button asChild variant="outline" size="sm">
             <Link href="/animals">
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-              All animals
+              {t.animalDetail.allAnimals}
             </Link>
           </Button>
           <span className="font-mono text-[11px] text-muted-foreground">
@@ -408,9 +413,9 @@ export default function AnimalDetailPage() {
               </div>
               <p className="text-xs sm:text-sm text-muted-foreground capitalize">
                 <strong className="text-ink">{animal.species}</strong> ·{" "}
-                {animal.breed || "Breed not recorded"} · {animal.sex} · Tag:{" "}
+                {animal.breed || t.animalDetail.breedNotRecorded} · {animal.sex} · {t.animalDetail.tag}:{" "}
                 <span className="font-mono text-ink">
-                  {animal.pashu_aadhaar_tag || "Not recorded"}
+                  {animal.pashu_aadhaar_tag || t.animalDetail.notRecorded}
                 </span>
               </p>
             </div>
@@ -420,7 +425,7 @@ export default function AnimalDetailPage() {
             {canWriteAnimal && (
               <Button size="sm" variant="outline" onClick={() => setEditOpen(true)}>
                 <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                Edit profile
+                {t.animalDetail.editProfile}
               </Button>
             )}
             {(isOwner || isVet) && (
@@ -430,13 +435,13 @@ export default function AnimalDetailPage() {
                 onClick={() => void handleGeneratePassport()}
               >
                 <FileCheck2 className="h-3.5 w-3.5" aria-hidden="true" />
-                Issue passport
+                {t.animalDetail.issuePassport}
               </Button>
             )}
             {isOwner && animal.status === "active" && (
               <Button size="sm" variant="outline" onClick={() => setTransferOpen(true)}>
                 <Send className="h-3.5 w-3.5" aria-hidden="true" />
-                Transfer
+                {t.animalDetail.transfer}
               </Button>
             )}
             {canWriteClinical && animal.status !== "deceased" && (
@@ -446,7 +451,7 @@ export default function AnimalDetailPage() {
                 onClick={() => setDeathOpen(true)}
               >
                 <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
-                Report death
+                {t.animalDetail.reportDeath}
               </Button>
             )}
           </div>
@@ -458,20 +463,20 @@ export default function AnimalDetailPage() {
         <Card className="bg-surface">
           <CardContent className="p-3.5">
             <p className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
-              Pashu Aadhaar Tag
+              {t.animalDetail.pashuAadhaarTag}
             </p>
             <p className="mt-1 font-mono text-sm font-bold text-ink truncate">
-              {animal.pashu_aadhaar_tag || "Not recorded"}
+              {animal.pashu_aadhaar_tag || t.animalDetail.notRecorded}
             </p>
           </CardContent>
         </Card>
         <Card className="bg-surface">
           <CardContent className="p-3.5">
             <p className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
-              Date of Birth
+              {t.animalDetail.dateOfBirth}
             </p>
             <p className="mt-1 font-display text-lg font-bold text-ink tabular-nums">
-              {animal.dob ? formatShortDate(animal.dob) : "Not recorded"}
+              {animal.dob ? formatShortDate(animal.dob) : t.animalDetail.notRecorded}
               {animal.dob && animal.dob_is_estimated ? (
                 <span className="ml-1 font-sans text-[11px] font-medium text-muted-foreground">
                   (est.)
@@ -483,7 +488,7 @@ export default function AnimalDetailPage() {
         <Card className="bg-surface">
           <CardContent className="p-3.5">
             <p className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
-              Reproductive Events
+              {t.animalDetail.reproductiveEvents}
             </p>
             <p className="mt-1 font-display text-lg font-bold text-ink tabular-nums">
               {events.length}
@@ -493,7 +498,7 @@ export default function AnimalDetailPage() {
         <Card className="bg-surface">
           <CardContent className="p-3.5">
             <p className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
-              Interventions Logged
+              {t.animalDetail.interventionsLogged}
             </p>
             <p className="mt-1 font-display text-lg font-bold text-ink tabular-nums">
               {interventions.length}
@@ -504,14 +509,14 @@ export default function AnimalDetailPage() {
 
       {/* Death verification banner */}
       {animal.death_verification_status === "pending_vet_verification" && (
-        <Alert variant="urgent" title="Death report awaiting veterinarian verification">
+        <Alert variant="urgent" title={t.animalDetail.deathReportAwaiting}>
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
             <p className="text-xs text-[#6D1E14]">
-              Reported date:{" "}
-              {animal.deceased_at ? formatShortDate(animal.deceased_at) : "recorded"}.{" "}
+              {t.animalDetail.reportedDate}:{" "}
+              {animal.deceased_at ? formatShortDate(animal.deceased_at) : t.animalDetail.recorded}.{" "}
               {isVet
-                ? "Review and verify or flag this death record."
-                : "A farm veterinarian must verify or flag this report."}
+                ? t.animalDetail.reviewVerifyPrompt
+                : t.animalDetail.vetMustVerify}
             </p>
             {isVet && (
               <div className="flex gap-2 shrink-0">
@@ -520,14 +525,14 @@ export default function AnimalDetailPage() {
                   variant="forest"
                   onClick={() => void handleVerifyDeath("verified")}
                 >
-                  Verify death
+                  {t.animalDetail.verifyDeath}
                 </Button>
                 <Button
                   size="sm"
                   variant="outline"
                   onClick={() => void handleVerifyDeath("flagged")}
                 >
-                  Flag
+                  {t.animalDetail.flag}
                 </Button>
               </div>
             )}
@@ -538,11 +543,11 @@ export default function AnimalDetailPage() {
       {/* Tabbed history */}
       <Tabs defaultValue="timeline">
         <TabsList className="flex-wrap h-auto">
-          <TabsTrigger value="timeline">Timeline ({timeline.length})</TabsTrigger>
-          <TabsTrigger value="reproduction">Reproductive ({events.length})</TabsTrigger>
-          <TabsTrigger value="interventions">Interventions ({interventions.length})</TabsTrigger>
-          <TabsTrigger value="transfers">Transfers ({transfers.length})</TabsTrigger>
-          <TabsTrigger value="ai">AI summaries ({summaries.length})</TabsTrigger>
+          <TabsTrigger value="timeline">{t.animalDetail.timeline} ({timeline.length})</TabsTrigger>
+          <TabsTrigger value="reproduction">{t.animalDetail.reproductive} ({events.length})</TabsTrigger>
+          <TabsTrigger value="interventions">{t.animalDetail.interventions} ({interventions.length})</TabsTrigger>
+          <TabsTrigger value="transfers">{t.animalDetail.transfers} ({transfers.length})</TabsTrigger>
+          <TabsTrigger value="ai">{t.animalDetail.aiSummaries} ({summaries.length})</TabsTrigger>
         </TabsList>
 
         <TabsContent value="timeline">
@@ -550,7 +555,7 @@ export default function AnimalDetailPage() {
             <CardContent className="p-4 sm:p-5">
               {timeline.length === 0 ? (
                 <p className="text-xs sm:text-sm text-muted-foreground py-4">
-                  No clinical or lifecycle events recorded for this animal yet.
+                  {t.animalDetail.noEventsRecorded}
                 </p>
               ) : (
                 <ul className="space-y-3">
@@ -586,15 +591,15 @@ export default function AnimalDetailPage() {
         <TabsContent value="reproduction">
           <Card emphasis="strong" className="bg-surface">
             <CardHeader className="pb-3 border-b border-rule flex flex-row items-center justify-between gap-2">
-              <CardTitle>Reproductive history</CardTitle>
+              <CardTitle>{t.animalDetail.reproductiveHistory}</CardTitle>
               <Button asChild size="sm" variant="outline">
-                <Link href="/reproductive-care">Open breeding</Link>
+                <Link href="/reproductive-care">{t.animalDetail.openBreeding}</Link>
               </Button>
             </CardHeader>
             <CardContent className="p-0">
               {events.length === 0 ? (
                 <p className="text-xs sm:text-sm text-muted-foreground p-5">
-                  No reproductive events recorded for this animal.
+                  {t.animalDetail.noReproductiveEvents}
                 </p>
               ) : (
                 <ul className="divide-y divide-rule">
@@ -608,7 +613,7 @@ export default function AnimalDetailPage() {
                           {ev.event_type.replace(/_/g, " ")}
                         </p>
                         <p className="text-xs text-muted-foreground">
-                          {ev.notes || "No notes recorded"}
+                          {ev.notes || t.animalDetail.notRecorded}
                         </p>
                       </div>
                       <div className="flex sm:flex-col items-center sm:items-end gap-2 shrink-0">
@@ -628,18 +633,18 @@ export default function AnimalDetailPage() {
         <TabsContent value="interventions">
           <Card emphasis="strong" className="bg-surface">
             <CardHeader className="pb-3 border-b border-rule flex flex-row items-center justify-between gap-2">
-              <CardTitle>Clinical interventions</CardTitle>
+              <CardTitle>{t.animalDetail.clinicalInterventions}</CardTitle>
               {canWriteClinical && (
                 <Button size="sm" onClick={() => setItvOpen(true)}>
                   <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                  Record intervention
+                  {t.animalDetail.recordIntervention}
                 </Button>
               )}
             </CardHeader>
             <CardContent className="p-0">
               {interventions.length === 0 ? (
                 <p className="text-xs sm:text-sm text-muted-foreground p-5">
-                  No clinical interventions recorded yet.
+                  {t.animalDetail.noInterventionsLogged}
                 </p>
               ) : (
                 <ul className="divide-y divide-rule">
@@ -653,11 +658,11 @@ export default function AnimalDetailPage() {
                           {itv.intervention_type}
                         </p>
                         <p className="text-xs text-muted-foreground">
-                          <strong className="text-ink">Reason:</strong> {itv.clinical_reason}
+                          <strong className="text-ink">{t.animalDetail.clinicalReason}:</strong> {itv.clinical_reason}
                         </p>
                         {itv.outcome && (
                           <p className="text-xs text-muted-foreground">
-                            <strong className="text-ink">Outcome:</strong> {itv.outcome}
+                            <strong className="text-ink">{t.animalDetail.outcome}:</strong> {itv.outcome}
                           </p>
                         )}
                       </div>
@@ -670,14 +675,14 @@ export default function AnimalDetailPage() {
                               variant="forest"
                               onClick={() => void handleVerifyIntervention(itv, "verified")}
                             >
-                              Verify
+                              {t.animalDetail.verifyIntervention}
                             </Button>
                             <Button
                               size="sm"
                               variant="outline"
                               onClick={() => void handleVerifyIntervention(itv, "flagged")}
                             >
-                              Flag
+                              {t.animalDetail.flag}
                             </Button>
                           </>
                         )}
@@ -693,12 +698,12 @@ export default function AnimalDetailPage() {
         <TabsContent value="transfers">
           <Card emphasis="strong" className="bg-surface">
             <CardHeader className="pb-3 border-b border-rule">
-              <CardTitle>Farm transfers</CardTitle>
+              <CardTitle>{t.animalDetail.transfers}</CardTitle>
             </CardHeader>
             <CardContent className="p-0">
               {transfers.length === 0 ? (
                 <p className="text-xs sm:text-sm text-muted-foreground p-5">
-                  No farm transfers recorded for this animal.
+                  {t.animalDetail.noTransferHistory}
                 </p>
               ) : (
                 <ul className="divide-y divide-rule">
@@ -712,7 +717,7 @@ export default function AnimalDetailPage() {
                           {tr.from_farm_id.slice(0, 8)} → {tr.to_farm_id.slice(0, 8)}
                         </p>
                         <p className="text-xs text-muted-foreground">
-                          {tr.notes || "No transfer notes recorded"}
+                          {tr.notes || t.animalDetail.notRecorded}
                         </p>
                       </div>
                       <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -724,14 +729,14 @@ export default function AnimalDetailPage() {
                               variant="forest"
                               onClick={() => void handleTransferAction(tr.id, "accept")}
                             >
-                              Accept
+                              {t.animalDetail.acceptTransfer}
                             </Button>
                             <Button
                               size="sm"
                               variant="outline"
                               onClick={() => void handleTransferAction(tr.id, "reject")}
                             >
-                              Reject
+                              {t.animalDetail.rejectTransfer}
                             </Button>
                           </>
                         )}
@@ -741,7 +746,7 @@ export default function AnimalDetailPage() {
                             variant="destructive"
                             onClick={() => void handleTransferAction(tr.id, "cancel")}
                           >
-                            Cancel
+                            {t.animalDetail.cancel}
                           </Button>
                         )}
                       </div>
@@ -754,15 +759,15 @@ export default function AnimalDetailPage() {
         </TabsContent>
 
         <TabsContent value="ai" className="space-y-4">
-          <EthicalNotice tone="sage" title="Grounded record summary only (non-diagnostic)">
-            Summaries are deterministic syntheses citing database record IDs only — never veterinary diagnoses or treatment advice.
+          <EthicalNotice tone="sage" title={t.animalDetail.aiNoticeTitle}>
+            {t.animalDetail.aiNoticeDescription}
           </EthicalNotice>
 
           <Card emphasis="strong" className="bg-surface">
             <CardHeader className="pb-3 border-b border-rule">
               <CardTitle className="flex items-center gap-2">
                 <Sparkles className="h-4 w-4 text-header" aria-hidden="true" />
-                Ask about recorded history
+                {t.animalDetail.askQuestion}
               </CardTitle>
             </CardHeader>
             <CardContent className="p-4 sm:p-5 space-y-4">
@@ -770,17 +775,17 @@ export default function AnimalDetailPage() {
                 <Input
                   value={aiQuestion}
                   onChange={(e) => setAiQuestion(e.target.value)}
-                  placeholder="Ask about recorded reproductive, recovery, or intervention history..."
-                  aria-label="Question about recorded animal history"
+                  placeholder={t.animalDetail.questionPrompt}
+                  aria-label={t.animalDetail.aiAriaLabel}
                 />
                 <Button type="submit" disabled={aiBusy} className="shrink-0">
-                  {aiBusy ? "Generating..." : "Generate summary"}
+                  {aiBusy ? t.animalDetail.generatingSummary : t.animalDetail.generateSummary}
                 </Button>
               </form>
 
               {summaries.length === 0 ? (
                 <p className="text-xs text-muted-foreground">
-                  No saved summaries for this animal yet.
+                  {t.animalDetail.noAiSummaries}
                 </p>
               ) : (
                 <ul className="space-y-3">
@@ -803,7 +808,7 @@ export default function AnimalDetailPage() {
                       </p>
                       {s.source_event_ids.length > 0 && (
                         <p className="text-[11px] font-mono text-muted-foreground break-all">
-                          Cited record IDs: {s.source_event_ids.join(", ")}
+                          {t.animalDetail.citedRecordIds}: {s.source_event_ids.join(", ")}
                         </p>
                       )}
                     </li>
@@ -819,14 +824,14 @@ export default function AnimalDetailPage() {
       <Dialog open={editOpen} onOpenChange={setEditOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Edit animal profile</DialogTitle>
+            <DialogTitle>{t.animalDetail.editAnimalProfile}</DialogTitle>
             <DialogDescription>
               Updates display name and breed using optimistic concurrency control.
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleUpdate} className="space-y-4">
             <div className="space-y-1.5">
-              <Label htmlFor="edit-animal-name">Animal name</Label>
+              <Label htmlFor="edit-animal-name">{t.animalDetail.animalName}</Label>
               <Input
                 id="edit-animal-name"
                 value={editName}
@@ -834,7 +839,7 @@ export default function AnimalDetailPage() {
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="edit-animal-breed">Breed</Label>
+              <Label htmlFor="edit-animal-breed">{t.animalDetail.breed}</Label>
               <Input
                 id="edit-animal-breed"
                 value={editBreed}
@@ -843,9 +848,9 @@ export default function AnimalDetailPage() {
             </div>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setEditOpen(false)}>
-                Cancel
+                {t.animalDetail.cancel}
               </Button>
-              <Button type="submit">Save changes</Button>
+              <Button type="submit">{t.animalDetail.saveChanges}</Button>
             </DialogFooter>
           </form>
         </DialogContent>
@@ -854,24 +859,24 @@ export default function AnimalDetailPage() {
       <Dialog open={itvOpen} onOpenChange={setItvOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Record intervention</DialogTitle>
+            <DialogTitle>{t.animalDetail.recordIntervention}</DialogTitle>
             <DialogDescription>
               Logs a clinical or supportive care intervention linked to this animal.
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleCreateIntervention} className="space-y-4">
             <div className="space-y-1.5">
-              <Label htmlFor="itv-type">Intervention type *</Label>
+              <Label htmlFor="itv-type">{t.animalDetail.interventionType} *</Label>
               <Input
                 id="itv-type"
                 required
                 value={itvType}
                 onChange={(e) => setItvType(e.target.value)}
-                placeholder="e.g. Post-calving clinical exam"
+                placeholder={t.animalDetail.interventionTypePlaceholder}
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="itv-reason">Clinical reason *</Label>
+              <Label htmlFor="itv-reason">{t.animalDetail.clinicalReason} *</Label>
               <Textarea
                 id="itv-reason"
                 required
@@ -880,7 +885,7 @@ export default function AnimalDetailPage() {
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="itv-outcome">Outcome</Label>
+              <Label htmlFor="itv-outcome">{t.animalDetail.outcome}</Label>
               <Input
                 id="itv-outcome"
                 value={itvOutcome}
@@ -890,9 +895,9 @@ export default function AnimalDetailPage() {
             </div>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setItvOpen(false)}>
-                Cancel
+                {t.animalDetail.cancel}
               </Button>
-              <Button type="submit">Record intervention</Button>
+              <Button type="submit">{t.animalDetail.recordIntervention}</Button>
             </DialogFooter>
           </form>
         </DialogContent>
@@ -901,7 +906,7 @@ export default function AnimalDetailPage() {
       <Dialog open={transferOpen} onOpenChange={setTransferOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Initiate animal transfer</DialogTitle>
+            <DialogTitle>{t.animalDetail.initiateTransfer}</DialogTitle>
             <DialogDescription>
               Starts a farm-to-farm transfer request awaiting destination owner acceptance.
             </DialogDescription>
@@ -918,7 +923,7 @@ export default function AnimalDetailPage() {
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="transfer-notes">Notes</Label>
+              <Label htmlFor="transfer-notes">{t.animalDetail.notes}</Label>
               <Textarea
                 id="transfer-notes"
                 value={transferNotes}
@@ -931,9 +936,9 @@ export default function AnimalDetailPage() {
                 variant="outline"
                 onClick={() => setTransferOpen(false)}
               >
-                Cancel
+                {t.animalDetail.cancel}
               </Button>
-              <Button type="submit">Initiate transfer</Button>
+              <Button type="submit">{t.animalDetail.initiateTransfer}</Button>
             </DialogFooter>
           </form>
         </DialogContent>
@@ -942,7 +947,7 @@ export default function AnimalDetailPage() {
       <Dialog open={deathOpen} onOpenChange={setDeathOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Report animal death</DialogTitle>
+            <DialogTitle>{t.animalDetail.reportAnimalDeath}</DialogTitle>
             <DialogDescription>
               Marks this animal as deceased pending veterinarian verification.
             </DialogDescription>
@@ -959,7 +964,7 @@ export default function AnimalDetailPage() {
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="death-note">Note</Label>
+              <Label htmlFor="death-note">{t.animalDetail.notes}</Label>
               <Textarea
                 id="death-note"
                 value={deathNote}
@@ -968,10 +973,10 @@ export default function AnimalDetailPage() {
             </div>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setDeathOpen(false)}>
-                Cancel
+                {t.animalDetail.cancel}
               </Button>
               <Button type="submit" variant="destructive">
-                Report death
+                {t.animalDetail.reportDeath}
               </Button>
             </DialogFooter>
           </form>

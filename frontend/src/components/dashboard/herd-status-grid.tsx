@@ -4,6 +4,7 @@ import React from "react";
 import Link from "next/link";
 import { AlertCircle, Check, Clock, Minus } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useTranslations } from "@/i18n";
 import { formatAnimalBadgeCode } from "@/components/shared/animal-id-badge";
 import type { HerdCellState, HerdGridEntry } from "@/lib/today-tasks";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -21,13 +22,6 @@ const CELL_STYLES: Record<HerdCellState, string> = {
   inactive: "border-rule-strong bg-secondary text-muted-foreground hover:bg-[#E6DCCB]",
 };
 
-const STATE_LABELS: Record<HerdCellState, string> = {
-  act_now: "Act now",
-  due: "Task due",
-  fine: "Fine",
-  inactive: "Inactive",
-};
-
 function StateSymbol({ state }: { state: HerdCellState }) {
   if (state === "act_now") return <AlertCircle className="h-3 w-3 shrink-0" aria-hidden="true" />;
   if (state === "due") return <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />;
@@ -36,6 +30,14 @@ function StateSymbol({ state }: { state: HerdCellState }) {
 }
 
 export function HerdStatusGrid({ entries, totalCount, error }: HerdStatusGridProps) {
+  const t = useTranslations();
+  
+  const STATE_LABELS: Record<HerdCellState, string> = {
+    act_now: t.dashboard.actNow,
+    due: t.dashboard.taskDue,
+    fine: t.dashboard.fine,
+    inactive: t.dashboard.inactiveFarm,
+  };
   const counts = entries.reduce<Record<HerdCellState, number>>(
     (acc, e) => {
       acc[e.state] += 1;
@@ -49,18 +51,18 @@ export function HerdStatusGrid({ entries, totalCount, error }: HerdStatusGridPro
       <CardHeader className="pb-3 border-b border-rule">
         <div className="flex items-baseline justify-between gap-2">
           <CardTitle className="font-display text-xl font-extrabold text-ink">
-            The herd{error ? "" : `, all ${totalCount}`}
+            {error ? t.dashboard.theHerd : `${t.dashboard.theHerdAll} ${totalCount}`}
           </CardTitle>
           <Link
             href="/animals"
             className="text-xs font-semibold text-header underline underline-offset-4 hover:text-ink"
           >
-            Full list
+            {t.dashboard.fullList}
           </Link>
         </div>
         {!error && totalCount > entries.length && (
           <p className="text-[11px] font-medium text-muted-foreground">
-            Showing first {entries.length} of {totalCount} registered animals.
+            {t.dashboard.showingFirst} {entries.length} {t.dashboard.ofTotal} {totalCount} {t.dashboard.registeredAnimals}
           </p>
         )}
       </CardHeader>
@@ -70,9 +72,9 @@ export function HerdStatusGrid({ entries, totalCount, error }: HerdStatusGridPro
           <p className="text-xs font-medium text-urgent">{error}</p>
         ) : entries.length === 0 ? (
           <div className="rounded-sm border border-dashed border-rule-strong bg-canvas px-4 py-6 text-center text-xs text-muted-foreground">
-            No animals registered for this farm yet.{" "}
+            {t.dashboard.noAnimalsRegistered}{" "}
             <Link href="/animals" className="font-semibold text-header underline">
-              Add animals
+              {t.dashboard.addAnimals}
             </Link>
           </div>
         ) : (
@@ -80,7 +82,7 @@ export function HerdStatusGrid({ entries, totalCount, error }: HerdStatusGridPro
             <div
               className="grid grid-cols-4 sm:grid-cols-6 lg:grid-cols-4 gap-2"
               role="list"
-              aria-label="Herd status grid"
+              aria-label={t.dashboard.herdStatusGrid}
             >
               {entries.map((entry) => {
                 const { animal, state, reason } = entry;

@@ -12,8 +12,10 @@ import {
   Building2,
 } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
+import { useTranslations } from "@/contexts/language-context";
 import { BRAND } from "@/lib/brand";
 import { getRouteMeta } from "@/components/layout/route-meta";
+import { LanguageSelector } from "@/components/layout/language-selector";
 import {
   Select,
   SelectContent,
@@ -43,6 +45,7 @@ export function Topbar({
 }: TopbarProps) {
   const pathname = usePathname();
   const meta = getRouteMeta(pathname);
+  const t = useTranslations();
   const {
     user,
     farmMemberships,
@@ -63,7 +66,7 @@ export function Topbar({
         <button
           type="button"
           onClick={onOpenMobileMenu}
-          aria-label="Open navigation menu"
+          aria-label={t.header.openMenu}
           className="inline-flex lg:hidden h-11 w-11 shrink-0 items-center justify-center rounded-sm border-2 border-surface/70 bg-deep-green/60 text-surface transition-colors hover:bg-deep-green focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-gold cursor-pointer"
         >
           <Menu className="h-5 w-5" aria-hidden="true" />
@@ -73,7 +76,7 @@ export function Topbar({
         <button
           type="button"
           onClick={onToggleDesktopSidebar}
-          aria-label={sidebarCollapsed ? "Expand navigation sidebar" : "Collapse navigation sidebar"}
+          aria-label={sidebarCollapsed ? t.header.expandSidebar : t.header.collapseSidebar}
           aria-expanded={!sidebarCollapsed}
           className="hidden lg:inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-sm border-2 border-surface/65 bg-deep-green/60 text-surface transition-colors hover:bg-deep-green focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-gold cursor-pointer"
         >
@@ -110,6 +113,9 @@ export function Topbar({
       </div>
 
       <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+        {/* Language Selector */}
+        <LanguageSelector />
+
         {farmMemberships.length > 0 ? (
           <div className="flex items-center gap-1.5">
             <Building2 className="h-4 w-4 text-[#DCE8D2] hidden sm:block shrink-0" aria-hidden="true" />
@@ -119,9 +125,9 @@ export function Topbar({
             >
               <SelectTrigger
                 className="h-10 w-[148px] sm:w-[228px] rounded-sm border-2 border-surface/65 bg-deep-green text-xs font-semibold text-surface hover:bg-[#1E3D2A] focus:ring-accent-gold focus:border-accent-gold [&>svg]:text-surface [&>svg]:opacity-90"
-                aria-label="Select active farm"
+                aria-label={t.header.selectFarm}
               >
-                <SelectValue placeholder="Switch farm" />
+                <SelectValue placeholder={t.header.switchFarm} />
               </SelectTrigger>
               <SelectContent>
                 {farmMemberships.map((m) => (
@@ -134,7 +140,7 @@ export function Topbar({
           </div>
         ) : (
           <span className="hidden sm:inline-block rounded-sm border border-surface/50 bg-deep-green px-2.5 py-1.5 text-[11px] font-semibold text-[#DCE8D2]">
-            No farm membership
+            {t.header.noFarmMembership}
           </span>
         )}
 
@@ -142,12 +148,12 @@ export function Topbar({
           <DropdownMenuTrigger asChild>
             <button
               type="button"
-              aria-label="Open account menu"
+              aria-label={t.auth.accountMenu}
               className="inline-flex h-10 items-center gap-2 rounded-sm border-2 border-surface/65 bg-deep-green px-2.5 sm:px-3 text-xs font-semibold text-surface transition-colors hover:bg-[#1E3D2A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-gold cursor-pointer"
             >
               <UserCircle className="h-4 w-4 text-accent-gold shrink-0" aria-hidden="true" />
               <span className="hidden sm:inline max-w-[130px] truncate">
-                {user?.full_name || user?.email || "Account"}
+                {user?.full_name || user?.email || t.header.account}
               </span>
             </button>
           </DropdownMenuTrigger>
@@ -168,18 +174,18 @@ export function Topbar({
                 )}
                 {isPlatformAdmin && (
                   <span className="inline-flex items-center rounded-sm border border-ink bg-accent-gold px-1.5 py-0.5 text-[10px] font-bold uppercase text-ink">
-                    platform_admin
+                    {t.header.platformAdmin}
                   </span>
                 )}
               </div>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuItem asChild>
-              <Link href="/settings">Farm &amp; Account Settings</Link>
+              <Link href="/settings">{t.auth.settings}</Link>
             </DropdownMenuItem>
             <DropdownMenuItem onClick={signOut} className="text-urgent focus:bg-red-soft focus:text-[#6D1E14]">
               <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-              Sign out
+              {t.auth.signOut}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

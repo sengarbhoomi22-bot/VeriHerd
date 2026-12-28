@@ -4,6 +4,7 @@ import React from "react";
 import Link from "next/link";
 import { AlertCircle, CheckCircle2, Clock, CalendarDays } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useTranslations } from "@/i18n";
 import type { TaskGroupKey, TodayTaskItem } from "@/lib/today-tasks";
 import { AnimalIdBadge } from "@/components/shared/animal-id-badge";
 import { Button } from "@/components/ui/button";
@@ -16,40 +17,6 @@ interface TodayActionListProps {
   hasLoadError: boolean;
 }
 
-const SECTION_META: Array<{
-  key: TaskGroupKey;
-  heading: string;
-  subtitle: string;
-  accentClass: string;
-  badgeTone: "urgent" | "gold" | "neutral";
-  Icon: React.ComponentType<{ className?: string }>;
-}> = [
-  {
-    key: "now",
-    heading: "Now",
-    subtitle: "Overdue cases, overdue reminders, and pending vet verifications",
-    accentClass: "border-b-urgent text-urgent",
-    badgeTone: "urgent",
-    Icon: AlertCircle,
-  },
-  {
-    key: "today",
-    heading: "Today",
-    subtitle: "Tasks and reminders due today",
-    accentClass: "border-b-accent-gold text-ink",
-    badgeTone: "gold",
-    Icon: Clock,
-  },
-  {
-    key: "this_week",
-    heading: "This week",
-    subtitle: "Upcoming follow-ups, open planned cases, and listed calves",
-    accentClass: "border-b-ink text-ink",
-    badgeTone: "neutral",
-    Icon: CalendarDays,
-  },
-];
-
 export function TodayActionList({
   groups,
   canAcknowledge,
@@ -57,6 +24,41 @@ export function TodayActionList({
   onAcknowledge,
   hasLoadError,
 }: TodayActionListProps) {
+  const t = useTranslations();
+  
+  const SECTION_META: Array<{
+    key: TaskGroupKey;
+    heading: string;
+    subtitle: string;
+    accentClass: string;
+    badgeTone: "urgent" | "gold" | "neutral";
+    Icon: React.ComponentType<{ className?: string }>;
+  }> = [
+    {
+      key: "now",
+      heading: t.dashboard.now,
+      subtitle: t.dashboard.overdueSubtitle,
+      accentClass: "border-b-urgent text-urgent",
+      badgeTone: "urgent",
+      Icon: AlertCircle,
+    },
+    {
+      key: "today",
+      heading: t.dashboard.today,
+      subtitle: t.dashboard.todaySubtitle,
+      accentClass: "border-b-accent-gold text-ink",
+      badgeTone: "gold",
+      Icon: Clock,
+    },
+    {
+      key: "this_week",
+      heading: t.dashboard.thisWeek,
+      subtitle: t.dashboard.weekSubtitle,
+      accentClass: "border-b-ink text-ink",
+      badgeTone: "neutral",
+      Icon: CalendarDays,
+    },
+  ];
   const totalCount =
     groups.now.length + groups.today.length + groups.this_week.length;
 
@@ -67,17 +69,17 @@ export function TodayActionList({
           <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
         </div>
         <h2 className="font-display text-2xl font-extrabold text-ink">
-          All caught up for today
+          {t.dashboard.allCaughtUpTitle}
         </h2>
         <p className="text-xs sm:text-sm text-muted-foreground max-w-md mx-auto">
-          No open recovery cases, pending reminders, or calves listed for adoption are recorded on this farm.
+          {t.dashboard.allCaughtUpDesc}
         </p>
         <div className="flex flex-wrap justify-center gap-2 pt-2">
           <Button asChild variant="outline" size="sm">
-            <Link href="/reproductive-care">Record breeding event</Link>
+            <Link href="/reproductive-care">{t.dashboard.recordBreedingEvent}</Link>
           </Button>
           <Button asChild variant="outline" size="sm">
-            <Link href="/animals">View animals</Link>
+            <Link href="/animals">{t.dashboard.viewAnimals}</Link>
           </Button>
         </div>
       </div>
@@ -166,13 +168,13 @@ export function TodayActionList({
                         >
                           <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                           {acknowledgingId === item.reminderId
-                            ? "Saving..."
-                            : "Acknowledge"}
+                            ? t.dashboard.saving
+                            : t.dashboard.acknowledge}
                         </Button>
                       ) : (
                         <Button asChild size="touch" variant={primaryVariant}>
                           <Link href={item.href}>
-                            {isAckAction ? "View reminder" : item.actionLabel}
+                            {isAckAction ? t.dashboard.viewReminder : item.actionLabel}
                           </Link>
                         </Button>
                       )}

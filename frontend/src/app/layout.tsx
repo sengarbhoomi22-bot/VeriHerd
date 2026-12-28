@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Toaster } from "sonner";
 import { AuthProvider } from "@/contexts/auth-context";
+import { LanguageProvider } from "@/contexts/language-context";
 import { AppShell } from "@/components/layout/app-shell";
 import { BRAND } from "@/lib/brand";
 import "./globals.css";
@@ -31,22 +32,24 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className="font-sans antialiased bg-canvas text-ink">
-        <AuthProvider>
-          <AppShell>{children}</AppShell>
-          <Toaster
-            position="bottom-right"
-            richColors
-            toastOptions={{
-              style: {
-                fontSize: "13px",
-                borderRadius: "4px",
-                border: "2px solid #2B1B16",
-                background: "#FFFDF8",
-                color: "#2B1B16",
-              },
-            }}
-          />
-        </AuthProvider>
+        <LanguageProvider>
+          <AuthProvider>
+            <AppShell>{children}</AppShell>
+            <Toaster
+              position="bottom-right"
+              richColors
+              toastOptions={{
+                style: {
+                  fontSize: "13px",
+                  borderRadius: "4px",
+                  border: "2px solid #2B1B16",
+                  background: "#FFFDF8",
+                  color: "#2B1B16",
+                },
+              }}
+            />
+          </AuthProvider>
+        </LanguageProvider>
       </body>
     </html>
   );

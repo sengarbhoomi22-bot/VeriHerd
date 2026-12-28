@@ -6,6 +6,7 @@ import { Eye } from "lucide-react";
 import { Sidebar } from "@/components/layout/sidebar";
 import { Topbar } from "@/components/layout/topbar";
 import { useAuth } from "@/contexts/auth-context";
+import { useTranslations } from "@/contexts/language-context";
 import { BRAND } from "@/lib/brand";
 import { cn } from "@/lib/utils";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -20,6 +21,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const { isHydrating, isAuthenticated, isDemoMode } = useAuth();
+  const t = useTranslations();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -44,7 +46,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return (
       <div className="min-h-screen bg-canvas flex items-center justify-center p-6">
         <div className="w-full max-w-md">
-          <LoadingState label={`Verifying session with ${BRAND.name} backend...`} />
+          <LoadingState label={`${t.auth.verifyingSession} ${BRAND.name}...`} />
         </div>
       </div>
     );
@@ -57,7 +59,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           href="#main-content"
           className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-sm focus:border-2 focus:border-ink focus:bg-accent-gold focus:px-3 focus:py-2 focus:text-xs focus:font-bold focus:text-ink"
         >
-          Skip to main content
+          {t.nav.skipToMain}
         </a>
 
         <Sidebar
@@ -87,11 +89,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <span className="flex items-center gap-2 font-bold">
                   <Eye className="h-4 w-4 text-ink shrink-0" aria-hidden="true" />
                   <span>
-                    DEMO MODE — Read-only preview using illustrative seeded records.
+                    {t.demo.title} — {t.demo.readOnly}
                   </span>
                 </span>
                 <span className="text-[11px] font-medium text-muted-foreground">
-                  Modifications, deletions, uploads, and admin actions are blocked by the backend.
+                  {t.demo.restrictionsNote}
                 </span>
               </div>
             </div>
@@ -108,10 +110,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <footer className="border-t-2 border-rule bg-surface px-4 py-3 sm:px-6 lg:px-8 text-[11px] text-muted-foreground no-print">
             <div className="max-w-[1440px] mx-auto flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
               <span className="font-semibold text-ink/80">
-                {BRAND.fullName} · Dairy Welfare &amp; Traceability Operations
+                {t.brand.fullName} · {t.footer.operations}
               </span>
               <span>
-                Displayed data reflects live backend API records and verified farm memberships.
+                {t.footer.dataNote}
               </span>
             </div>
           </footer>
