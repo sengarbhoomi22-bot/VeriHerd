@@ -365,3 +365,57 @@ English (`en.ts`), Marathi (`mr.ts`), `HerdStatusGrid`, and dynamic animal-count
 - `npm run lint`: **Pass** (`LINT_EXIT:0`, zero warnings/errors)
 - `npm run build`: **Pass** (`BUILD_EXIT:0`, all 16 routes compiled)
 - `git diff --check`: **Pass** (verified in Step 7 below)
+
+
+---
+
+## DEF-02 Fix Verification (Localize Header Role Badge)
+
+**Date:** 2026-12-28
+**Branch:** `feature/multilingual-support`
+**Status:** **Fixed & Fully Browser-Verified** *(all other defects remain open; none marked fixed)*
+
+### Root Cause
+Two UI locations rendered the raw backend enum `selectedFarmRole` instead of calling the existing `formatRoleLabel()` helper from `frontend/src/i18n/dynamic-labels.ts`:
+1. `frontend/src/app/dashboard/page.tsx` rendered `<Badge variant="success" className="uppercase">{t.dashboard.role} {selectedFarmRole}</Badge>`.
+2. `frontend/src/components/layout/topbar.tsx` rendered `{selectedFarmRole}` inside the account dropdown menu badge (even though the farm selector in the same file already used `formatRoleLabel(m.membership_role, t)`).
+
+### Files Modified
+- `frontend/src/app/dashboard/page.tsx` (imported `formatRoleLabel`, replaced `{selectedFarmRole}` with `{formatRoleLabel(selectedFarmRole, t)}`, removed `uppercase` so English displays `Role: Owner`)
+- `frontend/src/components/layout/topbar.tsx` (replaced `{selectedFarmRole}` with `{formatRoleLabel(selectedFarmRole, t)}`)
+
+No dictionary changes were required — all 12 roles already existed in `en.ts`, `hi.ts`, and `mr.ts`. Underlying `selectedFarmRole` enum values used for authorization/permissions remain completely untouched.
+
+### Roles Covered (via existing `formatRoleLabel`)
+| Enum | English (`en`) | Hindi (`hi`) | Marathi (`mr`) |
+|---|---|---|---|
+| `owner` | `Owner` | `स्वामी` | `मालक` |
+| `farmer` | `Farmer` | `किसान` | `शेतकरी` |
+| `veterinarian` | `Veterinarian` | `पशु चिकित्सक` | `पशुवैद्य` |
+| `inspector` | `Inspector` | `निरीक्षक` | `निरीक्षक` |
+| `viewer` | `Viewer` | `दर्शक` | `प्रेक्षक` |
+| `standard` | `Standard` | `मानक` | `मानक` |
+| `platform_admin` | `Platform Admin` | `प्लेटफ़ॉर्म एडमिन` | `प्लॅटफॉर्म अ‍ॅडमिन` |
+| `coop_admin` | `Cooperative Admin` | `सहकारी एडमिन` | `सहकारी प्रशासक` |
+| `coop_analyst` | `Cooperative Analyst` | `सहकारी विश्लेषक` | `सहकारी विश्लेषक` |
+| `coop_viewer` | `Cooperative Viewer` | `सहकारी दर्शक` | `सहकारी प्रेक्षक` |
+| `ngo_admin` | `NGO Admin` | `NGO एडमिन` | `NGO प्रशासक` |
+| `ngo_staff` | `NGO Staff` | `NGO कर्मचारी` | `NGO कर्मचारी` |
+| Unknown role | Returned verbatim (safe fallback) | Returned verbatim | Returned verbatim |
+
+### Browser Verification (`http://localhost:3000/dashboard`, authenticated `Nandini Farm`)
+- **English (`en`) — Passed:** Dashboard header badge `Role: Owner`, sidebar role badge `Role: Owner`, farm selector `Nandini Farm (Owner)`, topbar account menu role badge `Owner`.
+- **Hindi (`hi`, live switch before reload) — Passed:** Dashboard header badge `भूमिका: स्वामी` (no raw `OWNER`), sidebar role badge `भूमिका: स्वामी`, farm selector `Nandini Farm (स्वामी)`, topbar account menu role badge `स्वामी` (no raw `OWNER`), `localStorage["vatasara:language"] = "hi"`.
+- **Reload persistence — Hindi (`hi`) — Passed:** Full page reload preserved `document.documentElement.lang = "hi"` and `localStorage["vatasara:language"] = "hi"`; dashboard header badge `भूमिका: स्वामी`, sidebar badge `भूमिका: स्वामी`, farm selector `Nandini Farm (स्वामी)`, topbar account menu badge `स्वामी` (no raw `OWNER`).
+  - Screenshot (Hindi `/dashboard`): `C:\Users\Bhoomi Sengar\.gemini\antigravity\brain\212bdd25-0235-43bc-a7c3-983472437a0e\steps\93\media_0.png`
+- **Marathi (`mr`, live switch & reload persistence) — Passed:** Live switch and full page reload preserved `document.documentElement.lang = "mr"` and `localStorage["vatasara:language"] = "mr"`; dashboard header badge `भूमिका: मालक`, sidebar badge `भूमिका: मालक`, farm selector `Nandini Farm (मालक)`, topbar account menu badge `मालक` (no raw `OWNER`).
+  - Screenshot (Marathi `/dashboard`): `C:\Users\Bhoomi Sengar\.gemini\antigravity\brain\212bdd25-0235-43bc-a7c3-983472437a0e\steps\141\media_0.png`
+- **English (`en`, restore confirmation) — Passed:** Dashboard header badge `Role: Owner`, sidebar badge `Role: Owner` (CSS uppercase `ROLE: OWNER`), farm selector `Nandini Farm (Owner)`, topbar account menu badge `Owner` (CSS uppercase `OWNER`).
+- **Next.js dev server restart:** Stale `PID 15920` stopped gracefully, `.next` cleared, fresh `npm run dev` started on port `3000`; all JS/CSS chunks returned `200 OK` (only pre-existing `GET /favicon.ico` 404).
+- **Session recording:** `C:\Users\Bhoomi Sengar\.gemini\antigravity\brain\212bdd25-0235-43bc-a7c3-983472437a0e\recording.mp4`
+
+### Automated Validation Results
+- `npx tsc --noEmit`: **Pass** (`TSC_EXIT:0`)
+- `npm run lint`: **Pass** (`LINT_EXIT:0`, zero warnings/errors)
+- `npm run build`: **Pass** (`BUILD_EXIT:0`, all 16 routes compiled)
+- `git diff --check`: **Pass** (verified below)

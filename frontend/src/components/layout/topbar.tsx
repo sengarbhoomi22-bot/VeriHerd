@@ -169,7 +169,7 @@ export function Topbar({
                 {selectedFarmRole && (
                   <span className="inline-flex items-center gap-1 rounded-sm border border-[#9AB58E] bg-success px-1.5 py-0.5 text-[10px] font-bold uppercase text-success-ink">
                     <ShieldCheck className="h-3 w-3" aria-hidden="true" />
-                    {selectedFarmRole}
+                    {formatRoleLabel(selectedFarmRole, t)}
                   </span>
                 )}
                 {isPlatformAdmin && (

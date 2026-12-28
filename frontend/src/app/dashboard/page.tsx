@@ -16,6 +16,7 @@ import { useAuth } from "@/contexts/auth-context";
 import {
   formatDate,
   formatHousingTypeLabel,
+  formatRoleLabel,
   useLanguage,
   useTranslations,
 } from "@/i18n";
@@ -313,8 +314,8 @@ export default function DashboardPage() {
             {todayLabel}
           </span>
           {selectedFarmRole && (
-            <Badge variant="success" className="uppercase">
-              {t.dashboard.role} {selectedFarmRole}
+            <Badge variant="success">
+              {t.dashboard.role} {formatRoleLabel(selectedFarmRole, t)}
             </Badge>
           )}
           {canSync && (
