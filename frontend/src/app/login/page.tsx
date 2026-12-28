@@ -12,8 +12,8 @@ import {
   UserPlus,
   MailCheck,
 } from "lucide-react";
-import { BRAND } from "@/lib/brand";
 import { useAuth } from "@/contexts/auth-context";
+import { LanguageSelector } from "@/components/layout/language-selector";
 import {
   parseAuthCallbackHash,
   sanitizeNextPath,
@@ -328,15 +328,18 @@ function LoginFormInner() {
   };
 
   return (
-    <div className="min-h-screen bg-warm flex items-center justify-center px-4 py-10">
-      <div className="w-full max-w-md space-y-4">
+    <div className="min-h-screen bg-warm flex flex-col px-4 py-6 sm:py-10">
+      <div className="w-full max-w-md mx-auto flex justify-end mb-4 sm:fixed sm:right-6 sm:top-6 sm:w-auto sm:mb-0 z-10">
+        <LanguageSelector variant="surface" />
+      </div>
+      <div className="w-full max-w-md mx-auto my-auto space-y-4">
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-md bg-forest text-white">
-            <ShieldCheck className="h-5 w-5" />
+            <ShieldCheck className="h-5 w-5" aria-hidden="true" />
           </div>
           <div>
             <h1 className="text-lg font-semibold text-charcoal leading-tight">
-              {BRAND.fullName}
+              {t.brand.fullName}
             </h1>
             <p className="text-xs text-muted-foreground">
               {t.login.platformSubtitle}
