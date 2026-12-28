@@ -3,7 +3,13 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { HeartHandshake, Building, CheckCircle2, Users } from "lucide-react";
 import { toast } from "sonner";
-import { formatDate, useLanguage, useTranslations } from "@/i18n";
+import {
+  formatDate,
+  formatDynamicStatusLabel,
+  formatRoleLabel,
+  useLanguage,
+  useTranslations,
+} from "@/i18n";
 import { useAuth } from "@/contexts/auth-context";
 import { ApiError } from "@/lib/api-client";
 import { vatasaraApi } from "@/services/vatasara-api";
@@ -434,11 +440,11 @@ export default function CalfCarePage() {
                   >
                     <div>
                       <p className="font-medium capitalize">
-                        {c.sex === 'male' ? t.calfcare.male : c.sex === 'female' ? t.calfcare.female : t.calfcare.unknown} calf · {t.calfcare.born}{" "}
+                        {c.sex === 'male' ? t.calfcare.male : c.sex === 'female' ? t.calfcare.female : t.calfcare.unknown} {t.calfcare.calf} · {t.calfcare.born}{" "}
                         {formatDate(c.born_at, language)}
                       </p>
                       <p className="text-muted-foreground">
-                        {t.calfcare.registrationStatus}: {c.registration_status.replace(/_/g, " ")}
+                        {t.calfcare.registrationStatus}: {formatDynamicStatusLabel(c.registration_status, t)}
                       </p>
                     </div>
                     {isOwner && c.registration_status === "registered" && (
@@ -578,7 +584,7 @@ export default function CalfCarePage() {
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
-                    <Badge variant="outline">{n.verification_status}</Badge>
+                    <Badge variant="outline">{formatDynamicStatusLabel(n.verification_status, t)}</Badge>
                     <Button
                       size="sm"
                       variant="outline"
@@ -805,7 +811,7 @@ export default function CalfCarePage() {
                   className="flex justify-between rounded border border-border px-2.5 py-1.5"
                 >
                   <span className="font-mono text-[11px]">{m.user_id}</span>
-                  <Badge variant="outline">{m.membership_role}</Badge>
+                  <Badge variant="outline">{formatRoleLabel(m.membership_role, t)}</Badge>
                 </div>
               ))
             )}

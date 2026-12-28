@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
 import { useTranslations } from "@/contexts/language-context";
-import { BRAND } from "@/lib/brand";
+import { formatRoleLabel } from "@/i18n";
 import { getRouteMeta } from "@/components/layout/route-meta";
 import { LanguageSelector } from "@/components/layout/language-selector";
 import {
@@ -44,8 +44,8 @@ export function Topbar({
   sidebarCollapsed,
 }: TopbarProps) {
   const pathname = usePathname();
-  const meta = getRouteMeta(pathname);
   const t = useTranslations();
+  const meta = getRouteMeta(pathname, t);
   const {
     user,
     farmMemberships,
@@ -57,7 +57,7 @@ export function Topbar({
     signOut,
   } = useAuth();
 
-  const headerTitle = selectedFarmMembership?.farm_name || BRAND.name;
+  const headerTitle = selectedFarmMembership?.farm_name || t.brand.name;
 
   return (
     <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center justify-between gap-3 border-b-2 border-ink bg-header px-3 sm:px-5 text-surface no-print">
@@ -132,7 +132,7 @@ export function Topbar({
               <SelectContent>
                 {farmMemberships.map((m) => (
                   <SelectItem key={m.farm_id} value={m.farm_id}>
-                    {m.farm_name} ({m.membership_role})
+                    {m.farm_name} ({formatRoleLabel(m.membership_role, t)})
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -160,7 +160,7 @@ export function Topbar({
           <DropdownMenuContent align="end" className="w-64">
             <DropdownMenuLabel className="font-normal">
               <div className="font-display text-sm font-bold text-ink truncate">
-                {user?.full_name || `${BRAND.name} User`}
+                {user?.full_name || `${t.brand.name} User`}
               </div>
               <div className="text-[11px] text-muted-foreground truncate mt-0.5">
                 {user?.email || user?.id}
@@ -169,7 +169,7 @@ export function Topbar({
                 {selectedFarmRole && (
                   <span className="inline-flex items-center gap-1 rounded-sm border border-[#9AB58E] bg-success px-1.5 py-0.5 text-[10px] font-bold uppercase text-success-ink">
                     <ShieldCheck className="h-3 w-3" aria-hidden="true" />
-                    {selectedFarmRole}
+                    {formatRoleLabel(selectedFarmRole, t)}
                   </span>
                 )}
                 {isPlatformAdmin && (

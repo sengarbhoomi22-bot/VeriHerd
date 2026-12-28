@@ -3,7 +3,6 @@
 import React, { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { ShieldCheck, QrCode } from "lucide-react";
-import { BRAND } from "@/lib/brand";
 import { ApiError } from "@/lib/api-client";
 import { vatasaraApi } from "@/services/vatasara-api";
 import type { PublicMilkBatchResponse, PublicTierAggregate } from "@/types/api";
@@ -98,7 +97,7 @@ export default function PublicMilkBatchQrPage() {
           </div>
           <div>
             <h1 className="text-base font-semibold text-charcoal">
-              {BRAND.name} {t.traceability.batchDetails.pageTitle}
+              {t.brand.name} {t.traceability.batchDetails.pageTitle}
             </h1>
             <p className="text-xs text-muted-foreground">
               {t.traceability.batchDetails.pageSubtitle} (

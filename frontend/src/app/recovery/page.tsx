@@ -12,7 +12,12 @@ import {
   Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
-import { formatDate, useLanguage, useTranslations } from "@/i18n";
+import {
+  formatDate,
+  formatDynamicStatusLabel,
+  useLanguage,
+  useTranslations,
+} from "@/i18n";
 import { useAuth } from "@/contexts/auth-context";
 import { ApiError } from "@/lib/api-client";
 import { vatasaraApi } from "@/services/vatasara-api";
@@ -572,7 +577,7 @@ function RecoveryWorkspaceInner() {
                 reminders.map((r) => (
                   <div key={r.id} className="flex items-center justify-between rounded-md border border-border p-3 text-xs">
                     <div>
-                      <p className="font-medium capitalize">{r.reminder_type.replace(/_/g, " ")}</p>
+                      <p className="font-medium">{formatDynamicStatusLabel(r.reminder_type, t)}</p>
                       <p className="text-muted-foreground">
                         {t.recovery.scheduled}: {formatDate(r.scheduled_for, language, { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })} · {t.recovery.status}: {formatReminderStatus(r.status)}
                       </p>
@@ -631,11 +636,11 @@ function RecoveryWorkspaceInner() {
                 declarations.map((d) => (
                   <div key={d.id} className="rounded-md border border-border p-3 text-xs flex justify-between items-center gap-2">
                     <div>
-                      <p className="font-medium capitalize">{d.declaration_type.replace(/_/g, " ")}</p>
+                      <p className="font-medium">{formatDynamicStatusLabel(d.declaration_type, t)}</p>
                       <p className="text-muted-foreground">{d.drug_name || d.statement_text || t.recovery.recorded}</p>
                     </div>
                     <div className="flex items-center gap-2">
-                      <Badge variant="outline">{d.verification_status}</Badge>
+                      <Badge variant="outline">{formatDynamicStatusLabel(d.verification_status, t)}</Badge>
                       {isVet && d.verification_status === "not_verified" && (
                         <Button size="sm" variant="outline" className="h-6 text-[11px]" onClick={() => void handleVerifyDeclaration(d.id, "verified")}>
                           {t.recovery.verify}

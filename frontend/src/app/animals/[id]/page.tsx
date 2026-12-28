@@ -16,7 +16,13 @@ import {
   Sparkles,
 } from "lucide-react";
 import { toast } from "sonner";
-import { useTranslations } from "@/i18n";
+import {
+  formatBreedLabel,
+  formatDynamicStatusLabel,
+  formatSexLabel,
+  formatSpeciesLabel,
+  useTranslations,
+} from "@/i18n";
 import { useAuth } from "@/contexts/auth-context";
 import { ApiError } from "@/lib/api-client";
 import { vatasaraApi } from "@/services/vatasara-api";
@@ -50,12 +56,14 @@ import { EthicalNotice } from "@/components/shared/ethical-notice";
 import { ErrorState, LoadingState } from "@/components/shared/state-views";
 
 function VerificationPill({ status }: { status: string }) {
+  const t = useTranslations();
+  const label = formatDynamicStatusLabel(status, t);
   const norm = status.toLowerCase();
   if (norm === "verified" || norm === "accepted" || norm === "completed") {
     return (
       <Badge variant="success">
         <Check className="h-3 w-3" aria-hidden="true" />
-        {status.replace(/_/g, " ")}
+        {label}
       </Badge>
     );
   }
@@ -63,7 +71,7 @@ function VerificationPill({ status }: { status: string }) {
     return (
       <Badge variant="danger">
         <AlertCircle className="h-3 w-3" aria-hidden="true" />
-        {status.replace(/_/g, " ")}
+        {label}
       </Badge>
     );
   }
@@ -71,14 +79,14 @@ function VerificationPill({ status }: { status: string }) {
     return (
       <Badge variant="warning">
         <AlertTriangle className="h-3 w-3" aria-hidden="true" />
-        {status.replace(/_/g, " ")}
+        {label}
       </Badge>
     );
   }
   return (
     <Badge variant="neutral">
       <Minus className="h-3 w-3" aria-hidden="true" />
-      {status.replace(/_/g, " ")}
+      {label}
     </Badge>
   );
 }
@@ -90,7 +98,15 @@ export default function AnimalDetailPage() {
   const t = useTranslations();
 
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<
+    { kind: "api"; detail: string } | { kind: "loadProfile" } | null
+  >(null);
+  const errorMessage =
+    error === null
+      ? null
+      : error.kind === "api"
+      ? error.detail
+      : t.animalDetail.failedToLoadProfile;
   const [animal, setAnimal] = useState<AnimalResponse | null>(null);
   const [timeline, setTimeline] = useState<TimelineEntry[]>([]);
   const [events, setEvents] = useState<ReproductiveEventResponse[]>([]);
@@ -143,7 +159,11 @@ export default function AnimalDetailPage() {
       } catch (err) {
         if (err instanceof DOMException && err.name === "AbortError") return;
         setAnimal(null);
-        setError(err instanceof ApiError ? err.detail : "Failed to load animal profile.");
+        setError(
+          err instanceof ApiError
+            ? { kind: "api", detail: err.detail }
+            : { kind: "loadProfile" }
+        );
       } finally {
         if (!signal?.aborted) setLoading(false);
       }
@@ -344,7 +364,7 @@ export default function AnimalDetailPage() {
         </Button>
         <ErrorState
           title={t.animalDetail.unableToOpenProfile}
-          message={error || t.animalDetail.animalNotFound}
+          message={errorMessage || t.animalDetail.animalNotFound}
           onRetry={() => void loadProfile()}
         />
       </div>
@@ -374,7 +394,7 @@ export default function AnimalDetailPage() {
             </Link>
           </Button>
           <span className="font-mono text-[11px] text-muted-foreground">
-            ID: {animal.id.slice(0, 8)} · v{animal.version}
+            {t.animalDetail.idLabel} {animal.id.slice(0, 8)} · v{animal.version}
           </span>
         </div>
 
@@ -408,12 +428,12 @@ export default function AnimalDetailPage() {
                   ) : (
                     <Minus className="h-3 w-3" aria-hidden="true" />
                   )}
-                  {animal.status}
+                  {formatDynamicStatusLabel(animal.status, t)}
                 </Badge>
               </div>
-              <p className="text-xs sm:text-sm text-muted-foreground capitalize">
-                <strong className="text-ink">{animal.species}</strong> ·{" "}
-                {animal.breed || t.animalDetail.breedNotRecorded} · {animal.sex} · {t.animalDetail.tag}:{" "}
+              <p className="text-xs sm:text-sm text-muted-foreground">
+                <strong className="text-ink">{formatSpeciesLabel(animal.species, t)}</strong> ·{" "}
+                {animal.breed ? formatBreedLabel(animal.breed, t) : t.animalDetail.breedNotRecorded} · {formatSexLabel(animal.sex, t)} · {t.animalDetail.tag}:{" "}
                 <span className="font-mono text-ink">
                   {animal.pashu_aadhaar_tag || t.animalDetail.notRecorded}
                 </span>
@@ -479,7 +499,7 @@ export default function AnimalDetailPage() {
               {animal.dob ? formatShortDate(animal.dob) : t.animalDetail.notRecorded}
               {animal.dob && animal.dob_is_estimated ? (
                 <span className="ml-1 font-sans text-[11px] font-medium text-muted-foreground">
-                  (est.)
+                  ({t.animals.estimated})
                 </span>
               ) : null}
             </p>
@@ -610,7 +630,7 @@ export default function AnimalDetailPage() {
                     >
                       <div className="space-y-0.5 min-w-0">
                         <p className="font-display text-base font-bold text-ink capitalize">
-                          {ev.event_type.replace(/_/g, " ")}
+                          {formatDynamicStatusLabel(ev.event_type, t)}
                         </p>
                         <p className="text-xs text-muted-foreground">
                           {ev.notes || t.animalDetail.notRecorded}
@@ -826,7 +846,7 @@ export default function AnimalDetailPage() {
           <DialogHeader>
             <DialogTitle>{t.animalDetail.editAnimalProfile}</DialogTitle>
             <DialogDescription>
-              Updates display name and breed using optimistic concurrency control.
+              {t.animalDetail.editAnimalDescription}
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleUpdate} className="space-y-4">
@@ -861,7 +881,7 @@ export default function AnimalDetailPage() {
           <DialogHeader>
             <DialogTitle>{t.animalDetail.recordIntervention}</DialogTitle>
             <DialogDescription>
-              Logs a clinical or supportive care intervention linked to this animal.
+              {t.animalDetail.logInterventionDescription}
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleCreateIntervention} className="space-y-4">
@@ -890,7 +910,7 @@ export default function AnimalDetailPage() {
                 id="itv-outcome"
                 value={itvOutcome}
                 onChange={(e) => setItvOutcome(e.target.value)}
-                placeholder="Optional"
+                placeholder={t.animalDetail.optional}
               />
             </div>
             <DialogFooter>
@@ -908,12 +928,12 @@ export default function AnimalDetailPage() {
           <DialogHeader>
             <DialogTitle>{t.animalDetail.initiateTransfer}</DialogTitle>
             <DialogDescription>
-              Starts a farm-to-farm transfer request awaiting destination owner acceptance.
+              {t.animalDetail.initiateTransferDescription}
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleInitiateTransfer} className="space-y-4">
             <div className="space-y-1.5">
-              <Label htmlFor="transfer-farm-id">Destination farm UUID *</Label>
+              <Label htmlFor="transfer-farm-id">{t.animalDetail.destinationFarmUuid} *</Label>
               <Input
                 id="transfer-farm-id"
                 required
@@ -949,12 +969,12 @@ export default function AnimalDetailPage() {
           <DialogHeader>
             <DialogTitle>{t.animalDetail.reportAnimalDeath}</DialogTitle>
             <DialogDescription>
-              Marks this animal as deceased pending veterinarian verification.
+              {t.animalDetail.reportDeathDescription}
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleReportDeath} className="space-y-4">
             <div className="space-y-1.5">
-              <Label htmlFor="death-date">Date &amp; time *</Label>
+              <Label htmlFor="death-date">{t.animalDetail.dateAndTime} *</Label>
               <Input
                 id="death-date"
                 type="datetime-local"

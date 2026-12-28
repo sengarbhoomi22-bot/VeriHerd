@@ -12,8 +12,8 @@ import {
   UserPlus,
   MailCheck,
 } from "lucide-react";
-import { BRAND } from "@/lib/brand";
 import { useAuth } from "@/contexts/auth-context";
+import { LanguageSelector } from "@/components/layout/language-selector";
 import {
   parseAuthCallbackHash,
   sanitizeNextPath,
@@ -123,7 +123,7 @@ function LoginFormInner() {
     setErrorMsg(null);
     void signInWithToken(result.accessToken, result.refreshToken)
       .then(() => {
-        toast.success(`${t.login.emailVerified} ${BRAND.name}`);
+        toast.success(`${t.login.emailVerified} ${t.brand.name}`);
         router.replace(nextPath);
       })
       .catch((err) => {
@@ -158,7 +158,7 @@ function LoginFormInner() {
     setSubmitting(true);
     try {
       await signInWithPassword(cleanedEmail, password);
-      toast.success(`${t.login.signedInTo} ${BRAND.name}`);
+      toast.success(`${t.login.signedInTo} ${t.brand.name}`);
       router.replace(nextPath);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : t.login.signInFailed);
@@ -304,7 +304,7 @@ function LoginFormInner() {
     setSubmitting(true);
     try {
       await signInAsDemo();
-      toast.success(`${t.login.enteredDemoMode} ${BRAND.name} ${t.login.enteredDemoModeSuffix}`);
+      toast.success(`${t.login.enteredDemoMode} ${t.brand.name} ${t.login.enteredDemoModeSuffix}`);
       router.replace("/dashboard");
     } catch (err) {
       setErrorMsg(
@@ -328,15 +328,18 @@ function LoginFormInner() {
   };
 
   return (
-    <div className="min-h-screen bg-warm flex items-center justify-center px-4 py-10">
-      <div className="w-full max-w-md space-y-4">
+    <div className="min-h-screen bg-warm flex flex-col px-4 py-6 sm:py-10">
+      <div className="w-full max-w-md mx-auto flex justify-end mb-4 sm:fixed sm:right-6 sm:top-6 sm:w-auto sm:mb-0 z-10">
+        <LanguageSelector variant="surface" />
+      </div>
+      <div className="w-full max-w-md mx-auto my-auto space-y-4">
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-md bg-forest text-white">
-            <ShieldCheck className="h-5 w-5" />
+            <ShieldCheck className="h-5 w-5" aria-hidden="true" />
           </div>
           <div>
             <h1 className="text-lg font-semibold text-charcoal leading-tight">
-              {BRAND.fullName}
+              {t.brand.fullName}
             </h1>
             <p className="text-xs text-muted-foreground">
               {t.login.platformSubtitle}
@@ -359,7 +362,7 @@ function LoginFormInner() {
               {authMode === "forgot"
                 ? t.login.forgotPasswordDescription
                 : authMode === "reset"
-                  ? `${t.login.resetPasswordDescription} ${BRAND.name} ${t.login.resetPasswordDescriptionAccount}`
+                  ? `${t.login.resetPasswordDescription} ${t.brand.name} ${t.login.resetPasswordDescriptionAccount}`
                   : authTab === "signin"
                     ? t.login.signInDescription
                     : t.login.signUpDescription}

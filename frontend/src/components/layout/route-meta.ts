@@ -1,3 +1,4 @@
+import type { TranslationKeys } from "@/i18n/types";
 import { BRAND } from "@/lib/brand";
 
 export interface RouteMeta {
@@ -5,112 +6,113 @@ export interface RouteMeta {
   breadcrumbs: Array<{ label: string; href?: string }>;
 }
 
-export function getRouteMeta(pathname: string): RouteMeta {
+export function getRouteMeta(pathname: string, t?: TranslationKeys): RouteMeta {
+  const brandName = t?.brand.name ?? BRAND.name;
   if (pathname === "/login") {
+    const label = t?.routeMeta.signIn ?? "Sign In";
     return {
-      title: "Sign In",
-      breadcrumbs: [{ label: BRAND.name }, { label: "Sign In" }],
+      title: label,
+      breadcrumbs: [{ label: brandName }, { label }],
     };
   }
   if (pathname === "/dashboard" || pathname === "/") {
+    const label = t?.routeMeta.today ?? "Today";
     return {
-      title: "Today",
-      breadcrumbs: [{ label: BRAND.name }, { label: "Today" }],
+      title: label,
+      breadcrumbs: [{ label: brandName }, { label }],
     };
   }
   if (pathname === "/animals") {
+    const label = t?.routeMeta.animals ?? "Animals";
     return {
-      title: "Animals",
-      breadcrumbs: [{ label: BRAND.name, href: "/dashboard" }, { label: "Animals" }],
+      title: label,
+      breadcrumbs: [{ label: brandName, href: "/dashboard" }, { label }],
     };
   }
   if (pathname.startsWith("/animals/")) {
     const id = pathname.split("/")[2];
     return {
-      title: "Animal Profile",
+      title: t?.routeMeta.animalProfile ?? "Animal Profile",
       breadcrumbs: [
-        { label: BRAND.name, href: "/dashboard" },
-        { label: "Animals", href: "/animals" },
+        { label: brandName, href: "/dashboard" },
+        { label: t?.routeMeta.animals ?? "Animals", href: "/animals" },
         { label: id.slice(0, 8) },
       ],
     };
   }
   if (pathname === "/welfare") {
+    const label = t?.routeMeta.welfare ?? "Welfare";
     return {
-      title: "Welfare",
-      breadcrumbs: [{ label: BRAND.name, href: "/dashboard" }, { label: "Welfare" }],
+      title: label,
+      breadcrumbs: [{ label: brandName, href: "/dashboard" }, { label }],
     };
   }
   if (pathname === "/reproductive-care") {
     return {
-      title: "Breeding & Reproductive Care",
+      title: t?.routeMeta.breedingTitle ?? "Breeding & Reproductive Care",
       breadcrumbs: [
-        { label: BRAND.name, href: "/dashboard" },
-        { label: "Breeding" },
+        { label: brandName, href: "/dashboard" },
+        { label: t?.routeMeta.breedingCrumb ?? "Breeding" },
       ],
     };
   }
   if (pathname === "/recovery" || pathname === "/alerts") {
     return {
-      title: "Recovery & Interventions",
+      title: t?.routeMeta.recoveryTitle ?? "Recovery & Interventions",
       breadcrumbs: [
-        { label: BRAND.name, href: "/dashboard" },
-        { label: "Recovery" },
+        { label: brandName, href: "/dashboard" },
+        { label: t?.routeMeta.recoveryCrumb ?? "Recovery" },
       ],
     };
   }
   if (pathname === "/calfcare") {
+    const label = t?.routeMeta.calfCare ?? "Calf Care";
     return {
-      title: "Calf Care",
-      breadcrumbs: [
-        { label: BRAND.name, href: "/dashboard" },
-        { label: "Calf Care" },
-      ],
+      title: label,
+      breadcrumbs: [{ label: brandName, href: "/dashboard" }, { label }],
     };
   }
   if (pathname === "/smart-shed") {
+    const label = t?.routeMeta.smartShed ?? "Smart Shed";
     return {
-      title: "Smart Shed",
-      breadcrumbs: [
-        { label: BRAND.name, href: "/dashboard" },
-        { label: "Smart Shed" },
-      ],
+      title: label,
+      breadcrumbs: [{ label: brandName, href: "/dashboard" }, { label }],
     };
   }
   if (pathname === "/traceability") {
+    const label = t?.routeMeta.traceability ?? "Traceability";
     return {
-      title: "Traceability",
-      breadcrumbs: [
-        { label: BRAND.name, href: "/dashboard" },
-        { label: "Traceability" },
-      ],
+      title: label,
+      breadcrumbs: [{ label: brandName, href: "/dashboard" }, { label }],
     };
   }
   if (pathname.startsWith("/traceability/")) {
     const code = pathname.split("/")[2];
     return {
-      title: "Milk Batch Verification",
+      title: t?.routeMeta.milkBatchVerification ?? "Milk Batch Verification",
       breadcrumbs: [
-        { label: BRAND.name, href: "/dashboard" },
-        { label: "Traceability", href: "/traceability" },
+        { label: brandName, href: "/dashboard" },
+        { label: t?.routeMeta.traceability ?? "Traceability", href: "/traceability" },
         { label: decodeURIComponent(code) },
       ],
     };
   }
   if (pathname === "/reports") {
+    const label = t?.routeMeta.reports ?? "Reports";
     return {
-      title: "Reports",
-      breadcrumbs: [{ label: BRAND.name, href: "/dashboard" }, { label: "Reports" }],
+      title: label,
+      breadcrumbs: [{ label: brandName, href: "/dashboard" }, { label }],
     };
   }
   if (pathname === "/settings") {
+    const label = t?.routeMeta.settings ?? "Settings";
     return {
-      title: "Settings",
-      breadcrumbs: [{ label: BRAND.name, href: "/dashboard" }, { label: "Settings" }],
+      title: label,
+      breadcrumbs: [{ label: brandName, href: "/dashboard" }, { label }],
     };
   }
   return {
-    title: BRAND.name,
-    breadcrumbs: [{ label: BRAND.name }],
+    title: brandName,
+    breadcrumbs: [{ label: brandName }],
   };
 }

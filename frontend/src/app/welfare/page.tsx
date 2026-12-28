@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { ShieldCheck, Calculator, ClipboardCheck, CheckCircle2, Plus } from "lucide-react";
 import { toast } from "sonner";
-import { useTranslations } from "@/i18n";
+import { formatDynamicStatusLabel, useTranslations } from "@/i18n";
 import { useAuth } from "@/contexts/auth-context";
 import { ApiError } from "@/lib/api-client";
 import { vatasaraApi } from "@/services/vatasara-api";
@@ -356,10 +356,10 @@ export default function WelfarePage() {
                   fieldChecks.slice(0, 5).map((fc) => (
                     <div key={fc.id} className="text-xs border border-border rounded p-2 flex justify-between gap-2">
                       <div>
-                        <span className="font-medium capitalize">{fc.check_type.replace(/_/g, " ")}</span>
+                        <span className="font-medium">{formatDynamicStatusLabel(fc.check_type, t)}</span>
                         <p className="text-muted-foreground">{fc.findings}</p>
                       </div>
-                      <Badge variant="outline" className="text-[10px] h-fit">{fc.outcome_status}</Badge>
+                      <Badge variant="outline" className="text-[10px] h-fit">{formatDynamicStatusLabel(fc.outcome_status, t)}</Badge>
                     </div>
                   ))
                 )}
@@ -387,7 +387,7 @@ export default function WelfarePage() {
               <div key={tierItem.id} className="rounded-md border border-border p-3 text-xs space-y-1">
                 <div className="flex items-center justify-between">
                   <span className="font-semibold capitalize text-charcoal">
-                    {t.welfare.tier}: {tierItem.tier.replace(/_/g, " ")}
+                    {t.welfare.tier}: {formatDynamicStatusLabel(tierItem.tier, t)}
                   </span>
                   <span className="text-muted-foreground">
                     {tierItem.period_start} → {tierItem.period_end}
@@ -447,7 +447,7 @@ export default function WelfarePage() {
       <Dialog open={createRuleOpen} onOpenChange={setCreateRuleOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{t.welfare.createRuleVersion} (Platform Admin)</DialogTitle>
+            <DialogTitle>{t.welfare.createRuleVersion} ({t.settings.rolePlatformAdmin})</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleCreateRuleVersion} className="space-y-3 text-xs">
             <div className="grid grid-cols-2 gap-2">

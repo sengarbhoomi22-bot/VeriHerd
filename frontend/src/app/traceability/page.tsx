@@ -47,7 +47,12 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { ErrorState, LoadingState } from "@/components/shared/state-views";
-import { formatDate, useLanguage, useTranslations } from "@/i18n";
+import {
+  formatDate,
+  formatDynamicStatusLabel,
+  useLanguage,
+  useTranslations,
+} from "@/i18n";
 
 export default function TraceabilityPage() {
   const t = useTranslations();
@@ -557,7 +562,7 @@ export default function TraceabilityPage() {
                                   {b.batch_code}
                                 </span>
                                 <Badge variant="outline" className="capitalize">
-                                  {b.status}
+                                  {formatDynamicStatusLabel(b.status, t)}
                                 </Badge>
                               </div>
                               <p className="text-muted-foreground">
@@ -627,7 +632,7 @@ export default function TraceabilityPage() {
                                   key={s.id}
                                   className="text-[11px] text-muted-foreground"
                                 >
-                                  Farm {s.farm_id.slice(0, 8)} ·{" "}
+                                  {t.traceability.farm} {s.farm_id.slice(0, 8)} ·{" "}
                                   {s.tier_at_collection} · {s.share_value}{" "}
                                   {s.share_unit}
                                 </p>
@@ -734,7 +739,7 @@ export default function TraceabilityPage() {
                         </div>
                         <div className="flex items-center gap-1.5">
                           <Badge variant="outline" className="capitalize">
-                            {r.status}
+                            {formatDynamicStatusLabel(r.status, t)}
                           </Badge>
                           <Button
                             size="sm"
@@ -782,7 +787,7 @@ export default function TraceabilityPage() {
                           className="flex justify-between border-b border-border/60 py-1"
                         >
                           <span className="font-mono text-[11px]">
-                            Farm {line.farm_id.slice(0, 8)} ({line.eligible_tier})
+                            {t.traceability.farm} {line.farm_id.slice(0, 8)} ({line.eligible_tier})
                           </span>
                           <span>
                             {line.litres} L × {line.rate_per_litre} ={" "}
@@ -826,7 +831,7 @@ export default function TraceabilityPage() {
                     <span className="font-semibold">
                       {t.traceability.passportCodeLabel} {passport.passport_code}
                     </span>
-                    <Badge variant="outline">{passport.status}</Badge>
+                    <Badge variant="outline">{formatDynamicStatusLabel(passport.status, t)}</Badge>
                   </div>
                   <p className="text-muted-foreground">
                     {t.traceability.generatedAtLabel} {formatDate(passport.generated_at, language, { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
@@ -878,7 +883,7 @@ export default function TraceabilityPage() {
                         >
                           <span>
                             {c.recipient_label || c.recipient_user_id} ·{" "}
-                            {c.status}
+                            {formatDynamicStatusLabel(c.status, t)}
                           </span>
                           {c.status === "active" && (
                             <Button

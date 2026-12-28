@@ -1,3 +1,5 @@
+import { formatDynamicStatusLabel } from "@/i18n/dynamic-labels";
+import type { TranslationKeys } from "@/i18n/types";
 import type {
   AnimalResponse,
   CalfResponse,
@@ -68,9 +70,10 @@ function addDays(dateKey: string, days: number): string {
 
 export function formatShortDate(
   raw: string | null | undefined,
-  locale: string = "en-IN"
+  locale: string = "en-IN",
+  emptyLabel: string = "No due date"
 ): string {
-  if (!raw) return "No due date";
+  if (!raw) return emptyLabel;
   const d = parseDateValue(raw);
   if (!d) return raw;
   return d.toLocaleDateString(locale, {
@@ -79,9 +82,13 @@ export function formatShortDate(
   });
 }
 
-function formatAnimalName(animal: AnimalResponse | undefined, fallbackId: string): string {
-  if (!animal) return `Animal ${fallbackId.slice(0, 8)}`;
-  return animal.display_name?.trim() || animal.pashu_aadhaar_tag || `Animal ${animal.id.slice(0, 8)}`;
+function formatAnimalName(
+  animal: AnimalResponse | undefined,
+  fallbackId: string,
+  fallbackLabel: string
+): string {
+  if (!animal) return `${fallbackLabel} ${fallbackId.slice(0, 8)}`;
+  return animal.display_name?.trim() || animal.pashu_aadhaar_tag || `${fallbackLabel} ${animal.id.slice(0, 8)}`;
 }
 
 function upgradeState(current: HerdCellState, next: HerdCellState): HerdCellState {
@@ -104,7 +111,19 @@ export function buildTodayModel(input: {
   reminders: ReminderJobResponse[];
   calves: CalfResponse[];
   referenceDate?: Date;
+  t?: TranslationKeys;
+  locale?: string;
 }): TodayDashboardModel {
+  const tr = input.t;
+  const locale = input.locale ?? "en-IN";
+  const tt = tr?.todayTasks;
+  const emptyDate = tt?.noDueDate ?? "No due date";
+  const animalFallback = tt?.animalFallback ?? "Animal";
+  const fmtDate = (raw: string | null | undefined) =>
+    formatShortDate(raw, locale, emptyDate);
+  const fmtStatus = (status: string) =>
+    tr ? formatDynamicStatusLabel(status, tr) : status.replace(/_/g, " ");
+
   const todayKey = toLocalDateKey(input.referenceDate ?? new Date())!;
   const weekEndKey = addDays(todayKey, 7);
 
@@ -127,11 +146,14 @@ export function buildTodayModel(input: {
   const stateByAnimal = new Map<string, { state: HerdCellState; reason: string }>();
   for (const a of input.animals) {
     if (a.status === "active") {
-      stateByAnimal.set(a.id, { state: "fine", reason: "Active, no open recovery tasks" });
+      stateByAnimal.set(a.id, {
+        state: "fine",
+        reason: tt?.activeNoOpenTasks ?? "Active, no open recovery tasks",
+      });
     } else {
       stateByAnimal.set(a.id, {
         state: "inactive",
-        reason: `Status: ${a.status.replace(/_/g, " ")}`,
+        reason: `${tt?.statusPrefix ?? "Status"}: ${fmtStatus(a.status)}`,
       });
     }
   }
@@ -163,27 +185,37 @@ export function buildTodayModel(input: {
     if (rem.reminder_type === "overdue_followup" || (schedKey && schedKey < todayKey)) {
       group = "now";
       caseHasOverdueReminder.add(rem.recovery_case_id);
-      markAnimal(animalId, "act_now", "Overdue follow-up reminder");
+      markAnimal(
+        animalId,
+        "act_now",
+        tt?.overdueFollowupReminder ?? "Overdue follow-up reminder"
+      );
     } else if (rem.reminder_type === "due_today" || schedKey === todayKey) {
       group = "today";
-      markAnimal(animalId, "due", "Reminder due today");
+      markAnimal(animalId, "due", tt?.reminderDueToday ?? "Reminder due today");
     } else {
       group = "this_week";
-      markAnimal(animalId, "due", "Upcoming reminder scheduled");
+      markAnimal(
+        animalId,
+        "due",
+        tt?.upcomingReminderScheduled ?? "Upcoming reminder scheduled"
+      );
     }
 
-    const typeLabel = rem.reminder_type.replace(/_/g, " ");
+    const typeLabel = fmtStatus(rem.reminder_type);
     groups[group].push({
       id: `rem:${rem.id}`,
       group,
       source: "reminder",
       animalId,
       animalTag: animal?.pashu_aadhaar_tag ?? (animalId ? animalId.slice(0, 8) : null),
-      animalName: animalId ? formatAnimalName(animal, animalId) : "Recovery reminder",
+      animalName: animalId
+        ? formatAnimalName(animal, animalId, animalFallback)
+        : tt?.recoveryReminder ?? "Recovery reminder",
       title: `${typeLabel.charAt(0).toUpperCase()}${typeLabel.slice(1)}`,
-      detail: `Scheduled ${formatShortDate(rem.scheduled_for)} · Status: ${rem.status}`,
+      detail: `${tt?.scheduledPrefix ?? "Scheduled"} ${fmtDate(rem.scheduled_for)} · ${tt?.statusPrefix ?? "Status"}: ${fmtStatus(rem.status)}`,
       href: "/recovery?tab=reminders",
-      actionLabel: "Acknowledge",
+      actionLabel: tt?.acknowledge ?? "Acknowledge",
       sortDate: rem.scheduled_for,
       reminderId: rem.id,
     });
@@ -198,59 +230,67 @@ export function buildTodayModel(input: {
     let group: TaskGroupKey = "this_week";
     if (isOverdue) {
       group = "now";
-      markAnimal(rc.animal_id, "act_now", "Overdue recovery case");
+      markAnimal(rc.animal_id, "act_now", tt?.overdueRecoveryCase ?? "Overdue recovery case");
       if (caseHasOverdueReminder.has(rc.id)) {
         // Still keep the overdue case visible as clinical action link.
       }
     } else if (dueKey === todayKey) {
       group = "today";
-      markAnimal(rc.animal_id, "due", "Recovery case due today");
+      markAnimal(rc.animal_id, "due", tt?.recoveryCaseDueToday ?? "Recovery case due today");
     } else if (dueKey && dueKey <= weekEndKey) {
       group = "this_week";
-      markAnimal(rc.animal_id, "due", `Recovery due ${formatShortDate(rc.due_date)}`);
+      markAnimal(
+        rc.animal_id,
+        "due",
+        `${tt?.recoveryDuePrefix ?? "Recovery due"} ${fmtDate(rc.due_date)}`
+      );
     } else {
       group = "this_week";
       markAnimal(
         rc.animal_id,
         "due",
-        `Open recovery case (${rc.status.replace(/_/g, " ")})`
+        `${tt?.openRecoveryCase ?? "Open recovery case"} (${fmtStatus(rc.status)})`
       );
     }
 
-    const statusLabel = rc.status.replace(/_/g, " ");
+    const statusLabel = fmtStatus(rc.status);
     groups[group].push({
       id: `case:${rc.id}`,
       group,
       source: "recovery_case",
       animalId: rc.animal_id,
       animalTag: animal?.pashu_aadhaar_tag ?? rc.animal_id.slice(0, 8),
-      animalName: formatAnimalName(animal, rc.animal_id),
-      title: `Recovery case — ${statusLabel}`,
+      animalName: formatAnimalName(animal, rc.animal_id, animalFallback),
+      title: `${tt?.recoveryCasePrefix ?? "Recovery case"} — ${statusLabel}`,
       detail: rc.due_date
-        ? `Due ${formatShortDate(rc.due_date)} · Opened ${formatShortDate(rc.opened_at)}`
-        : `Opened ${formatShortDate(rc.opened_at)} · No due date set`,
+        ? `${tt?.duePrefix ?? "Due"} ${fmtDate(rc.due_date)} · ${tt?.openedPrefix ?? "Opened"} ${fmtDate(rc.opened_at)}`
+        : `${tt?.openedPrefix ?? "Opened"} ${fmtDate(rc.opened_at)} · ${tt?.noDueDateSet ?? "No due date set"}`,
       href: "/recovery?tab=cases",
-      actionLabel: "Open case",
+      actionLabel: tt?.openCase ?? "Open case",
       sortDate: rc.due_date ?? rc.opened_at,
     });
   }
 
   for (const a of input.animals) {
     if (a.death_verification_status === "pending_vet_verification") {
-      markAnimal(a.id, "act_now", "Death report awaiting vet verification");
+      markAnimal(
+        a.id,
+        "act_now",
+        tt?.deathReportAwaitingVet ?? "Death report awaiting vet verification"
+      );
       groups.now.push({
         id: `death:${a.id}`,
         group: "now",
         source: "death_verification",
         animalId: a.id,
         animalTag: a.pashu_aadhaar_tag ?? a.id.slice(0, 8),
-        animalName: formatAnimalName(a, a.id),
-        title: "Death verification pending",
+        animalName: formatAnimalName(a, a.id, animalFallback),
+        title: tt?.deathVerificationPending ?? "Death verification pending",
         detail: a.deceased_at
-          ? `Reported ${formatShortDate(a.deceased_at)} · Requires veterinarian review`
-          : "Requires veterinarian review",
+          ? `${tt?.reportedPrefix ?? "Reported"} ${fmtDate(a.deceased_at)} · ${tt?.requiresVetReview ?? "Requires veterinarian review"}`
+          : tt?.requiresVetReview ?? "Requires veterinarian review",
         href: `/animals/${a.id}`,
-        actionLabel: "Review record",
+        actionLabel: tt?.reviewRecord ?? "Review record",
         sortDate: a.deceased_at ?? a.updated_at,
       });
     }
@@ -265,8 +305,12 @@ export function buildTodayModel(input: {
       : undefined;
     const motherAnimal = animalById.get(calf.mother_animal_id);
     const label = calfAnimal
-      ? formatAnimalName(calfAnimal, calfAnimal.id)
-      : `${calf.sex === "male" ? "Bull" : calf.sex === "female" ? "Heifer" : ""} calf`.trim();
+      ? formatAnimalName(calfAnimal, calfAnimal.id, animalFallback)
+      : calf.sex === "male"
+      ? tt?.bullCalf ?? "Bull calf"
+      : calf.sex === "female"
+      ? tt?.heiferCalf ?? "Heifer calf"
+      : tt?.calfGeneric ?? "Calf";
 
     groups.this_week.push({
       id: `calf:${calf.id}`,
@@ -275,10 +319,10 @@ export function buildTodayModel(input: {
       animalId: calf.calf_animal_id,
       animalTag: calfAnimal?.pashu_aadhaar_tag ?? null,
       animalName: label,
-      title: "Listed for adoption",
-      detail: `Born ${formatShortDate(calf.born_at)}${motherAnimal ? ` · Dam: ${formatAnimalName(motherAnimal, motherAnimal.id)}` : ""}`,
+      title: tt?.listedForAdoption ?? "Listed for adoption",
+      detail: `${tt?.bornPrefix ?? "Born"} ${fmtDate(calf.born_at)}${motherAnimal ? ` · ${tt?.damPrefix ?? "Dam"}: ${formatAnimalName(motherAnimal, motherAnimal.id, animalFallback)}` : ""}`,
       href: "/calfcare",
-      actionLabel: "View adoption",
+      actionLabel: tt?.viewAdoption ?? "View adoption",
       sortDate: calf.born_at,
     });
   }
@@ -313,7 +357,7 @@ export function buildTodayModel(input: {
     .map((animal) => {
       const info = stateByAnimal.get(animal.id) ?? {
         state: "fine" as const,
-        reason: "Active",
+        reason: tt?.active ?? "Active",
       };
       return {
         animal,

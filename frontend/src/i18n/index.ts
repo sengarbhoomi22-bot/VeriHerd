@@ -153,5 +153,15 @@ export function formatRelativeTime(
   }
 }
 
+// Re-export dynamic presentation-layer label formatters
+export {
+  formatSpeciesLabel,
+  formatSexLabel,
+  formatBreedLabel,
+  formatRoleLabel,
+  formatHousingTypeLabel,
+  formatDynamicStatusLabel,
+} from "./dynamic-labels";
+
 // Re-export types
 export type { Language, LanguageOption, TranslationKeys } from "./types";

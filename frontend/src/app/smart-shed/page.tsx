@@ -14,7 +14,7 @@ import {
   Video,
 } from "lucide-react";
 import { toast } from "sonner";
-import { useTranslations } from "@/i18n";
+import { formatDynamicStatusLabel, useTranslations } from "@/i18n";
 import { useAuth } from "@/contexts/auth-context";
 import { ApiError } from "@/lib/api-client";
 import { vatasaraApi } from "@/services/vatasara-api";
@@ -645,7 +645,7 @@ export default function SmartShedPage() {
               <div className="rounded-sm border-2 border-ink/20 bg-canvas p-3 space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-mono text-[11px] font-semibold text-ink break-all">
-                    Job {job.job_id}
+                    {t.smartShed.job} {job.job_id}
                   </span>
                   <Badge
                     variant={
@@ -657,7 +657,7 @@ export default function SmartShedPage() {
                     }
                     className="capitalize"
                   >
-                    {job.status}
+                    {formatDynamicStatusLabel(job.status, t)}
                   </Badge>
                 </div>
 
@@ -724,7 +724,7 @@ export default function SmartShedPage() {
             >
               <span>
                 <strong>
-                  {jobWelfare?.status_counts.INSUFFICIENT_EVIDENCE ?? 0} of{" "}
+                  {jobWelfare?.status_counts.INSUFFICIENT_EVIDENCE ?? 0} {t.smartShed.of}{" "}
                   {sortedTracks.length}
                 </strong>{" "}
                 {t.smartShed.welfareScoresSuppressed}

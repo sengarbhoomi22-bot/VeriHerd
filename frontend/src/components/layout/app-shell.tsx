@@ -7,7 +7,6 @@ import { Sidebar } from "@/components/layout/sidebar";
 import { Topbar } from "@/components/layout/topbar";
 import { useAuth } from "@/contexts/auth-context";
 import { useTranslations } from "@/contexts/language-context";
-import { BRAND } from "@/lib/brand";
 import { cn } from "@/lib/utils";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { LoadingState } from "@/components/shared/state-views";
@@ -46,7 +45,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return (
       <div className="min-h-screen bg-canvas flex items-center justify-center p-6">
         <div className="w-full max-w-md">
-          <LoadingState label={`${t.auth.verifyingSession} ${BRAND.name}...`} />
+          <LoadingState label={`${t.auth.verifyingSession} ${t.brand.name}...`} />
         </div>
       </div>
     );

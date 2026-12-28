@@ -98,7 +98,7 @@ export function HerdStatusGrid({ entries, totalCount, error }: HerdStatusGridPro
                     <Link
                       href={`/animals/${animal.id}`}
                       title={`${displayName} (${animal.pashu_aadhaar_tag ?? animal.id.slice(0, 8)}) — ${STATE_LABELS[state]}: ${reason}`}
-                      aria-label={`${displayName}, tag ${code}, ${STATE_LABELS[state]}: ${reason}`}
+                      aria-label={`${displayName}, ${t.dashboard.tag} ${code}, ${STATE_LABELS[state]}: ${reason}`}
                       className={cn(
                         "flex min-h-[44px] flex-col items-center justify-center rounded-sm border-2 px-1 py-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-surface",
                         CELL_STYLES[state]

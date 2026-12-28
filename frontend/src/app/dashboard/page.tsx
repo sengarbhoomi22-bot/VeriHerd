@@ -12,9 +12,14 @@ import {
   Stethoscope,
 } from "lucide-react";
 import { toast } from "sonner";
-import { BRAND } from "@/lib/brand";
 import { useAuth } from "@/contexts/auth-context";
-import { formatDate, useLanguage, useTranslations } from "@/i18n";
+import {
+  formatDate,
+  formatHousingTypeLabel,
+  formatRoleLabel,
+  useLanguage,
+  useTranslations,
+} from "@/i18n";
 import { ApiError } from "@/lib/api-client";
 import { vatasaraApi } from "@/services/vatasara-api";
 import { buildTodayModel, formatShortDate } from "@/lib/today-tasks";
@@ -185,8 +190,10 @@ export default function DashboardPage() {
         cases: cases.data?.items ?? [],
         reminders: reminders.data?.items ?? [],
         calves: calves.data?.items ?? [],
+        t,
+        locale,
       }),
-    [animals.data, calves.data, cases.data, reminders.data]
+    [animals.data, calves.data, cases.data, reminders.data, t, locale]
   );
 
   if (!selectedFarmId) {
@@ -195,7 +202,7 @@ export default function DashboardPage() {
       <EmptyFarmState
         title={
           hasNoFarms
-            ? `${t.dashboard.welcomeTo} ${BRAND.name} ${t.dashboard.noFarmLinkedYet}`
+            ? `${t.dashboard.welcomeTo} ${t.brand.name} ${t.dashboard.noFarmLinkedYet}`
             : t.dashboard.noActiveFarmSelected
         }
         description={
@@ -274,7 +281,7 @@ export default function DashboardPage() {
   const farmMeta = farm.data
     ? [
         farm.data.region,
-        `${t.dashboard.housing} ${farm.data.housing_type}`,
+        `${t.dashboard.housing} ${formatHousingTypeLabel(farm.data.housing_type, t)}`,
         farm.data.is_active ? t.dashboard.activeFarm : t.dashboard.inactiveFarm,
       ]
         .filter(Boolean)
@@ -307,8 +314,8 @@ export default function DashboardPage() {
             {todayLabel}
           </span>
           {selectedFarmRole && (
-            <Badge variant="success" className="uppercase">
-              {t.dashboard.role} {selectedFarmRole}
+            <Badge variant="success">
+              {t.dashboard.role} {formatRoleLabel(selectedFarmRole, t)}
             </Badge>
           )}
           {canSync && (

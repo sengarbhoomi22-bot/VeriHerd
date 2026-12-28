@@ -182,6 +182,7 @@ export interface TranslationKeys {
     noAnimalsRegistered: string;
     addAnimals: string;
     herdStatusGrid: string;
+    tag: string;
     taskDue: string;
     fine: string;
     
@@ -442,6 +443,7 @@ export interface TranslationKeys {
     failedToVerifyNgo: string;
     verifiedNgoOrg: string;
     regionNotRecorded: string;
+    calf: string;
   };
 
   // Animals
@@ -639,6 +641,8 @@ export interface TranslationKeys {
     scoringDisabled: string;
     insufficientEvidence: string;
     welfareScoresSuppressed: string;
+    job: string;
+    of: string;
     annotatedOutputVideo: string;
     download: string;
     nonH264CodecTitle: string;
@@ -927,6 +931,7 @@ export interface TranslationKeys {
     // Toast messages - Errors
     failedToLoadCooperatives: string;
     failedToLoadCooperativeTraceability: string;
+    farm: string;
     failedToCreateMilkBatch: string;
     failedToAddFarmShare: string;
     failedToPublishMilkBatch: string;
@@ -1272,6 +1277,14 @@ export interface TranslationKeys {
     animalNotFound: string;
     failedToLoadProfile: string;
     loadingProfile: string;
+    idLabel: string;
+    editAnimalDescription: string;
+    logInterventionDescription: string;
+    initiateTransferDescription: string;
+    reportDeathDescription: string;
+    optional: string;
+    destinationFarmUuid: string;
+    dateAndTime: string;
   };
 
   // Settings
@@ -1359,5 +1372,123 @@ export interface TranslationKeys {
     monitoringProgress: string;
     followupScheduled: string;
     resolvedVetCleared: string;
+  };
+
+  // Supported cattle and buffalo breed display names
+  breeds: {
+    gir: string;
+    sahiwal: string;
+    redSindhi: string;
+    murrah: string;
+    murrahBuffalo: string;
+    mehsana: string;
+    mehsanaBuffalo: string;
+    jersey: string;
+    jerseyCrossbred: string;
+    holsteinFriesian: string;
+    holsteinFriesianCrossbred: string;
+  };
+
+  // Shared dynamic API enum display labels
+  dynamicLabels: {
+    coopAdmin: string;
+    coopAnalyst: string;
+    coopViewer: string;
+    ngoAdmin: string;
+    ngoStaff: string;
+    transferred: string;
+    sold: string;
+    inactive: string;
+    verified: string;
+    flagged: string;
+    accepted: string;
+    rejected: string;
+    processing: string;
+    draft: string;
+    published: string;
+    pendingApproval: string;
+    calculated: string;
+    paid: string;
+    expired: string;
+    superseded: string;
+    registered: string;
+    listedForAdoption: string;
+    claimed: string;
+    handedOver: string;
+    escalated: string;
+    needsFollowup: string;
+    insufficientEvidence: string;
+    pendingVetVerification: string;
+    confirmedAlive: string;
+    concernFlagged: string;
+    serviceAi: string;
+    pregnancyCheck: string;
+    calving: string;
+    complication: string;
+    routineAudit: string;
+    flaggedCaseReview: string;
+    drugSpotCheck: string;
+    calfAdoptionCheck: string;
+    upcomingDue: string;
+    dueToday: string;
+    overdueFollowup: string;
+    mild: string;
+    moderate: string;
+    severe: string;
+  };
+
+  // Breadcrumb & route titles
+  routeMeta: {
+    signIn: string;
+    today: string;
+    animals: string;
+    animalProfile: string;
+    welfare: string;
+    breedingTitle: string;
+    breedingCrumb: string;
+    recoveryTitle: string;
+    recoveryCrumb: string;
+    calfCare: string;
+    smartShed: string;
+    traceability: string;
+    milkBatchVerification: string;
+    reports: string;
+    settings: string;
+  };
+
+  // Dashboard Today task list & herd grid reasons
+  todayTasks: {
+    noDueDate: string;
+    animalFallback: string;
+    activeNoOpenTasks: string;
+    statusPrefix: string;
+    overdueFollowupReminder: string;
+    reminderDueToday: string;
+    upcomingReminderScheduled: string;
+    recoveryReminder: string;
+    scheduledPrefix: string;
+    acknowledge: string;
+    overdueRecoveryCase: string;
+    recoveryCaseDueToday: string;
+    recoveryDuePrefix: string;
+    openRecoveryCase: string;
+    recoveryCasePrefix: string;
+    duePrefix: string;
+    openedPrefix: string;
+    noDueDateSet: string;
+    openCase: string;
+    deathReportAwaitingVet: string;
+    deathVerificationPending: string;
+    reportedPrefix: string;
+    requiresVetReview: string;
+    reviewRecord: string;
+    bullCalf: string;
+    heiferCalf: string;
+    calfGeneric: string;
+    listedForAdoption: string;
+    bornPrefix: string;
+    damPrefix: string;
+    viewAdoption: string;
+    active: string;
   };
 }
