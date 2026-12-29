@@ -151,7 +151,7 @@ export const en: TranslationKeys = {
     selectedFarm: "Selected Farm",
     housing: "Housing:",
     role: "Role:",
-    actNow: "act now",
+    actNow: "Act now",
     refresh: "Refresh",
     
     // Welcome states

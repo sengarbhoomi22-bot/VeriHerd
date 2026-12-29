@@ -743,3 +743,51 @@ No dictionary changes, routing changes, permission changes, or visual redesigns 
 - `npm run lint`: **Pass** (`LINT_EXIT:0`, zero warnings/errors)
 - `npm run build`: **Pass** (`BUILD_EXIT:0`, all 16 routes compiled cleanly after gracefully stopping `PID 5468`; `.next` cleared and `npm run dev` restarted afterwards)
 - `git diff --check`: **Pass** (verified in final Git check below)
+
+
+---
+
+## DEF-09 — Dashboard Legend Label Capitalization
+
+**Date:** 2026-12-29
+**Branch:** `feature/multilingual-support`
+**Status:** **Fixed & Browser-Verified** *(all 3 languages + live switching + reload persistence verified; final `mr` → `en` restore step interrupted by browser subagent quota limit; DEF-10+ remain open)*
+
+### Original Observation & Severity
+- **Severity:** Low
+- **Route:** `/dashboard`
+- **Defect:** In English, the Herd Status Grid legend rendered lowercase **`act now (0)`**, inconsistent with sibling sentence-case legend labels (`Task due`, `Fine`, `Inactive farm`).
+
+### Root Cause
+In `frontend/src/i18n/translations/en.ts:154`, the `dashboard.actNow` key was defined in lowercase as `"act now"`, while the other three legend keys rendered by `HerdStatusGrid` (`frontend/src/components/dashboard/herd-status-grid.tsx`) use sentence case (`taskDue: "Task due"`, `fine: "Fine"`, `inactiveFarm: "Inactive farm"`).
+
+### Files Modified
+- `frontend/src/i18n/translations/en.ts` (line 154: `actNow: "act now"` → `actNow: "Act now"`)
+
+Hindi (`hi.ts:154`: `"अभी कार्य करें"`) and Marathi (`mr.ts:154`: `"आता कृती करा"`) dictionary values, `HerdStatusGrid` component logic, status enums, and dynamic count calculations were untouched.
+
+### Browser Verification (`http://localhost:3000/dashboard`, `Nandini Farm`, desktop `1528px`)
+- **English (`en`) — Passed:**
+  - `document.documentElement.lang`: `"en"`, `localStorage["vatasara:language"]`: `"en"`
+  - Legend labels & counts: **`Act now (0)`**, **`Task due (0)`**, **`Fine (1)`**, **`Inactive farm (0)`** (sentence-case consistency confirmed; no lowercase `act now (0)`).
+  - Overflow: `scrollWidth: 1528 <= clientWidth: 1528` (`noOverflow: true`); every legend item `scrollWidth === clientWidth`.
+  - Screenshot: `C:\Users\Bhoomi Sengar\.gemini\antigravity\brain\4a38c69a-272a-4947-bb9d-49641a0aa56f\steps\30\media_0.png`
+- **Hindi (`hi`, live switch & reload persistence) — Passed:**
+  - Live switch via `LanguageSelector` updated immediately; after full reload, `lang: "hi"` and `localStorage["vatasara:language"]: "hi"` persisted.
+  - Legend labels & counts: **`अभी कार्य करें (0)`**, **`कार्य देय (0)`**, **`ठीक है (1)`**, **`निष्क्रिय फार्म (0)`** (counts identical).
+  - Overflow: `scrollWidth: 1528 <= clientWidth: 1528` (`noOverflow: true`); every legend item `scrollWidth === clientWidth`.
+  - Screenshot: `C:\Users\Bhoomi Sengar\.gemini\antigravity\brain\4a38c69a-272a-4947-bb9d-49641a0aa56f\steps\54\media_0.png`
+- **Marathi (`mr`, live switch & reload persistence) — Passed:**
+  - Live switch via `LanguageSelector` updated immediately; after full reload, `lang: "mr"` and `localStorage["vatasara:language"]: "mr"` persisted.
+  - Legend labels & counts: **`आता कृती करा (0)`**, **`कार्य देय (0)`**, **`ठीक आहे (1)`**, **`निष्क्रिय फार्म (0)`** (counts identical).
+  - Overflow: `scrollWidth: 1528 <= clientWidth: 1528` (`noOverflow: true`); every legend item `scrollWidth === clientWidth`.
+  - Screenshot: `C:\Users\Bhoomi Sengar\.gemini\antigravity\brain\4a38c69a-272a-4947-bb9d-49641a0aa56f\steps\78\media_0.png`
+- **Console / network note:** One pre-existing `404` resource error observed during initial cache-bypassing reload (likely `/favicon.ico`); no app errors occurred during switching or reloads.
+- **Session recording:** `C:\Users\Bhoomi Sengar\.gemini\antigravity\brain\4a38c69a-272a-4947-bb9d-49641a0aa56f\recording.mp4`
+- **Limitation:** The final `mr` → `en` restore click and final explicit console-check call did not run because the browser subagent hit `RESOURCE_EXHAUSTED (code 429)` right after taking the Marathi screenshot. Additionally, the current farm has `0` animals in `act_now`, `due`, and `inactive` states (`Fine (1)` only).
+
+### Automated Validation Results
+- `npx tsc --noEmit`: **Pass** (`TSC_EXIT:0`)
+- `npm run lint`: **Pass** (`LINT_EXIT:0`, zero warnings/errors)
+- `npm run build`: **Pass** (`BUILD_EXIT:0`, all 16 routes compiled cleanly)
+- `git diff --check`: **Pass** (verified in final Git check below)
