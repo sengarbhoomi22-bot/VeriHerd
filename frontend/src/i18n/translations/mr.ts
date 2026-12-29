@@ -274,6 +274,7 @@ export const mr: TranslationKeys = {
     bronzeCutoff: "ब्रॉन्झ कटऑफ",
     createDraft: "मसुदा तयार करा",
     createDraftRule: "मसुदा नियम तयार करा",
+    or: "किंवा",
     approve: "मंजूर करा",
     draft: "मसुदा",
     approved: "मंजूर",

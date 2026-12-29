@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { ShieldCheck, Calculator, ClipboardCheck, CheckCircle2, Plus } from "lucide-react";
 import { toast } from "sonner";
-import { formatDynamicStatusLabel, useTranslations } from "@/i18n";
+import { formatDynamicStatusLabel, formatRoleLabel, useTranslations } from "@/i18n";
 import { useAuth } from "@/contexts/auth-context";
 import { ApiError } from "@/lib/api-client";
 import { vatasaraApi } from "@/services/vatasara-api";
@@ -242,7 +242,10 @@ export default function WelfarePage() {
           </CardHeader>
           <CardContent className="space-y-3">
             {!canCalculate ? (
-              <PermissionNotice requiredRole="owner or veterinarian" currentRole={selectedFarmRole} />
+              <PermissionNotice
+                requiredRole={`${formatRoleLabel("owner", t)} ${t.welfare.or} ${formatRoleLabel("veterinarian", t)}`}
+                currentRole={selectedFarmRole}
+              />
             ) : approvedRules.length === 0 ? (
               <p className="text-xs text-muted-foreground">
                 {t.welfare.noApprovedRule}
@@ -345,7 +348,10 @@ export default function WelfarePage() {
                 </Button>
               </form>
             ) : (
-              <PermissionNotice requiredRole="inspector" currentRole={selectedFarmRole} />
+              <PermissionNotice
+                requiredRole={formatRoleLabel("inspector", t)}
+                currentRole={selectedFarmRole}
+              />
             )}
 
             {canViewChecks && (

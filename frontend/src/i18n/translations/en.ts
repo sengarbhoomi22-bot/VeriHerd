@@ -282,6 +282,7 @@ export const en: TranslationKeys = {
     bronzeCutoff: "Bronze Cutoff",
     createDraft: "Create Draft",
     createDraftRule: "Create Draft Rule",
+    or: "or",
     approve: "Approve",
     draft: "Draft",
     approved: "Approved",

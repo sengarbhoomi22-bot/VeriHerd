@@ -6,7 +6,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useTranslations } from "@/i18n";
+import { formatRoleLabel, useTranslations } from "@/i18n";
 
 export function LoadingState({ label }: { label?: string }) {
   const t = useTranslations();
@@ -110,8 +110,12 @@ export function PermissionNotice({
     <div className="flex items-center gap-2.5 rounded-sm border border-rule-strong bg-secondary px-3 py-2.5 text-xs text-ink">
       <Lock className="h-4 w-4 shrink-0 text-ink/80" aria-hidden="true" />
       <span>
-        {t.stateViews.restrictedAction} <strong className="font-bold">{requiredRole}</strong>
-        {currentRole ? ` (${t.stateViews.yourFarmRole} ${currentRole})` : ""}.
+        {t.stateViews.restrictedAction}{" "}
+        <strong className="font-bold">{formatRoleLabel(requiredRole, t)}</strong>
+        {currentRole
+          ? ` (${t.stateViews.yourFarmRole} ${formatRoleLabel(currentRole, t)})`
+          : ""}
+        .
       </span>
     </div>
   );

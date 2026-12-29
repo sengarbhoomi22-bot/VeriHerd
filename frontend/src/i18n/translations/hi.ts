@@ -274,6 +274,7 @@ export const hi: TranslationKeys = {
     bronzeCutoff: "ब्रॉन्ज कटऑफ",
     createDraft: "ड्राफ्ट बनाएं",
     createDraftRule: "ड्राफ्ट नियम बनाएं",
+    or: "या",
     approve: "स्वीकृत करें",
     draft: "ड्राफ्ट",
     approved: "स्वीकृत",

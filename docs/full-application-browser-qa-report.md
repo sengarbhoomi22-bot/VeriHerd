@@ -505,3 +505,51 @@ No backend code, database schema, API contracts, dictionary files, or dependenci
 - `npm run lint`: **Pass** (`LINT_EXIT:0`, zero warnings/errors)
 - `npm run build`: **Pass** (`BUILD_EXIT:0`, all 16 routes compiled after gracefully stopping `PID 40912`; `.next` cleared and `npm run dev` restarted afterwards)
 - `git diff --check`: **Pass** (verified in final Git check below)
+
+
+---
+
+## DEF-05 — Welfare Restricted-Action Role Localization
+
+**Date:** 2026-12-29
+**Branch:** `feature/multilingual-support`
+**Status:** **Fixed & Fully Browser-Verified** *(all other defects remain open; none marked fixed)*
+
+### Root Cause
+The shared `PermissionNotice` component (`frontend/src/components/shared/state-views.tsx`) rendered `requiredRole` and `currentRole` verbatim without passing them through the existing `formatRoleLabel()` helper from `frontend/src/i18n/dynamic-labels.ts`. In `frontend/src/app/welfare/page.tsx`, both `PermissionNotice` call sites also passed raw English strings (`"owner or veterinarian"` and `"inspector"`) alongside raw `selectedFarmRole`.
+
+### Affected Locations & Role Identifiers
+- `frontend/src/components/shared/state-views.tsx` — `PermissionNotice` (shared component)
+- `frontend/src/app/welfare/page.tsx`:
+  - Line 245 (Calculate Tier card): `requiredRole="owner or veterinarian"`, `currentRole={selectedFarmRole}`
+  - Line 348 (Inspector Field Checks card): `requiredRole="inspector"`, `currentRole={selectedFarmRole}`
+- Role identifiers handled via existing `formatRoleLabel(role, t)`: `owner`, `veterinarian`, `inspector`, plus all other 9 roles supported by `formatRoleLabel()` with safe verbatim fallback for unknown or already-localized strings (preserving compatibility with `settings/page.tsx`).
+
+### Files Modified
+- `frontend/src/components/shared/state-views.tsx` (imported `formatRoleLabel`; wrapped `requiredRole` and `currentRole` in `formatRoleLabel(..., t)`)
+- `frontend/src/app/welfare/page.tsx` (imported `formatRoleLabel`; localized both `PermissionNotice` call sites using `formatRoleLabel("owner", t) + " " + t.welfare.or + " " + formatRoleLabel("veterinarian", t)` and `formatRoleLabel("inspector", t)`)
+- `frontend/src/i18n/types.ts` (added `or: string;` under `welfare`)
+- `frontend/src/i18n/translations/en.ts` (added `or: "or",` under `welfare`)
+- `frontend/src/i18n/translations/hi.ts` (added `or: "या",` under `welfare`)
+- `frontend/src/i18n/translations/mr.ts` (added `or: "किंवा",` under `welfare`)
+
+No permission checks, authorization logic, backend code, database schema, API contracts, or unrelated components were modified.
+
+### Browser Verification (`http://localhost:3000/welfare`, `Nandini Farm`, role `owner`)
+- **English (`en`) — Passed:** **`Restricted action: requires Inspector (your farm role: Owner).`** (`lang="en"`, `localStorage["vatasara:language"]="en"`, `scrollWidth: 1528 / clientWidth: 1528`, zero overflow).
+  - Screenshot: `C:\Users\Bhoomi Sengar\.gemini\antigravity\brain\fd2d89a9-460e-4370-af60-31b68ac96b5d\steps\24\media_0.png`
+- **Hindi (`hi`, live switch & reload persistence) — Passed:** Live switch and full page reload both rendered **`प्रतिबंधित कार्रवाई: आवश्यक है निरीक्षक (आपकी फार्म भूमिका: स्वामी).`** (`lang="hi"`, `localStorage["vatasara:language"]="hi"`, raw `inspector`/`owner` absent from page body, zero overflow).
+  - Screenshot: `C:\Users\Bhoomi Sengar\.gemini\antigravity\brain\fd2d89a9-460e-4370-af60-31b68ac96b5d\steps\48\media_0.png`
+- **Marathi (`mr`, live switch & reload persistence) — Passed:** Live switch and full page reload both rendered **`प्रतिबंधित क्रिया: आवश्यक आहे निरीक्षक (तुमची फार्म भूमिका: मालक).`** (`lang="mr"`, `localStorage["vatasara:language"]="mr"`, raw `inspector`/`owner` absent from page body, zero overflow).
+  - Screenshot: `C:\Users\Bhoomi Sengar\.gemini\antigravity\brain\fd2d89a9-460e-4370-af60-31b68ac96b5d\steps\72\media_0.png`
+- **English (`en`) restoration — Passed:** Reverted to **`Restricted action: requires Inspector (your farm role: Owner).`**.
+- **Authorization regression — Passed:** Calculate Farm Welfare Tier form remained visible and intact for `owner` in all 3 languages (`formCount === 1`); Inspector Field Check form remained hidden from `owner` in all 3 languages.
+- **Unverified case / limitation:** The restricted Calculate Tier message (`Owner or Veterinarian`) could not be rendered live using the `owner` account because `owner` is authorized to calculate tiers; it is verified at code/type level and uses the exact same `formatRoleLabel()` helper and `t.welfare.or` key.
+- **Console errors:** `0` console errors (only browser extension warnings and pre-existing form-field label accessibility notices).
+- **Session recording:** `C:\Users\Bhoomi Sengar\.gemini\antigravity\brain\fd2d89a9-460e-4370-af60-31b68ac96b5d\recording.mp4`
+
+### Automated Validation Results
+- `npx tsc --noEmit`: **Pass** (`TSC_EXIT:0`)
+- `npm run lint`: **Pass** (`LINT_EXIT:0`, zero warnings/errors)
+- `npm run build`: **Pass** (`BUILD_EXIT:0`, all 16 routes compiled after gracefully stopping `PID 8732`; `.next` cleared and `npm run dev` restarted afterwards)
+- `git diff --check`: **Pass** (verified in final Git check below)

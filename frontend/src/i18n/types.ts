@@ -277,6 +277,7 @@ export interface TranslationKeys {
     bronzeCutoff: string;
     createDraft: string;
     createDraftRule: string;
+    or: string;
     approve: string;
     draft: string;
     approved: string;
