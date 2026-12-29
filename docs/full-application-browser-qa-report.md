@@ -466,3 +466,42 @@ No dictionary files, backend code, database schema, API logic, or dynamic tag va
 - `npm run lint`: **Pass** (`NPM_LINT_EXIT:0`, zero warnings/errors)
 - `npm run build`: **Pass** (`BUILD_EXIT:0`, all 16 routes compiled after gracefully stopping `PID 44364`; `.next` cleared and dev server restarted afterwards)
 - `git diff --check`: **Pass** (verified in final Git check below)
+
+
+---
+
+## DEF-04 — Animal DOB Date Localization
+
+**Date:** 2026-12-29
+**Branch:** `feature/multilingual-support`
+**Status:** **Fixed & Fully Browser-Verified** *(all other defects remain open; none marked fixed)*
+
+### Root Cause
+On `/animals/[id]`, `frontend/src/app/animals/[id]/page.tsx` called `formatShortDate(animal.dob)` without passing the active `locale` from `useLanguage()`, causing it to fall back to the default `"en-IN"` locale in Hindi and Marathi. Meanwhile, `frontend/src/app/animals/page.tsx` already passed `locale` to `formatShortDate(animal.dob, locale)`.
+
+### Files Modified
+- `frontend/src/app/animals/[id]/page.tsx` (imported `useLanguage` from `@/i18n`, destructured `const { locale } = useLanguage();`, and changed `formatShortDate(animal.dob)` → `formatShortDate(animal.dob, locale)`)
+
+No backend code, database schema, API contracts, dictionary files, or dependencies were modified.
+
+### Actual DOB Data Type & Timezone-Safety Approach
+- **API value verified (`GET /api/v1/animals/0da3fd63-ce59-4acb-89b8-5a6552693eea`):** `"dob": "2026-12-02"` (date-only `YYYY-MM-DD` string, `"dob_is_estimated": true`).
+- **Browser timezone:** `Asia/Calcutta`.
+- **Timezone safety:** Reused existing `formatShortDate(raw, locale)` in `frontend/src/lib/today-tasks.ts`, whose `parseDateValue()` matches `/^(\d{4})-(\d{2})-(\d{2})$/` and constructs `new Date(year, month - 1, day)` in local calendar time instead of parsing as UTC midnight. This preserves the exact calendar date (`2 Dec` / `2 दिस॰` / `२ डिसें`) with zero one-day shift across all three locales.
+
+### Browser Verification (`http://localhost:3000/animals/0da3fd63-ce59-4acb-89b8-5a6552693eea`, `Surbhi`, Tag `1234`)
+- **English (`en`, `en-IN`) — Passed:** Rendered `DATE OF BIRTH` / **`2 Dec(est.)`** (`lang="en"`, `localStorage["vatasara:language"]="en"`, `scrollWidth: 1536 / clientWidth: 1536`, DOB card `295 / 295`, zero overflow).
+  - Screenshot: `C:\Users\Bhoomi Sengar\.gemini\antigravity\brain\0fae24da-04f7-4504-9944-4dfc899cb46a\steps\16\media_0.png`
+- **Hindi (`hi`, `hi-IN`, live switch & reload persistence) — Passed:** Live switch `en` → `hi` (recheck on freshly loaded bundle) and reload persistence both rendered `जन्म तिथि` / **`2 दिस॰(अनु.)`** (`lang="hi"`, `localStorage["vatasara:language"]="hi"`, zero overflow). *(Note: The very first `en` → `hi` check before reloading the edited bundle briefly showed stale `2 Dec`; a transient backend timeout on the first reload resolved immediately on Retry; subsequent `en` → `hi` → `en` live switch updated immediately without reload.)*
+  - Screenshot: `C:\Users\Bhoomi Sengar\.gemini\antigravity\brain\0fae24da-04f7-4504-9944-4dfc899cb46a\steps\67\media_0.png`
+- **Marathi (`mr`, `mr-IN`, live switch & reload persistence) — Passed:** Live switch `hi` → `mr` and full page reload both rendered `जन्मतारीख` / **`२ डिसें(अंदा.)`** (`lang="mr"`, `localStorage["vatasara:language"]="mr"`, zero overflow).
+  - Screenshot: `C:\Users\Bhoomi Sengar\.gemini\antigravity\brain\0fae24da-04f7-4504-9944-4dfc899cb46a\steps\82\media_0.png`
+- **English (`en`) restoration — Passed:** Live switch back to English rendered `DATE OF BIRTH` / **`2 Dec(est.)`**.
+- **Console errors & layout:** `0` app errors on all successful loads (only browser extension warnings and CSP `eval` notice); zero horizontal overflow or clipping.
+- **Session recordings:** `recording.mp4`, `recording_2.mp4`, and `recording_3.mp4` under `C:\Users\Bhoomi Sengar\.gemini\antigravity\brain\0fae24da-04f7-4504-9944-4dfc899cb46a\`.
+
+### Automated Validation Results
+- `npx tsc --noEmit`: **Pass** (`TSC_EXIT:0`)
+- `npm run lint`: **Pass** (`LINT_EXIT:0`, zero warnings/errors)
+- `npm run build`: **Pass** (`BUILD_EXIT:0`, all 16 routes compiled after gracefully stopping `PID 40912`; `.next` cleared and `npm run dev` restarted afterwards)
+- `git diff --check`: **Pass** (verified in final Git check below)
