@@ -3,7 +3,12 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { ShieldCheck, Calculator, ClipboardCheck, CheckCircle2, Plus } from "lucide-react";
 import { toast } from "sonner";
-import { formatDynamicStatusLabel, useTranslations } from "@/i18n";
+import {
+  formatDynamicStatusLabel,
+  formatRoleLabel,
+  formatWelfarePrincipleLabel,
+  useTranslations,
+} from "@/i18n";
 import { useAuth } from "@/contexts/auth-context";
 import { ApiError } from "@/lib/api-client";
 import { vatasaraApi } from "@/services/vatasara-api";
@@ -242,7 +247,10 @@ export default function WelfarePage() {
           </CardHeader>
           <CardContent className="space-y-3">
             {!canCalculate ? (
-              <PermissionNotice requiredRole="owner or veterinarian" currentRole={selectedFarmRole} />
+              <PermissionNotice
+                requiredRole={`${formatRoleLabel("owner", t)} ${t.welfare.or} ${formatRoleLabel("veterinarian", t)}`}
+                currentRole={selectedFarmRole}
+              />
             ) : approvedRules.length === 0 ? (
               <p className="text-xs text-muted-foreground">
                 {t.welfare.noApprovedRule}
@@ -345,7 +353,10 @@ export default function WelfarePage() {
                 </Button>
               </form>
             ) : (
-              <PermissionNotice requiredRole="inspector" currentRole={selectedFarmRole} />
+              <PermissionNotice
+                requiredRole={formatRoleLabel("inspector", t)}
+                currentRole={selectedFarmRole}
+              />
             )}
 
             {canViewChecks && (
@@ -427,7 +438,10 @@ export default function WelfarePage() {
               <div>
                 <span className="font-medium">{r.version_code} — {r.name}</span>
                 <p className="text-[11px] text-muted-foreground">
-                  {t.welfare.active}: {r.active_principles.join(", ")} · {t.welfare.deferred}: {r.deferred_principles.join(", ")}
+                  {t.welfare.active}:{" "}
+                  {r.active_principles.map((p) => formatWelfarePrincipleLabel(p, t)).join(", ")} ·{" "}
+                  {t.welfare.deferred}:{" "}
+                  {r.deferred_principles.map((p) => formatWelfarePrincipleLabel(p, t)).join(", ")}
                 </p>
               </div>
               <div className="flex items-center gap-2">

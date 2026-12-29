@@ -419,3 +419,474 @@ No dictionary changes were required — all 12 roles already existed in `en.ts`,
 - `npm run lint`: **Pass** (`LINT_EXIT:0`, zero warnings/errors)
 - `npm run build`: **Pass** (`BUILD_EXIT:0`, all 16 routes compiled)
 - `git diff --check`: **Pass** (verified below)
+
+
+---
+
+## DEF-03 Fix Verification (Double Colon in Animal Tag Label)
+
+**Date:** 2026-12-29
+**Branch:** `feature/multilingual-support`
+**Status:** **Fixed & Fully Browser-Verified** *(all other defects remain open; none marked fixed)*
+
+### Original Defect
+On `/animals/[id]`, the animal identity metadata line displayed a double colon in all three languages:
+- English: `Tag:: 1234`
+- Hindi: `टैग:: 1234`
+- Marathi: `टॅग:: 1234`
+
+### Root Cause
+All three translation dictionaries already include the trailing colon in `animalDetail.tag` (`en.ts:1186` `"Tag:"`, `hi.ts:1171` `"टैग:"`, `mr.ts:1171` `"टॅग:"`), matching the existing `animalDetail` convention used by `reportedDate`, `idLabel`, and `userIdLabel`. In `frontend/src/app/animals/[id]/page.tsx:436`, the JSX appended a second colon: `{t.animalDetail.tag}:{" "}`.
+
+### Files Modified
+- `frontend/src/app/animals/[id]/page.tsx` (line 436)
+
+### Implementation Details
+Removed the duplicate hardcoded colon in JSX:
+- Before: `{t.animalDetail.tag}:{" "}`
+- After: `{t.animalDetail.tag}{" "}`
+
+No dictionary files, backend code, database schema, API logic, or dynamic tag values were modified.
+
+### Browser Verification (`http://localhost:3000/animals/0da3fd63-ce59-4acb-89b8-5a6552693eea`, `Surbhi`, Tag `1234`, `Nandini Farm`)
+- **English (`en`) — Passed:** Rendered `Cow · Gir · Female · Tag: 1234` (`lang="en"`, `localStorage["vatasara:language"]="en"`, `scrollWidth: 1536 / clientWidth: 1536`, zero overflow, zero clipped text).
+  - Screenshot: `C:\Users\Bhoomi Sengar\.gemini\antigravity\brain\20c4182b-02e2-4309-852f-604fda824745\steps\38\media_0.png`
+- **Hindi (`hi`, live switch & reload persistence) — Passed:** Live switch and full page reload both rendered `गाय · गिर · मादा · टैग: 1234` (`lang="hi"`, `localStorage["vatasara:language"]="hi"`, `scrollWidth: 1536 / clientWidth: 1536`, zero overflow, zero clipped text).
+  - Screenshot: `C:\Users\Bhoomi Sengar\.gemini\antigravity\brain\20c4182b-02e2-4309-852f-604fda824745\steps\66\media_0.png`
+- **Marathi (`mr`, live switch & reload persistence) — Passed:** Live switch and full page reload both rendered `गाय · गिर · मादा · टॅग: 1234` (`lang="mr"`, `localStorage["vatasara:language"]="mr"`, `scrollWidth: 1536 / clientWidth: 1536`, zero overflow, zero clipped text).
+  - Screenshot: `C:\Users\Bhoomi Sengar\.gemini\antigravity\brain\20c4182b-02e2-4309-852f-604fda824745\steps\94\media_0.png`
+- **English (`en`) restoration — Passed:** Restored via `LanguageSelector`; rendered `Cow · Gir · Female · Tag: 1234`.
+- **Console errors:** None (`0` errors).
+- **Session recording:** `C:\Users\Bhoomi Sengar\.gemini\antigravity\brain\20c4182b-02e2-4309-852f-604fda824745\recording.mp4`
+
+### Automated Validation Results
+- `npx tsc --noEmit`: **Pass** (`TSC_EXIT:0`)
+- `npx eslint .`: **Exit 1** (reported 1,132 problems — 256 errors, 876 warnings — exclusively inside generated `.next/` build artifacts and `next-env.d.ts`, which are not excluded in ESLint config)
+- `npx eslint src`: **Pass** (`ESLINT_SRC_EXIT:0`, zero errors/warnings)
+- `npm run lint`: **Pass** (`NPM_LINT_EXIT:0`, zero warnings/errors)
+- `npm run build`: **Pass** (`BUILD_EXIT:0`, all 16 routes compiled after gracefully stopping `PID 44364`; `.next` cleared and dev server restarted afterwards)
+- `git diff --check`: **Pass** (verified in final Git check below)
+
+
+---
+
+## DEF-04 — Animal DOB Date Localization
+
+**Date:** 2026-12-29
+**Branch:** `feature/multilingual-support`
+**Status:** **Fixed & Fully Browser-Verified** *(all other defects remain open; none marked fixed)*
+
+### Root Cause
+On `/animals/[id]`, `frontend/src/app/animals/[id]/page.tsx` called `formatShortDate(animal.dob)` without passing the active `locale` from `useLanguage()`, causing it to fall back to the default `"en-IN"` locale in Hindi and Marathi. Meanwhile, `frontend/src/app/animals/page.tsx` already passed `locale` to `formatShortDate(animal.dob, locale)`.
+
+### Files Modified
+- `frontend/src/app/animals/[id]/page.tsx` (imported `useLanguage` from `@/i18n`, destructured `const { locale } = useLanguage();`, and changed `formatShortDate(animal.dob)` → `formatShortDate(animal.dob, locale)`)
+
+No backend code, database schema, API contracts, dictionary files, or dependencies were modified.
+
+### Actual DOB Data Type & Timezone-Safety Approach
+- **API value verified (`GET /api/v1/animals/0da3fd63-ce59-4acb-89b8-5a6552693eea`):** `"dob": "2026-12-02"` (date-only `YYYY-MM-DD` string, `"dob_is_estimated": true`).
+- **Browser timezone:** `Asia/Calcutta`.
+- **Timezone safety:** Reused existing `formatShortDate(raw, locale)` in `frontend/src/lib/today-tasks.ts`, whose `parseDateValue()` matches `/^(\d{4})-(\d{2})-(\d{2})$/` and constructs `new Date(year, month - 1, day)` in local calendar time instead of parsing as UTC midnight. This preserves the exact calendar date (`2 Dec` / `2 दिस॰` / `२ डिसें`) with zero one-day shift across all three locales.
+
+### Browser Verification (`http://localhost:3000/animals/0da3fd63-ce59-4acb-89b8-5a6552693eea`, `Surbhi`, Tag `1234`)
+- **English (`en`, `en-IN`) — Passed:** Rendered `DATE OF BIRTH` / **`2 Dec(est.)`** (`lang="en"`, `localStorage["vatasara:language"]="en"`, `scrollWidth: 1536 / clientWidth: 1536`, DOB card `295 / 295`, zero overflow).
+  - Screenshot: `C:\Users\Bhoomi Sengar\.gemini\antigravity\brain\0fae24da-04f7-4504-9944-4dfc899cb46a\steps\16\media_0.png`
+- **Hindi (`hi`, `hi-IN`, live switch & reload persistence) — Passed:** Live switch `en` → `hi` (recheck on freshly loaded bundle) and reload persistence both rendered `जन्म तिथि` / **`2 दिस॰(अनु.)`** (`lang="hi"`, `localStorage["vatasara:language"]="hi"`, zero overflow). *(Note: The very first `en` → `hi` check before reloading the edited bundle briefly showed stale `2 Dec`; a transient backend timeout on the first reload resolved immediately on Retry; subsequent `en` → `hi` → `en` live switch updated immediately without reload.)*
+  - Screenshot: `C:\Users\Bhoomi Sengar\.gemini\antigravity\brain\0fae24da-04f7-4504-9944-4dfc899cb46a\steps\67\media_0.png`
+- **Marathi (`mr`, `mr-IN`, live switch & reload persistence) — Passed:** Live switch `hi` → `mr` and full page reload both rendered `जन्मतारीख` / **`२ डिसें(अंदा.)`** (`lang="mr"`, `localStorage["vatasara:language"]="mr"`, zero overflow).
+  - Screenshot: `C:\Users\Bhoomi Sengar\.gemini\antigravity\brain\0fae24da-04f7-4504-9944-4dfc899cb46a\steps\82\media_0.png`
+- **English (`en`) restoration — Passed:** Live switch back to English rendered `DATE OF BIRTH` / **`2 Dec(est.)`**.
+- **Console errors & layout:** `0` app errors on all successful loads (only browser extension warnings and CSP `eval` notice); zero horizontal overflow or clipping.
+- **Session recordings:** `recording.mp4`, `recording_2.mp4`, and `recording_3.mp4` under `C:\Users\Bhoomi Sengar\.gemini\antigravity\brain\0fae24da-04f7-4504-9944-4dfc899cb46a\`.
+
+### Automated Validation Results
+- `npx tsc --noEmit`: **Pass** (`TSC_EXIT:0`)
+- `npm run lint`: **Pass** (`LINT_EXIT:0`, zero warnings/errors)
+- `npm run build`: **Pass** (`BUILD_EXIT:0`, all 16 routes compiled after gracefully stopping `PID 40912`; `.next` cleared and `npm run dev` restarted afterwards)
+- `git diff --check`: **Pass** (verified in final Git check below)
+
+
+---
+
+## DEF-05 — Welfare Restricted-Action Role Localization
+
+**Date:** 2026-12-29
+**Branch:** `feature/multilingual-support`
+**Status:** **Fixed & Fully Browser-Verified** *(all other defects remain open; none marked fixed)*
+
+### Root Cause
+The shared `PermissionNotice` component (`frontend/src/components/shared/state-views.tsx`) rendered `requiredRole` and `currentRole` verbatim without passing them through the existing `formatRoleLabel()` helper from `frontend/src/i18n/dynamic-labels.ts`. In `frontend/src/app/welfare/page.tsx`, both `PermissionNotice` call sites also passed raw English strings (`"owner or veterinarian"` and `"inspector"`) alongside raw `selectedFarmRole`.
+
+### Affected Locations & Role Identifiers
+- `frontend/src/components/shared/state-views.tsx` — `PermissionNotice` (shared component)
+- `frontend/src/app/welfare/page.tsx`:
+  - Line 245 (Calculate Tier card): `requiredRole="owner or veterinarian"`, `currentRole={selectedFarmRole}`
+  - Line 348 (Inspector Field Checks card): `requiredRole="inspector"`, `currentRole={selectedFarmRole}`
+- Role identifiers handled via existing `formatRoleLabel(role, t)`: `owner`, `veterinarian`, `inspector`, plus all other 9 roles supported by `formatRoleLabel()` with safe verbatim fallback for unknown or already-localized strings (preserving compatibility with `settings/page.tsx`).
+
+### Files Modified
+- `frontend/src/components/shared/state-views.tsx` (imported `formatRoleLabel`; wrapped `requiredRole` and `currentRole` in `formatRoleLabel(..., t)`)
+- `frontend/src/app/welfare/page.tsx` (imported `formatRoleLabel`; localized both `PermissionNotice` call sites using `formatRoleLabel("owner", t) + " " + t.welfare.or + " " + formatRoleLabel("veterinarian", t)` and `formatRoleLabel("inspector", t)`)
+- `frontend/src/i18n/types.ts` (added `or: string;` under `welfare`)
+- `frontend/src/i18n/translations/en.ts` (added `or: "or",` under `welfare`)
+- `frontend/src/i18n/translations/hi.ts` (added `or: "या",` under `welfare`)
+- `frontend/src/i18n/translations/mr.ts` (added `or: "किंवा",` under `welfare`)
+
+No permission checks, authorization logic, backend code, database schema, API contracts, or unrelated components were modified.
+
+### Browser Verification (`http://localhost:3000/welfare`, `Nandini Farm`, role `owner`)
+- **English (`en`) — Passed:** **`Restricted action: requires Inspector (your farm role: Owner).`** (`lang="en"`, `localStorage["vatasara:language"]="en"`, `scrollWidth: 1528 / clientWidth: 1528`, zero overflow).
+  - Screenshot: `C:\Users\Bhoomi Sengar\.gemini\antigravity\brain\fd2d89a9-460e-4370-af60-31b68ac96b5d\steps\24\media_0.png`
+- **Hindi (`hi`, live switch & reload persistence) — Passed:** Live switch and full page reload both rendered **`प्रतिबंधित कार्रवाई: आवश्यक है निरीक्षक (आपकी फार्म भूमिका: स्वामी).`** (`lang="hi"`, `localStorage["vatasara:language"]="hi"`, raw `inspector`/`owner` absent from page body, zero overflow).
+  - Screenshot: `C:\Users\Bhoomi Sengar\.gemini\antigravity\brain\fd2d89a9-460e-4370-af60-31b68ac96b5d\steps\48\media_0.png`
+- **Marathi (`mr`, live switch & reload persistence) — Passed:** Live switch and full page reload both rendered **`प्रतिबंधित क्रिया: आवश्यक आहे निरीक्षक (तुमची फार्म भूमिका: मालक).`** (`lang="mr"`, `localStorage["vatasara:language"]="mr"`, raw `inspector`/`owner` absent from page body, zero overflow).
+  - Screenshot: `C:\Users\Bhoomi Sengar\.gemini\antigravity\brain\fd2d89a9-460e-4370-af60-31b68ac96b5d\steps\72\media_0.png`
+- **English (`en`) restoration — Passed:** Reverted to **`Restricted action: requires Inspector (your farm role: Owner).`**.
+- **Authorization regression — Passed:** Calculate Farm Welfare Tier form remained visible and intact for `owner` in all 3 languages (`formCount === 1`); Inspector Field Check form remained hidden from `owner` in all 3 languages.
+- **Unverified case / limitation:** The restricted Calculate Tier message (`Owner or Veterinarian`) could not be rendered live using the `owner` account because `owner` is authorized to calculate tiers; it is verified at code/type level and uses the exact same `formatRoleLabel()` helper and `t.welfare.or` key.
+- **Console errors:** `0` console errors (only browser extension warnings and pre-existing form-field label accessibility notices).
+- **Session recording:** `C:\Users\Bhoomi Sengar\.gemini\antigravity\brain\fd2d89a9-460e-4370-af60-31b68ac96b5d\recording.mp4`
+
+### Automated Validation Results
+- `npx tsc --noEmit`: **Pass** (`TSC_EXIT:0`)
+- `npm run lint`: **Pass** (`LINT_EXIT:0`, zero warnings/errors)
+- `npm run build`: **Pass** (`BUILD_EXIT:0`, all 16 routes compiled after gracefully stopping `PID 8732`; `.next` cleared and `npm run dev` restarted afterwards)
+- `git diff --check`: **Pass** (verified in final Git check below)
+
+
+---
+
+## DEF-06 — Welfare Indicator Localization
+
+**Date:** 2026-12-29
+**Branch:** `feature/multilingual-support`
+**Status:** **Fixed & Fully Browser-Verified** *(all other defects remain open; none marked fixed)*
+
+### Root Cause
+In `frontend/src/app/welfare/page.tsx` (Rule Versions card), the active and deferred principle arrays returned by the backend API (`r.active_principles` and `r.deferred_principles`) were joined and rendered directly as raw snake_case strings (`r.active_principles.join(", ")` and `r.deferred_principles.join(", ")`).
+
+### Affected Pages, Components & Raw Identifiers
+- **Page / Component:** `frontend/src/app/welfare/page.tsx` — **Welfare Rule Versions (Admin)** card.
+- **Data source:** `GET /api/v1/welfare-rule-versions?limit=20&offset=0` (database/API rule-version records: `SAHYADRI-RULE-V1`, `GODAVARI-RULE-V1`, `DEMO-RULE-V1`).
+- **Raw identifiers observed in API response:**
+  - `active_principles`: `["reproductive_health", "calf_care"]`
+  - `deferred_principles`: `["feeding", "housing"]`
+  - Also supported for type completeness from `WelfarePrincipleKey` (`frontend/src/types/index.ts`): `"housing_comfort"`.
+
+### Files Modified
+- `frontend/src/i18n/types.ts` (added `principleReproductiveHealth`, `principleFeeding`, `principleHousing`, `principleHousingComfort` under `welfare`)
+- `frontend/src/i18n/translations/en.ts` (added matching English labels under `welfare`)
+- `frontend/src/i18n/translations/hi.ts` (added matching Hindi labels under `welfare`)
+- `frontend/src/i18n/translations/mr.ts` (added matching Marathi labels under `welfare`)
+- `frontend/src/i18n/dynamic-labels.ts` (added `formatWelfarePrincipleLabel(principle, t)` with safe fallback `principle.replace(/_/g, " ")` for unknown identifiers)
+- `frontend/src/i18n/index.ts` (re-exported `formatWelfarePrincipleLabel`)
+- `frontend/src/app/welfare/page.tsx` (mapped `r.active_principles` and `r.deferred_principles` through `formatWelfarePrincipleLabel(p, t)`)
+
+### Translation Keys Reused & Added
+| Raw Identifier | Translation Key | English (`en`) | Hindi (`hi`) | Marathi (`mr`) |
+| --- | --- | --- | --- | --- |
+| `reproductive_health` | `t.welfare.principleReproductiveHealth` *(added)* | `Reproductive Health` | `प्रजनन स्वास्थ्य` | `प्रजनन आरोग्य` |
+| `calf_care` | `t.nav.calfCare` *(reused)* | `Calf Care` | `बछड़ा देखभाल` | `वासराची काळजी` |
+| `feeding` | `t.welfare.principleFeeding` *(added)* | `Feeding` | `आहार` | `आहार` |
+| `housing` | `t.welfare.principleHousing` *(added)* | `Housing` | `आवास` | `निवास` |
+| `housing_comfort` | `t.welfare.principleHousingComfort` *(added)* | `Housing Comfort` | `आवास सुविधा` | `निवास सुविधा` |
+| Unknown identifier | Safe fallback | `principle.replace(/_/g, " ")` | `principle.replace(/_/g, " ")` | `principle.replace(/_/g, " ")` |
+
+### Internal Identifier & Scoring Integrity
+- All underlying API responses (`active_principles`, `deferred_principles`), database fields, welfare rule-version payloads, scoring calculations, cutoffs, and authorization checks remain completely unchanged.
+- Localization is applied solely at presentation time via `formatWelfarePrincipleLabel(p, t)`.
+
+### Browser Verification (`http://localhost:3000/welfare`, `Nandini Farm`, role `owner`)
+- **API payload verification:** `GET http://127.0.0.1:8000/api/v1/welfare-rule-versions?limit=20&offset=0` (`200 OK`) confirmed all 3 rules (`SAHYADRI-RULE-V1`, `GODAVARI-RULE-V1`, `DEMO-RULE-V1`) still return raw `["reproductive_health", "calf_care"]` and `["feeding", "housing"]`.
+- **English (`en`) — Passed:** Rendered **`Active: Reproductive Health, Calf Care · Deferred: Feeding, Housing`** (`lang="en"`, `localStorage["vatasara:language"]="en"`, zero raw snake_case).
+  - Screenshot: `C:\Users\Bhoomi Sengar\.gemini\antigravity\brain\67fd92a5-0d9b-4af1-9503-7e8397e213a4\steps\31\media_0.png`
+- **Hindi (`hi`, live switch & reload persistence) — Passed:** Live switch and full page reload both rendered **`सक्रिय: प्रजनन स्वास्थ्य, बछड़ा देखभाल · स्थगित: आहार, आवास`** (`lang="hi"`, `localStorage["vatasara:language"]="hi"`, zero raw snake_case).
+  - Screenshot: `C:\Users\Bhoomi Sengar\.gemini\antigravity\brain\67fd92a5-0d9b-4af1-9503-7e8397e213a4\steps\53\media_0.png`
+- **Marathi (`mr`, live switch & reload persistence) — Passed:** Live switch and full page reload both rendered **`सक्रिय: प्रजनन आरोग्य, वासराची काळजी · स्थगित: आहार, निवास`** (`lang="mr"`, `localStorage["vatasara:language"]="mr"`, zero raw snake_case).
+  - Screenshot: `C:\Users\Bhoomi Sengar\.gemini\antigravity\brain\67fd92a5-0d9b-4af1-9503-7e8397e213a4\steps\75\media_0.png`
+- **Live switch restoration (`mr` → `en`) — Passed:** Reverted immediately to `Active: Reproductive Health, Calf Care · Deferred: Feeding, Housing`.
+- **Overflow & responsive layout — Passed:**
+  - Desktop `en`, `hi`, `mr`: `scrollWidth: 1528 <= clientWidth: 1528` (`overflow: false`).
+  - Mobile `390×844` (`mr`): `scrollWidth: 390 <= clientWidth: 390` (`overflow: false`).
+  - Mobile screenshot: `C:\Users\Bhoomi Sengar\.gemini\antigravity\brain\67fd92a5-0d9b-4af1-9503-7e8397e213a4\steps\82\media_0.png`
+- **Functional & DEF-05 regression — Passed:** Calculate Farm Welfare Tier form remained visible and intact; Inspector Field Checks card continued displaying the localized DEF-05 `PermissionNotice` across `en`/`hi`/`mr`.
+- **Console errors:** `0` app errors on current page (pre-existing browser extension warnings, CSP `eval` notice, and form-label accessibility notices observed separately).
+
+### Automated Validation Results
+- `npx tsc --noEmit`: **Pass** (`TSC_EXIT:0`)
+- `npm run lint`: **Pass** (`LINT_EXIT:0`, zero warnings/errors)
+- `npm run build`: **Pass** (`BUILD_EXIT:0`, all 16 routes compiled cleanly before starting fresh `npm run dev`)
+- `git diff --check`: **Pass** (verified in final Git check below)
+
+
+---
+
+## DEF-07 — Smart Shed Behaviour Label Localization
+
+**Date:** 2026-12-29
+**Branch:** `feature/multilingual-support`
+**Status:** **Fixed & Browser-Verified (scope alert banner)** *(completed-job Observed segments & Behaviour breakdown sections could not be live-tested due to zero completed video jobs for `Nandini Farm`; all other defects remain open)*
+
+### Original Defect & Severity
+- **Severity:** Low
+- **Defect:** On `/smart-shed`, raw uppercase animal behaviour enum identifiers (`STANDING`, `LYING`, `WALKING`, `INACTIVE`, `UNKNOWN`, `FEEDING`, `DRINKING`) were rendered directly in the UI in Hindi and Marathi instead of localized, human-readable labels.
+
+### Root Cause
+In `frontend/src/app/smart-shed/page.tsx`, the 7 behaviour enum values defined in `frontend/src/types/api.ts` were rendered directly without a presentation-layer localization formatter:
+1. Scope alert banner (lines 486–491): all 7 enum names hardcoded in uppercase inside `<code>` tags.
+2. Observed segments list (line 971): raw `{seg.behavior}`.
+3. Behaviour breakdown bars (line 1008): raw `{label}` from `SUPPORTED_BEHAVIORS`.
+4. Unavailable behaviour badges (line 1024): raw `{label}` from `UNAVAILABLE_BEHAVIORS`.
+
+### Complete Behaviour Enum List & Translations
+| Raw Enum | Translation Key (`smartShed.*`) | English (`en`) | Hindi (`hi`) | Marathi (`mr`) |
+| --- | --- | --- | --- | --- |
+| `STANDING` | `behaviorStanding` *(added)* | `Standing` | `खड़ा होना` | `उभे राहणे` |
+| `LYING` | `behaviorLying` *(added)* | `Lying` | `लेटना` | `पडून राहणे` |
+| `WALKING` | `behaviorWalking` *(added)* | `Walking` | `चलना` | `चालणे` |
+| `INACTIVE` | `behaviorInactive` *(added)* | `Inactive` | `निष्क्रिय` | `निष्क्रिय` |
+| `UNKNOWN` | `behaviorUnknown` *(added)* | `Unknown` | `अज्ञात` | `अज्ञात` |
+| `FEEDING` | `behaviorFeeding` *(added)* | `Feeding` | `चारा खाना` | `चारा खाणे` |
+| `DRINKING` | `behaviorDrinking` *(added)* | `Drinking` | `पानी पीना` | `पाणी पिणे` |
+| Unknown enum | Safe fallback | Title-cased words (`replace(/_/g, " ")`) | Title-cased words | Title-cased words |
+
+### Files Modified
+- `frontend/src/i18n/types.ts` (added 7 `behavior*` keys under `smartShed`)
+- `frontend/src/i18n/translations/en.ts` (added English labels)
+- `frontend/src/i18n/translations/hi.ts` (added Hindi labels)
+- `frontend/src/i18n/translations/mr.ts` (added Marathi labels)
+- `frontend/src/i18n/dynamic-labels.ts` (added `formatBehaviorLabel(behavior, t)` with safe fallback)
+- `frontend/src/i18n/index.ts` (re-exported `formatBehaviorLabel`)
+- `frontend/src/app/smart-shed/page.tsx` (imported `formatBehaviorLabel` and applied it at all 4 rendering locations)
+
+Internal API/database enum values, detection logic, classification pipeline, and scoring rules remain completely untouched.
+
+### Browser Verification (`http://localhost:3000/smart-shed`, `Nandini Farm`, role `OWNER`)
+- **English (`en`) — Passed:** Scope alert rendered `Supported states: Standing, Lying, Walking, Inactive, and Unknown. Feeding and Drinking remain UNAVAILABLE without a validated classifier.` (`lang="en"`, `localStorage["vatasara:language"]="en"`, 0 raw uppercase enums).
+  - Screenshot: `C:\Users\Bhoomi Sengar\.gemini\antigravity\brain\63f5db06-4feb-485a-9150-aa9ceae90ea1\steps\18\media_0.png`
+- **Hindi (`hi`, live switch & reload persistence) — Passed:** Live switch and full page reload both rendered `समर्थित स्थितियाँ: खड़ा होना, लेटना, चलना, निष्क्रिय, और अज्ञात. चारा खाना और पानी पीना मान्य क्लासिफायर के बिना अनुपलब्ध रहती हैं।` (`lang="hi"`, `localStorage["vatasara:language"]="hi"`, 0 raw uppercase enums).
+  - Screenshot: `C:\Users\Bhoomi Sengar\.gemini\antigravity\brain\63f5db06-4feb-485a-9150-aa9ceae90ea1\steps\42\media_0.png`
+- **Marathi (`mr`, live switch & reload persistence) — Passed:** Live switch and full page reload both rendered `समर्थित स्थिती: उभे राहणे, पडून राहणे, चालणे, निष्क्रिय, आणि अज्ञात. चारा खाणे आणि पाणी पिणे मान्य क्लासिफायरशिवाय अनुपलब्ध राहतात।` (`lang="mr"`, `localStorage["vatasara:language"]="mr"`, 0 raw uppercase enums).
+  - Screenshot: `C:\Users\Bhoomi Sengar\.gemini\antigravity\brain\63f5db06-4feb-485a-9150-aa9ceae90ea1\steps\66\media_0.png`
+- **Live switch restoration (`mr` → `en`) — Passed:** Reverted immediately to English labels.
+- **Responsive layout — Passed:** Desktop `1536 <= 1536` (`en`, `hi`, `mr`) and Mobile `390×844` (`390 <= 390`, zero overflow).
+  - Mobile screenshot: `C:\Users\Bhoomi Sengar\.gemini\antigravity\brain\63f5db06-4feb-485a-9150-aa9ceae90ea1\steps\87\media_0.png`
+- **Console & network — Passed:** `0` app JS errors, `0` API 4xx/5xx responses (`GET /api/v1/auth/me` → `200`, `GET /api/v1/smart-shed/analytics/welfare?...` → `200`; pre-existing extension warnings, CSP `eval` notice, and form-label issue noted separately).
+- **Session recording:** `C:\Users\Bhoomi Sengar\.gemini\antigravity\brain\63f5db06-4feb-485a-9150-aa9ceae90ea1\recording.mp4`
+- **Limitation:** `Nandini Farm` currently has `0` completed video jobs (`VIDEOS: 0`, `TEMP TRACKS: 0`), so the **Observed segments** and **Behaviour breakdown** sections could not be live-tested; both use the exact same `formatBehaviorLabel()` helper.
+
+### Automated Validation Results
+- `npx tsc --noEmit`: **Pass** (`TSC_EXIT:0`)
+- `npm run lint`: **Pass** (`LINT_EXIT:0`, zero warnings/errors)
+- `npm run build`: **Pass** (`BUILD_EXIT:0`, all 16 routes compiled cleanly after gracefully stopping `PID 38156`; `.next` cleared and `npm run dev` restarted afterwards)
+- `git diff --check`: **Pass** (verified in final Git check below)
+
+
+---
+
+## DEF-08 — Sidebar Accessibility Labels
+
+**Date:** 2026-12-29
+**Branch:** `feature/multilingual-support`
+**Status:** **Fixed & Fully Browser-Verified** *(all other defects remain open; none marked fixed)*
+
+### Defect Description & Severity
+- **Severity:** Medium
+- **Affected area:** Global application shell — desktop sidebar (`frontend/src/components/layout/sidebar.tsx`), collapsed state.
+- **Defect:** When the desktop sidebar is collapsed (`collapsed && !isMobile`), visible text labels are hidden and icons carry `aria-hidden="true"`, leaving all 12 interactive sidebar links/buttons without accessible names. Additionally, the collapsed Settings link and Sign out button lacked tooltips.
+
+### Root Cause
+In `frontend/src/components/layout/sidebar.tsx`, conditional rendering unmounted the text `<span>` inside each navigation link/button when `collapsed && !isMobile` without providing an `aria-label` fallback, and the footer links/buttons lacked `Tooltip` wrappers.
+
+### Files Modified
+- `frontend/src/components/layout/sidebar.tsx` (+60/−32 lines)
+
+No dictionary changes, routing changes, permission changes, or visual redesigns were made. All labels reuse existing `t.brand.name`, `t.nav.*`, and `t.auth.signOut` keys.
+
+### Implementation Details
+- Added `aria-label={collapsed && !isMobile ? label : undefined}` to all 12 interactive elements in the desktop sidebar (brand link, 4 Daily Ops links, 5 Operations links, Settings link, and Sign out button).
+- When expanded (desktop or mobile), `aria-label` is omitted so visible text provides the accessible name cleanly without duplicate announcements.
+- Wrapped the collapsed desktop Settings link and Sign out button in the same `Tooltip` component pattern used by the main navigation groups.
+
+### Navigation Entries Covered & Verified `aria-label` Values (Collapsed Desktop `<aside>`, 12/12)
+| # | Element | Route | English (`en`) | Hindi (`hi`) | Marathi (`mr`) |
+| --- | --- | --- | --- | --- | --- |
+| 0 | `<a>` | `/dashboard` | `Vatasara` | `वातसारा` | `वातसारा` |
+| 1 | `<a>` | `/dashboard` | `Today` | `आज` | `आज` |
+| 2 | `<a>` | `/welfare` | `Welfare` | `कल्याण` | `कल्याण` |
+| 3 | `<a>` | `/reproductive-care` | `Breeding` | `प्रजनन` | `प्रजनन` |
+| 4 | `<a>` | `/calfcare` | `Calf Care` | `बछड़ा देखभाल` | `वासराची काळजी` |
+| 5 | `<a>` | `/animals` | `Animals` | `पशु` | `जनावरे` |
+| 6 | `<a>` | `/recovery` | `Recovery` | `स्वास्थ्य लाभ` | `आरोग्य लाभ` |
+| 7 | `<a>` | `/smart-shed` | `Smart Shed` | `स्मार्ट शेड` | `स्मार्ट शेड` |
+| 8 | `<a>` | `/traceability` | `Traceability` | `ट्रेसेबिलिटी` | `ट्रेसेबिलिटी` |
+| 9 | `<a>` | `/reports` | `Reports` | `रिपोर्ट` | `अहवाल` |
+| 10 | `<a>` | `/settings` | `Settings` | `सेटिंग` | `सेटिंग्ज` |
+| 11 | `<button>` | — | `Sign out` | `साइन आउट करें` | `साइन आउट करा` |
+
+### Browser Verification (`http://localhost:3000/dashboard`, desktop `1536×720`)
+- **English (`en`) — Passed:** All 12 collapsed links/buttons exposed meaningful English `aria-label`s (`0` missing/empty). Expanded sidebar rendered visible text with `aria-label: null` (no duplicates).
+  - Screenshot: `C:\Users\Bhoomi Sengar\.gemini\antigravity\brain\46ac8f53-a3b7-45c4-be28-fdf6767165d2\steps\24\media_0.png`
+- **Hindi (`hi`, live switch & reload persistence) — Passed:** Live switch updated all 12 `aria-label`s immediately; full page reload persisted `lang="hi"` and `localStorage["vatasara:language"]="hi"`, with all 12 Hindi `aria-label`s intact after collapsing.
+  - Screenshot: `C:\Users\Bhoomi Sengar\.gemini\antigravity\brain\46ac8f53-a3b7-45c4-be28-fdf6767165d2\steps\90\media_0.png`
+- **Marathi (`mr`, live switch & reload persistence) — Passed:** Live switch updated all 12 `aria-label`s immediately; full page reload persisted `lang="mr"` and `localStorage["vatasara:language"]="mr"`, with all 12 Marathi `aria-label`s intact after collapsing.
+  - Screenshot: `C:\Users\Bhoomi Sengar\.gemini\antigravity\brain\46ac8f53-a3b7-45c4-be28-fdf6767165d2\steps\117\media_0.png`
+- **Keyboard accessibility — Passed:** Tab moved cleanly across collapsed links (`Vatasara` → `Today` → `Welfare`) with visible `:focus-visible` double-ring indicator and exited `<aside>` cleanly from `Sign out` to the header toggle button (no trap).
+- **Navigation regression — Passed:** Clicking collapsed `/animals` link (`aria-label="जनावरे"`) navigated to `/animals` and set `aria-current="page"`.
+- **Console errors:** `0` app errors (only benign browser extension warnings).
+- **Session recording:** `C:\Users\Bhoomi Sengar\.gemini\antigravity\brain\46ac8f53-a3b7-45c4-be28-fdf6767165d2\recording.mp4`
+- **Known limitation:** The desktop sidebar collapse state itself resets to expanded (`aria-expanded="true"`) on full page reload (in-memory React state, outside DEF-08 scope).
+
+### Automated Validation Results
+- `npx tsc --noEmit`: **Pass** (`TSC_EXIT:0`)
+- `npm run lint`: **Pass** (`LINT_EXIT:0`, zero warnings/errors)
+- `npm run build`: **Pass** (`BUILD_EXIT:0`, all 16 routes compiled cleanly after gracefully stopping `PID 5468`; `.next` cleared and `npm run dev` restarted afterwards)
+- `git diff --check`: **Pass** (verified in final Git check below)
+
+
+---
+
+## DEF-09 — Dashboard Legend Label Capitalization
+
+**Date:** 2026-12-29
+**Branch:** `feature/multilingual-support`
+**Status:** **Fixed & Browser-Verified** *(all 3 languages + live switching + reload persistence verified; final `mr` → `en` restore step interrupted by browser subagent quota limit; DEF-10+ remain open)*
+
+### Original Observation & Severity
+- **Severity:** Low
+- **Route:** `/dashboard`
+- **Defect:** In English, the Herd Status Grid legend rendered lowercase **`act now (0)`**, inconsistent with sibling sentence-case legend labels (`Task due`, `Fine`, `Inactive farm`).
+
+### Root Cause
+In `frontend/src/i18n/translations/en.ts:154`, the `dashboard.actNow` key was defined in lowercase as `"act now"`, while the other three legend keys rendered by `HerdStatusGrid` (`frontend/src/components/dashboard/herd-status-grid.tsx`) use sentence case (`taskDue: "Task due"`, `fine: "Fine"`, `inactiveFarm: "Inactive farm"`).
+
+### Files Modified
+- `frontend/src/i18n/translations/en.ts` (line 154: `actNow: "act now"` → `actNow: "Act now"`)
+
+Hindi (`hi.ts:154`: `"अभी कार्य करें"`) and Marathi (`mr.ts:154`: `"आता कृती करा"`) dictionary values, `HerdStatusGrid` component logic, status enums, and dynamic count calculations were untouched.
+
+### Browser Verification (`http://localhost:3000/dashboard`, `Nandini Farm`, desktop `1528px`)
+- **English (`en`) — Passed:**
+  - `document.documentElement.lang`: `"en"`, `localStorage["vatasara:language"]`: `"en"`
+  - Legend labels & counts: **`Act now (0)`**, **`Task due (0)`**, **`Fine (1)`**, **`Inactive farm (0)`** (sentence-case consistency confirmed; no lowercase `act now (0)`).
+  - Overflow: `scrollWidth: 1528 <= clientWidth: 1528` (`noOverflow: true`); every legend item `scrollWidth === clientWidth`.
+  - Screenshot: `C:\Users\Bhoomi Sengar\.gemini\antigravity\brain\4a38c69a-272a-4947-bb9d-49641a0aa56f\steps\30\media_0.png`
+- **Hindi (`hi`, live switch & reload persistence) — Passed:**
+  - Live switch via `LanguageSelector` updated immediately; after full reload, `lang: "hi"` and `localStorage["vatasara:language"]: "hi"` persisted.
+  - Legend labels & counts: **`अभी कार्य करें (0)`**, **`कार्य देय (0)`**, **`ठीक है (1)`**, **`निष्क्रिय फार्म (0)`** (counts identical).
+  - Overflow: `scrollWidth: 1528 <= clientWidth: 1528` (`noOverflow: true`); every legend item `scrollWidth === clientWidth`.
+  - Screenshot: `C:\Users\Bhoomi Sengar\.gemini\antigravity\brain\4a38c69a-272a-4947-bb9d-49641a0aa56f\steps\54\media_0.png`
+- **Marathi (`mr`, live switch & reload persistence) — Passed:**
+  - Live switch via `LanguageSelector` updated immediately; after full reload, `lang: "mr"` and `localStorage["vatasara:language"]: "mr"` persisted.
+  - Legend labels & counts: **`आता कृती करा (0)`**, **`कार्य देय (0)`**, **`ठीक आहे (1)`**, **`निष्क्रिय फार्म (0)`** (counts identical).
+  - Overflow: `scrollWidth: 1528 <= clientWidth: 1528` (`noOverflow: true`); every legend item `scrollWidth === clientWidth`.
+  - Screenshot: `C:\Users\Bhoomi Sengar\.gemini\antigravity\brain\4a38c69a-272a-4947-bb9d-49641a0aa56f\steps\78\media_0.png`
+- **Console / network note:** One pre-existing `404` resource error observed during initial cache-bypassing reload (likely `/favicon.ico`); no app errors occurred during switching or reloads.
+- **Session recording:** `C:\Users\Bhoomi Sengar\.gemini\antigravity\brain\4a38c69a-272a-4947-bb9d-49641a0aa56f\recording.mp4`
+- **Limitation:** The final `mr` → `en` restore click and final explicit console-check call did not run because the browser subagent hit `RESOURCE_EXHAUSTED (code 429)` right after taking the Marathi screenshot. Additionally, the current farm has `0` animals in `act_now`, `due`, and `inactive` states (`Fine (1)` only).
+
+### Automated Validation Results
+- `npx tsc --noEmit`: **Pass** (`TSC_EXIT:0`)
+- `npm run lint`: **Pass** (`LINT_EXIT:0`, zero warnings/errors)
+- `npm run build`: **Pass** (`BUILD_EXIT:0`, all 16 routes compiled cleanly)
+- `git diff --check`: **Pass** (verified in final Git check below)
+
+
+---
+
+## DEF-10 — Hindi and Marathi Wording and Digit Consistency
+
+**Date:** 2026-12-29
+**Branch:** `feature/multilingual-support`
+**Status:** **Implemented & Build-Validated (Live Browser QA Deferred)** *(DEF-11+ remain open)*
+
+### Original Defect Description & Severity
+- **Severity:** Low
+- **Routes:** `/animals`, `/settings`, `/recovery`
+- **Languages:** Hindi (`hi`), Marathi (`mr`)
+- **Defect:** Minor wording and digit consistency polish needed across `/animals`, `/settings`, and `/recovery`.
+
+### Confirmed Defects Discovered & Root Causes
+1. **`/animals` page description word order (`hi`, `mr`)**
+   - **Component:** `frontend/src/app/animals/page.tsx:262`
+   - **Root cause:** JSX concatenated `` `${t.animals.pageDescription} ${selectedFarmMembership.farm_name}.` ``, forcing English word order onto Hindi and Marathi.
+   - **Before → After:**
+     - `en`: `Registered cattle and buffalo for Nandini Farm.` → `Registered cattle and buffalo for Nandini Farm.` *(unchanged via `{farm}` placeholder)*
+     - `hi`: `पंजीकृत गाय और भैंस के लिए Nandini Farm.` → `Nandini Farm के लिए पंजीकृत गाय और भैंस।`
+     - `mr`: `नोंदणीकृत गाई आणि म्हैस यासाठी Nandini Farm.` → `Nandini Farm साठी नोंदणीकृत गाई आणि म्हशी।` (also corrected plural `म्हशी` in `pageDescriptionFallback`)
+2. **`/settings` Hindi label consistency (`सेटिंग` vs `सेटिंग्स`)**
+   - **File:** `frontend/src/i18n/translations/hi.ts`
+   - **Root cause:** `routeMeta.settings` and dashboard/state-view instructions already used plural **`सेटिंग्स`**, while `nav.settings`, `auth.settings`, `settings.saveFarmSettingsButton`, and `settings.failedToLoadSettings` used singular **`सेटिंग`**. (Marathi consistently uses `सेटिंग्ज` everywhere.)
+   - **Before → After (`hi.ts`):**
+     - `nav.settings`: `सेटिंग` → `सेटिंग्स`
+     - `auth.settings`: `फार्म और खाता सेटिंग` → `फार्म और खाता सेटिंग्स`
+     - `settings.saveFarmSettingsButton`: `फार्म सेटिंग सहेजें` → `फार्म सेटिंग्स सहेजें`
+     - `settings.failedToLoadSettings`: `फार्म सेटिंग लोड करने में विफल।` → `फार्म सेटिंग्स लोड करने में विफल।`
+3. **`/recovery` Hindi label consistency (`स्वास्थ्य लाभ` vs `रिकवरी`)**
+   - **File:** `frontend/src/i18n/translations/hi.ts`
+   - **Root cause:** Sidebar (`nav.recovery`), breadcrumb (`routeMeta.recoveryCrumb`), route title (`routeMeta.recoveryTitle`), and `recovery.title` all used **`स्वास्थ्य लाभ`**, while the page heading and primary tabs/headings (`recovery.pageTitle`, `recovery.farmRecoveryCases`, `recovery.recoveryCases`, `recovery.noCasesRecorded`) used **`रिकवरी`**. (Marathi already uses `आरोग्य लाभ` consistently across all of these.)
+   - **Before → After (`hi.ts`):**
+     - `recovery.pageTitle`: `रिकवरी` → `स्वास्थ्य लाभ`
+     - `recovery.farmRecoveryCases`: `फार्म रिकवरी मामले` → `फार्म स्वास्थ्य लाभ मामले`
+     - `recovery.recoveryCases`: `रिकवरी मामले` → `स्वास्थ्य लाभ मामले`
+     - `recovery.noCasesRecorded`: `कोई रिकवरी मामले रिकॉर्ड नहीं किए गए।` → `कोई स्वास्थ्य लाभ मामला रिकॉर्ड नहीं किया गया।`
+
+### Digit Consistency Decision
+- Marathi (`mr-IN`) displays Devanagari digits for locale-formatted dates via `Intl.DateTimeFormat("mr-IN")` (e.g., `२ डिसें`), while animal counts, tags, IDs, and numeric badges display Western Arabic digits (`1`, `0`, `1234`).
+- This is standard browser `Intl` behavior for `mr-IN` vs technical/identifier numerals. No forced Devanagari conversion was applied to IDs, tags, or numeric counts so readability and technical accuracy remain intact.
+
+### Files Modified
+- `frontend/src/app/animals/page.tsx` (+4/−1 lines)
+- `frontend/src/i18n/translations/en.ts` (+1/−1 line)
+- `frontend/src/i18n/translations/hi.ts` (+9/−9 lines)
+- `frontend/src/i18n/translations/mr.ts` (+2/−2 lines)
+
+### Browser QA Status (Honest Reporting)
+- **Not executed in this turn** due to the browser subagent individual quota limit (`RESOURCE_EXHAUSTED`, HTTP `429`) encountered during DEF-09 and the stopped dev server.
+- No unperformed browser checks are claimed as passed. All 3 routes (`/animals`, `/settings`, `/recovery`) are ready for manual visual verification in `en`, `hi`, and `mr` once `npm run dev` is restarted.
+
+### Automated Validation Results
+- `npx tsc --noEmit`: **Pass** (`TSC_EXIT:0`)
+- `npm run lint`: **Pass** (`LINT_EXIT:0`, zero warnings/errors)
+- `npm run build`: **Pass** (`BUILD_EXIT:0`, all 16 routes compiled cleanly)
+- `git diff --check`: **Pass** (verified in final Git check below)
+
+
+---
+
+## DEF-11 — Marathi Dialog Close Button Accessible Label
+
+**Date:** 2026-12-29
+**Branch:** `feature/multilingual-support`
+**Status:** **Implemented & Build-Validated (Live Browser QA Not Executed)** *(final original defect from the 11-item QA register)*
+
+### Original Defect
+In the authenticated browser QA pass, the icon-only close button on dialogs (`/animals`, `/animals/[id]`) retained the hardcoded English accessible label **`"Close dialog"`** when the application language was Marathi.
+
+### Root Cause
+In the shared Radix dialog primitive `frontend/src/components/ui/dialog.tsx:44`, `<DialogPrimitive.Close>` hardcoded `aria-label="Close dialog"` instead of reading a localized string from `useTranslations()`. A full search of `frontend/src/components/ui/` confirmed this is the **sole** UI primitive with that hardcoded accessible label; all dialogs across the app share `DialogContent`.
+
+### Files Modified
+- `frontend/src/i18n/types.ts` (added `closeDialog: string;` under `common`)
+- `frontend/src/i18n/translations/en.ts` (added `closeDialog: "Close dialog",`)
+- `frontend/src/i18n/translations/hi.ts` (added `closeDialog: "डायलॉग बंद करें",`)
+- `frontend/src/i18n/translations/mr.ts` (added `closeDialog: "संवाद बंद करा",`)
+- `frontend/src/components/ui/dialog.tsx` (imported `useTranslations` from `@/i18n`, read `const t = useTranslations();` inside `DialogContent`, and replaced `aria-label="Close dialog"` with `aria-label={t.common.closeDialog}`)
+
+### Translation Values
+| Key | English (`en`) | Hindi (`hi`) | Marathi (`mr`) |
+| --- | --- | --- | --- |
+| `common.closeDialog` | `Close dialog` | `डायलॉग बंद करें` | `संवाद बंद करा` |
+
+Visual appearance, close icon (`<X />`), button size/position, Escape-key handling, focus management, and keyboard behavior are completely unchanged.
+
+### Browser QA Status (Honest Reporting)
+- **Not executed in this turn** due to the browser subagent individual quota limit (`RESOURCE_EXHAUSTED`, HTTP `429`) encountered during DEF-09 and the stopped dev server.
+- No unperformed browser checks (live `en`/`hi`/`mr` dialog close-button inspection, live switching, reload persistence, keyboard Tab/Enter/Escape, responsive 1536px/390px) are claimed as passed.
+
+### Automated Validation Results
+- `npx tsc --noEmit`: **Pass** (`TSC_EXIT:0`)
+- `npm run lint`: **Pass** (`LINT_EXIT:0`, zero warnings/errors)
+- `npm run build`: **Pass** (`BUILD_EXIT:0`, all 16 routes compiled cleanly)
+- `git diff --check`: **Pass** (verified in final Git check below)

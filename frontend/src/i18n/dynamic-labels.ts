@@ -274,3 +274,51 @@ export function formatDynamicStatusLabel(
       return value.replace(/_/g, " ");
   }
 }
+
+export function formatWelfarePrincipleLabel(
+  principle: string | null | undefined,
+  t: TranslationKeys
+): string {
+  if (!principle) return "";
+  switch (principle.trim().toLowerCase()) {
+    case "reproductive_health":
+      return t.welfare.principleReproductiveHealth;
+    case "calf_care":
+      return t.nav.calfCare;
+    case "feeding":
+      return t.welfare.principleFeeding;
+    case "housing":
+      return t.welfare.principleHousing;
+    case "housing_comfort":
+      return t.welfare.principleHousingComfort;
+    default:
+      return principle.replace(/_/g, " ");
+  }
+}
+
+export function formatBehaviorLabel(
+  behavior: string | null | undefined,
+  t: TranslationKeys
+): string {
+  if (!behavior) return "";
+  switch (behavior.trim().toUpperCase()) {
+    case "STANDING":
+      return t.smartShed.behaviorStanding;
+    case "LYING":
+      return t.smartShed.behaviorLying;
+    case "WALKING":
+      return t.smartShed.behaviorWalking;
+    case "INACTIVE":
+      return t.smartShed.behaviorInactive;
+    case "UNKNOWN":
+      return t.smartShed.behaviorUnknown;
+    case "FEEDING":
+      return t.smartShed.behaviorFeeding;
+    case "DRINKING":
+      return t.smartShed.behaviorDrinking;
+    default: {
+      const normalized = behavior.trim().replace(/_/g, " ").toLowerCase();
+      return normalized.charAt(0).toUpperCase() + normalized.slice(1);
+    }
+  }
+}

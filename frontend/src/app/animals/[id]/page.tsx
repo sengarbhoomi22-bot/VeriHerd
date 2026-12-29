@@ -21,6 +21,7 @@ import {
   formatDynamicStatusLabel,
   formatSexLabel,
   formatSpeciesLabel,
+  useLanguage,
   useTranslations,
 } from "@/i18n";
 import { useAuth } from "@/contexts/auth-context";
@@ -96,6 +97,7 @@ export default function AnimalDetailPage() {
   const animalId = params.id;
   const { selectedFarmId, selectedFarmRole } = useAuth();
   const t = useTranslations();
+  const { locale } = useLanguage();
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<
@@ -433,7 +435,7 @@ export default function AnimalDetailPage() {
               </div>
               <p className="text-xs sm:text-sm text-muted-foreground">
                 <strong className="text-ink">{formatSpeciesLabel(animal.species, t)}</strong> ·{" "}
-                {animal.breed ? formatBreedLabel(animal.breed, t) : t.animalDetail.breedNotRecorded} · {formatSexLabel(animal.sex, t)} · {t.animalDetail.tag}:{" "}
+                {animal.breed ? formatBreedLabel(animal.breed, t) : t.animalDetail.breedNotRecorded} · {formatSexLabel(animal.sex, t)} · {t.animalDetail.tag}{" "}
                 <span className="font-mono text-ink">
                   {animal.pashu_aadhaar_tag || t.animalDetail.notRecorded}
                 </span>
@@ -496,7 +498,7 @@ export default function AnimalDetailPage() {
               {t.animalDetail.dateOfBirth}
             </p>
             <p className="mt-1 font-display text-lg font-bold text-ink tabular-nums">
-              {animal.dob ? formatShortDate(animal.dob) : t.animalDetail.notRecorded}
+              {animal.dob ? formatShortDate(animal.dob, locale) : t.animalDetail.notRecorded}
               {animal.dob && animal.dob_is_estimated ? (
                 <span className="ml-1 font-sans text-[11px] font-medium text-muted-foreground">
                   ({t.animals.estimated})

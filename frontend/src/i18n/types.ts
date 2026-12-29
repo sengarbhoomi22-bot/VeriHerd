@@ -22,6 +22,7 @@ export interface TranslationKeys {
     edit: string;
     view: string;
     close: string;
+    closeDialog: string;
     back: string;
     next: string;
     submit: string;
@@ -277,6 +278,11 @@ export interface TranslationKeys {
     bronzeCutoff: string;
     createDraft: string;
     createDraftRule: string;
+    or: string;
+    principleReproductiveHealth: string;
+    principleFeeding: string;
+    principleHousing: string;
+    principleHousingComfort: string;
     approve: string;
     draft: string;
     approved: string;
@@ -601,6 +607,13 @@ export interface TranslationKeys {
     supportedStates: string;
     unavailableStates: string;
     unavailableClassifier: string;
+    behaviorStanding: string;
+    behaviorLying: string;
+    behaviorWalking: string;
+    behaviorInactive: string;
+    behaviorUnknown: string;
+    behaviorFeeding: string;
+    behaviorDrinking: string;
     disabledTitle: string;
     uploadRecordedVideo: string;
     videoFileLabel: string;
