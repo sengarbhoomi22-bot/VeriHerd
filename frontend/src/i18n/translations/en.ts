@@ -459,7 +459,7 @@ export const en: TranslationKeys = {
   animals: {
     // Page header
     pageTitle: "Animals",
-    pageDescription: "Registered cattle and buffalo for",
+    pageDescription: "Registered cattle and buffalo for {farm}.",
     pageDescriptionFallback: "Registered cattle and buffalo scoped to your selected farm.",
     totalBadge: "total",
     registerAnimal: "Register animal",

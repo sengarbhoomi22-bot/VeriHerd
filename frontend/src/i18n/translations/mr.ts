@@ -451,8 +451,8 @@ export const mr: TranslationKeys = {
   animals: {
     // Page header
     pageTitle: "जनावरे",
-    pageDescription: "नोंदणीकृत गाई आणि म्हैस यासाठी",
-    pageDescriptionFallback: "तुमच्या निवडलेल्या शेतासाठी नोंदणीकृत गाई आणि म्हैस।",
+    pageDescription: "{farm} साठी नोंदणीकृत गाई आणि म्हशी।",
+    pageDescriptionFallback: "तुमच्या निवडलेल्या शेतासाठी नोंदणीकृत गाई आणि म्हशी।",
     totalBadge: "एकूण",
     registerAnimal: "जनावर नोंदणी करा",
     

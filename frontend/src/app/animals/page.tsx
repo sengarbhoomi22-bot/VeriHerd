@@ -259,7 +259,10 @@ export default function AnimalsPage() {
         title={t.animals.pageTitle}
         description={
           selectedFarmMembership
-            ? `${t.animals.pageDescription} ${selectedFarmMembership.farm_name}.`
+            ? t.animals.pageDescription.replace(
+                "{farm}",
+                selectedFarmMembership.farm_name
+              )
             : t.animals.pageDescriptionFallback
         }
         badge={

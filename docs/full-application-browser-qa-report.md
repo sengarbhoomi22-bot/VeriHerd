@@ -791,3 +791,63 @@ Hindi (`hi.ts:154`: `"अभी कार्य करें"`) and Marathi (`mr
 - `npm run lint`: **Pass** (`LINT_EXIT:0`, zero warnings/errors)
 - `npm run build`: **Pass** (`BUILD_EXIT:0`, all 16 routes compiled cleanly)
 - `git diff --check`: **Pass** (verified in final Git check below)
+
+
+---
+
+## DEF-10 — Hindi and Marathi Wording and Digit Consistency
+
+**Date:** 2026-12-29
+**Branch:** `feature/multilingual-support`
+**Status:** **Implemented & Build-Validated (Live Browser QA Deferred)** *(DEF-11+ remain open)*
+
+### Original Defect Description & Severity
+- **Severity:** Low
+- **Routes:** `/animals`, `/settings`, `/recovery`
+- **Languages:** Hindi (`hi`), Marathi (`mr`)
+- **Defect:** Minor wording and digit consistency polish needed across `/animals`, `/settings`, and `/recovery`.
+
+### Confirmed Defects Discovered & Root Causes
+1. **`/animals` page description word order (`hi`, `mr`)**
+   - **Component:** `frontend/src/app/animals/page.tsx:262`
+   - **Root cause:** JSX concatenated `` `${t.animals.pageDescription} ${selectedFarmMembership.farm_name}.` ``, forcing English word order onto Hindi and Marathi.
+   - **Before → After:**
+     - `en`: `Registered cattle and buffalo for Nandini Farm.` → `Registered cattle and buffalo for Nandini Farm.` *(unchanged via `{farm}` placeholder)*
+     - `hi`: `पंजीकृत गाय और भैंस के लिए Nandini Farm.` → `Nandini Farm के लिए पंजीकृत गाय और भैंस।`
+     - `mr`: `नोंदणीकृत गाई आणि म्हैस यासाठी Nandini Farm.` → `Nandini Farm साठी नोंदणीकृत गाई आणि म्हशी।` (also corrected plural `म्हशी` in `pageDescriptionFallback`)
+2. **`/settings` Hindi label consistency (`सेटिंग` vs `सेटिंग्स`)**
+   - **File:** `frontend/src/i18n/translations/hi.ts`
+   - **Root cause:** `routeMeta.settings` and dashboard/state-view instructions already used plural **`सेटिंग्स`**, while `nav.settings`, `auth.settings`, `settings.saveFarmSettingsButton`, and `settings.failedToLoadSettings` used singular **`सेटिंग`**. (Marathi consistently uses `सेटिंग्ज` everywhere.)
+   - **Before → After (`hi.ts`):**
+     - `nav.settings`: `सेटिंग` → `सेटिंग्स`
+     - `auth.settings`: `फार्म और खाता सेटिंग` → `फार्म और खाता सेटिंग्स`
+     - `settings.saveFarmSettingsButton`: `फार्म सेटिंग सहेजें` → `फार्म सेटिंग्स सहेजें`
+     - `settings.failedToLoadSettings`: `फार्म सेटिंग लोड करने में विफल।` → `फार्म सेटिंग्स लोड करने में विफल।`
+3. **`/recovery` Hindi label consistency (`स्वास्थ्य लाभ` vs `रिकवरी`)**
+   - **File:** `frontend/src/i18n/translations/hi.ts`
+   - **Root cause:** Sidebar (`nav.recovery`), breadcrumb (`routeMeta.recoveryCrumb`), route title (`routeMeta.recoveryTitle`), and `recovery.title` all used **`स्वास्थ्य लाभ`**, while the page heading and primary tabs/headings (`recovery.pageTitle`, `recovery.farmRecoveryCases`, `recovery.recoveryCases`, `recovery.noCasesRecorded`) used **`रिकवरी`**. (Marathi already uses `आरोग्य लाभ` consistently across all of these.)
+   - **Before → After (`hi.ts`):**
+     - `recovery.pageTitle`: `रिकवरी` → `स्वास्थ्य लाभ`
+     - `recovery.farmRecoveryCases`: `फार्म रिकवरी मामले` → `फार्म स्वास्थ्य लाभ मामले`
+     - `recovery.recoveryCases`: `रिकवरी मामले` → `स्वास्थ्य लाभ मामले`
+     - `recovery.noCasesRecorded`: `कोई रिकवरी मामले रिकॉर्ड नहीं किए गए।` → `कोई स्वास्थ्य लाभ मामला रिकॉर्ड नहीं किया गया।`
+
+### Digit Consistency Decision
+- Marathi (`mr-IN`) displays Devanagari digits for locale-formatted dates via `Intl.DateTimeFormat("mr-IN")` (e.g., `२ डिसें`), while animal counts, tags, IDs, and numeric badges display Western Arabic digits (`1`, `0`, `1234`).
+- This is standard browser `Intl` behavior for `mr-IN` vs technical/identifier numerals. No forced Devanagari conversion was applied to IDs, tags, or numeric counts so readability and technical accuracy remain intact.
+
+### Files Modified
+- `frontend/src/app/animals/page.tsx` (+4/−1 lines)
+- `frontend/src/i18n/translations/en.ts` (+1/−1 line)
+- `frontend/src/i18n/translations/hi.ts` (+9/−9 lines)
+- `frontend/src/i18n/translations/mr.ts` (+2/−2 lines)
+
+### Browser QA Status (Honest Reporting)
+- **Not executed in this turn** due to the browser subagent individual quota limit (`RESOURCE_EXHAUSTED`, HTTP `429`) encountered during DEF-09 and the stopped dev server.
+- No unperformed browser checks are claimed as passed. All 3 routes (`/animals`, `/settings`, `/recovery`) are ready for manual visual verification in `en`, `hi`, and `mr` once `npm run dev` is restarted.
+
+### Automated Validation Results
+- `npx tsc --noEmit`: **Pass** (`TSC_EXIT:0`)
+- `npm run lint`: **Pass** (`LINT_EXIT:0`, zero warnings/errors)
+- `npm run build`: **Pass** (`BUILD_EXIT:0`, all 16 routes compiled cleanly)
+- `git diff --check`: **Pass** (verified in final Git check below)
