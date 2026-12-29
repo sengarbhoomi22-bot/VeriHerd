@@ -681,3 +681,65 @@ Internal API/database enum values, detection logic, classification pipeline, and
 - `npm run lint`: **Pass** (`LINT_EXIT:0`, zero warnings/errors)
 - `npm run build`: **Pass** (`BUILD_EXIT:0`, all 16 routes compiled cleanly after gracefully stopping `PID 38156`; `.next` cleared and `npm run dev` restarted afterwards)
 - `git diff --check`: **Pass** (verified in final Git check below)
+
+
+---
+
+## DEF-08 — Sidebar Accessibility Labels
+
+**Date:** 2026-12-29
+**Branch:** `feature/multilingual-support`
+**Status:** **Fixed & Fully Browser-Verified** *(all other defects remain open; none marked fixed)*
+
+### Defect Description & Severity
+- **Severity:** Medium
+- **Affected area:** Global application shell — desktop sidebar (`frontend/src/components/layout/sidebar.tsx`), collapsed state.
+- **Defect:** When the desktop sidebar is collapsed (`collapsed && !isMobile`), visible text labels are hidden and icons carry `aria-hidden="true"`, leaving all 12 interactive sidebar links/buttons without accessible names. Additionally, the collapsed Settings link and Sign out button lacked tooltips.
+
+### Root Cause
+In `frontend/src/components/layout/sidebar.tsx`, conditional rendering unmounted the text `<span>` inside each navigation link/button when `collapsed && !isMobile` without providing an `aria-label` fallback, and the footer links/buttons lacked `Tooltip` wrappers.
+
+### Files Modified
+- `frontend/src/components/layout/sidebar.tsx` (+60/−32 lines)
+
+No dictionary changes, routing changes, permission changes, or visual redesigns were made. All labels reuse existing `t.brand.name`, `t.nav.*`, and `t.auth.signOut` keys.
+
+### Implementation Details
+- Added `aria-label={collapsed && !isMobile ? label : undefined}` to all 12 interactive elements in the desktop sidebar (brand link, 4 Daily Ops links, 5 Operations links, Settings link, and Sign out button).
+- When expanded (desktop or mobile), `aria-label` is omitted so visible text provides the accessible name cleanly without duplicate announcements.
+- Wrapped the collapsed desktop Settings link and Sign out button in the same `Tooltip` component pattern used by the main navigation groups.
+
+### Navigation Entries Covered & Verified `aria-label` Values (Collapsed Desktop `<aside>`, 12/12)
+| # | Element | Route | English (`en`) | Hindi (`hi`) | Marathi (`mr`) |
+| --- | --- | --- | --- | --- | --- |
+| 0 | `<a>` | `/dashboard` | `Vatasara` | `वातसारा` | `वातसारा` |
+| 1 | `<a>` | `/dashboard` | `Today` | `आज` | `आज` |
+| 2 | `<a>` | `/welfare` | `Welfare` | `कल्याण` | `कल्याण` |
+| 3 | `<a>` | `/reproductive-care` | `Breeding` | `प्रजनन` | `प्रजनन` |
+| 4 | `<a>` | `/calfcare` | `Calf Care` | `बछड़ा देखभाल` | `वासराची काळजी` |
+| 5 | `<a>` | `/animals` | `Animals` | `पशु` | `जनावरे` |
+| 6 | `<a>` | `/recovery` | `Recovery` | `स्वास्थ्य लाभ` | `आरोग्य लाभ` |
+| 7 | `<a>` | `/smart-shed` | `Smart Shed` | `स्मार्ट शेड` | `स्मार्ट शेड` |
+| 8 | `<a>` | `/traceability` | `Traceability` | `ट्रेसेबिलिटी` | `ट्रेसेबिलिटी` |
+| 9 | `<a>` | `/reports` | `Reports` | `रिपोर्ट` | `अहवाल` |
+| 10 | `<a>` | `/settings` | `Settings` | `सेटिंग` | `सेटिंग्ज` |
+| 11 | `<button>` | — | `Sign out` | `साइन आउट करें` | `साइन आउट करा` |
+
+### Browser Verification (`http://localhost:3000/dashboard`, desktop `1536×720`)
+- **English (`en`) — Passed:** All 12 collapsed links/buttons exposed meaningful English `aria-label`s (`0` missing/empty). Expanded sidebar rendered visible text with `aria-label: null` (no duplicates).
+  - Screenshot: `C:\Users\Bhoomi Sengar\.gemini\antigravity\brain\46ac8f53-a3b7-45c4-be28-fdf6767165d2\steps\24\media_0.png`
+- **Hindi (`hi`, live switch & reload persistence) — Passed:** Live switch updated all 12 `aria-label`s immediately; full page reload persisted `lang="hi"` and `localStorage["vatasara:language"]="hi"`, with all 12 Hindi `aria-label`s intact after collapsing.
+  - Screenshot: `C:\Users\Bhoomi Sengar\.gemini\antigravity\brain\46ac8f53-a3b7-45c4-be28-fdf6767165d2\steps\90\media_0.png`
+- **Marathi (`mr`, live switch & reload persistence) — Passed:** Live switch updated all 12 `aria-label`s immediately; full page reload persisted `lang="mr"` and `localStorage["vatasara:language"]="mr"`, with all 12 Marathi `aria-label`s intact after collapsing.
+  - Screenshot: `C:\Users\Bhoomi Sengar\.gemini\antigravity\brain\46ac8f53-a3b7-45c4-be28-fdf6767165d2\steps\117\media_0.png`
+- **Keyboard accessibility — Passed:** Tab moved cleanly across collapsed links (`Vatasara` → `Today` → `Welfare`) with visible `:focus-visible` double-ring indicator and exited `<aside>` cleanly from `Sign out` to the header toggle button (no trap).
+- **Navigation regression — Passed:** Clicking collapsed `/animals` link (`aria-label="जनावरे"`) navigated to `/animals` and set `aria-current="page"`.
+- **Console errors:** `0` app errors (only benign browser extension warnings).
+- **Session recording:** `C:\Users\Bhoomi Sengar\.gemini\antigravity\brain\46ac8f53-a3b7-45c4-be28-fdf6767165d2\recording.mp4`
+- **Known limitation:** The desktop sidebar collapse state itself resets to expanded (`aria-expanded="true"`) on full page reload (in-memory React state, outside DEF-08 scope).
+
+### Automated Validation Results
+- `npx tsc --noEmit`: **Pass** (`TSC_EXIT:0`)
+- `npm run lint`: **Pass** (`LINT_EXIT:0`, zero warnings/errors)
+- `npm run build`: **Pass** (`BUILD_EXIT:0`, all 16 routes compiled cleanly after gracefully stopping `PID 5468`; `.next` cleared and `npm run dev` restarted afterwards)
+- `git diff --check`: **Pass** (verified in final Git check below)

@@ -89,6 +89,7 @@ export function Sidebar({
       <Link
         href="/dashboard"
         onClick={isMobile ? onCloseMobile : undefined}
+        aria-label={collapsed && !isMobile ? t.brand.name : undefined}
         className="flex items-center gap-2.5 min-w-0 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-gold"
       >
         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-sm border-2 border-accent-gold bg-deep-green">
@@ -151,6 +152,7 @@ export function Sidebar({
             key={item.href}
             href={item.href}
             onClick={isMobile ? onCloseMobile : undefined}
+            aria-label={collapsed && !isMobile ? label : undefined}
             aria-current={active ? "page" : undefined}
             className={cn(
               "group flex min-h-[44px] items-center gap-3 rounded-sm px-3 py-2 text-[14px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1 focus-visible:ring-offset-sidebar",
@@ -207,40 +209,66 @@ export function Sidebar({
 
   const renderFooter = (isMobile = false) => {
     const settingsActive = pathname === "/settings";
+    const isCollapsedDesktop = collapsed && !isMobile;
+
+    const settingsLink = (
+      <Link
+        href="/settings"
+        onClick={isMobile ? onCloseMobile : undefined}
+        aria-label={isCollapsedDesktop ? t.nav.settings : undefined}
+        aria-current={settingsActive ? "page" : undefined}
+        className={cn(
+          "flex min-h-[42px] items-center gap-3 rounded-sm px-3 py-2 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink",
+          settingsActive
+            ? "border-2 border-ink bg-accent-gold font-bold text-ink"
+            : "border-2 border-transparent font-semibold text-ink hover:border-ink/25 hover:bg-[#C3D6B4]",
+          isCollapsedDesktop && "justify-center px-2"
+        )}
+      >
+        <Settings className="h-4 w-4 shrink-0 text-header" aria-hidden="true" />
+        {!isCollapsedDesktop && <span>{t.nav.settings}</span>}
+      </Link>
+    );
+
+    const signOutButton = (
+      <button
+        type="button"
+        aria-label={isCollapsedDesktop ? t.auth.signOut : undefined}
+        onClick={() => {
+          if (isMobile) onCloseMobile();
+          signOut();
+        }}
+        className={cn(
+          "flex min-h-[42px] w-full items-center gap-3 rounded-sm border-2 border-transparent px-3 py-2 text-[13px] font-semibold text-ink transition-colors hover:border-ink/25 hover:bg-[#C3D6B4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink cursor-pointer",
+          isCollapsedDesktop && "justify-center px-2"
+        )}
+      >
+        <LogOut className="h-4 w-4 shrink-0 text-urgent" aria-hidden="true" />
+        {!isCollapsedDesktop && (
+          <span className="truncate">{t.auth.signOut}</span>
+        )}
+      </button>
+    );
+
     return (
       <div className="shrink-0 border-t-2 border-sidebar-border bg-[#D1E0C6] p-2.5 space-y-1">
-        <Link
-          href="/settings"
-          onClick={isMobile ? onCloseMobile : undefined}
-          aria-current={settingsActive ? "page" : undefined}
-          className={cn(
-            "flex min-h-[42px] items-center gap-3 rounded-sm px-3 py-2 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink",
-            settingsActive
-              ? "border-2 border-ink bg-accent-gold font-bold text-ink"
-              : "border-2 border-transparent font-semibold text-ink hover:border-ink/25 hover:bg-[#C3D6B4]",
-            collapsed && !isMobile && "justify-center px-2"
-          )}
-        >
-          <Settings className="h-4 w-4 shrink-0 text-header" aria-hidden="true" />
-          {(!collapsed || isMobile) && <span>{t.nav.settings}</span>}
-        </Link>
+        {isCollapsedDesktop ? (
+          <Tooltip delayDuration={150}>
+            <TooltipTrigger asChild>{settingsLink}</TooltipTrigger>
+            <TooltipContent side="right">{t.nav.settings}</TooltipContent>
+          </Tooltip>
+        ) : (
+          settingsLink
+        )}
 
-        <button
-          type="button"
-          onClick={() => {
-            if (isMobile) onCloseMobile();
-            signOut();
-          }}
-          className={cn(
-            "flex min-h-[42px] w-full items-center gap-3 rounded-sm border-2 border-transparent px-3 py-2 text-[13px] font-semibold text-ink transition-colors hover:border-ink/25 hover:bg-[#C3D6B4] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink cursor-pointer",
-            collapsed && !isMobile && "justify-center px-2"
-          )}
-        >
-          <LogOut className="h-4 w-4 shrink-0 text-urgent" aria-hidden="true" />
-          {(!collapsed || isMobile) && (
-            <span className="truncate">{t.auth.signOut}</span>
-          )}
-        </button>
+        {isCollapsedDesktop ? (
+          <Tooltip delayDuration={150}>
+            <TooltipTrigger asChild>{signOutButton}</TooltipTrigger>
+            <TooltipContent side="right">{t.auth.signOut}</TooltipContent>
+          </Tooltip>
+        ) : (
+          signOutButton
+        )}
       </div>
     );
   };
