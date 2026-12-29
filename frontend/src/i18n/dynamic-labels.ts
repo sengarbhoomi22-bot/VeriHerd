@@ -274,3 +274,24 @@ export function formatDynamicStatusLabel(
       return value.replace(/_/g, " ");
   }
 }
+
+export function formatWelfarePrincipleLabel(
+  principle: string | null | undefined,
+  t: TranslationKeys
+): string {
+  if (!principle) return "";
+  switch (principle.trim().toLowerCase()) {
+    case "reproductive_health":
+      return t.welfare.principleReproductiveHealth;
+    case "calf_care":
+      return t.nav.calfCare;
+    case "feeding":
+      return t.welfare.principleFeeding;
+    case "housing":
+      return t.welfare.principleHousing;
+    case "housing_comfort":
+      return t.welfare.principleHousingComfort;
+    default:
+      return principle.replace(/_/g, " ");
+  }
+}

@@ -553,3 +553,68 @@ No permission checks, authorization logic, backend code, database schema, API co
 - `npm run lint`: **Pass** (`LINT_EXIT:0`, zero warnings/errors)
 - `npm run build`: **Pass** (`BUILD_EXIT:0`, all 16 routes compiled after gracefully stopping `PID 8732`; `.next` cleared and `npm run dev` restarted afterwards)
 - `git diff --check`: **Pass** (verified in final Git check below)
+
+
+---
+
+## DEF-06 — Welfare Indicator Localization
+
+**Date:** 2026-12-29
+**Branch:** `feature/multilingual-support`
+**Status:** **Fixed & Fully Browser-Verified** *(all other defects remain open; none marked fixed)*
+
+### Root Cause
+In `frontend/src/app/welfare/page.tsx` (Rule Versions card), the active and deferred principle arrays returned by the backend API (`r.active_principles` and `r.deferred_principles`) were joined and rendered directly as raw snake_case strings (`r.active_principles.join(", ")` and `r.deferred_principles.join(", ")`).
+
+### Affected Pages, Components & Raw Identifiers
+- **Page / Component:** `frontend/src/app/welfare/page.tsx` — **Welfare Rule Versions (Admin)** card.
+- **Data source:** `GET /api/v1/welfare-rule-versions?limit=20&offset=0` (database/API rule-version records: `SAHYADRI-RULE-V1`, `GODAVARI-RULE-V1`, `DEMO-RULE-V1`).
+- **Raw identifiers observed in API response:**
+  - `active_principles`: `["reproductive_health", "calf_care"]`
+  - `deferred_principles`: `["feeding", "housing"]`
+  - Also supported for type completeness from `WelfarePrincipleKey` (`frontend/src/types/index.ts`): `"housing_comfort"`.
+
+### Files Modified
+- `frontend/src/i18n/types.ts` (added `principleReproductiveHealth`, `principleFeeding`, `principleHousing`, `principleHousingComfort` under `welfare`)
+- `frontend/src/i18n/translations/en.ts` (added matching English labels under `welfare`)
+- `frontend/src/i18n/translations/hi.ts` (added matching Hindi labels under `welfare`)
+- `frontend/src/i18n/translations/mr.ts` (added matching Marathi labels under `welfare`)
+- `frontend/src/i18n/dynamic-labels.ts` (added `formatWelfarePrincipleLabel(principle, t)` with safe fallback `principle.replace(/_/g, " ")` for unknown identifiers)
+- `frontend/src/i18n/index.ts` (re-exported `formatWelfarePrincipleLabel`)
+- `frontend/src/app/welfare/page.tsx` (mapped `r.active_principles` and `r.deferred_principles` through `formatWelfarePrincipleLabel(p, t)`)
+
+### Translation Keys Reused & Added
+| Raw Identifier | Translation Key | English (`en`) | Hindi (`hi`) | Marathi (`mr`) |
+| --- | --- | --- | --- | --- |
+| `reproductive_health` | `t.welfare.principleReproductiveHealth` *(added)* | `Reproductive Health` | `प्रजनन स्वास्थ्य` | `प्रजनन आरोग्य` |
+| `calf_care` | `t.nav.calfCare` *(reused)* | `Calf Care` | `बछड़ा देखभाल` | `वासराची काळजी` |
+| `feeding` | `t.welfare.principleFeeding` *(added)* | `Feeding` | `आहार` | `आहार` |
+| `housing` | `t.welfare.principleHousing` *(added)* | `Housing` | `आवास` | `निवास` |
+| `housing_comfort` | `t.welfare.principleHousingComfort` *(added)* | `Housing Comfort` | `आवास सुविधा` | `निवास सुविधा` |
+| Unknown identifier | Safe fallback | `principle.replace(/_/g, " ")` | `principle.replace(/_/g, " ")` | `principle.replace(/_/g, " ")` |
+
+### Internal Identifier & Scoring Integrity
+- All underlying API responses (`active_principles`, `deferred_principles`), database fields, welfare rule-version payloads, scoring calculations, cutoffs, and authorization checks remain completely unchanged.
+- Localization is applied solely at presentation time via `formatWelfarePrincipleLabel(p, t)`.
+
+### Browser Verification (`http://localhost:3000/welfare`, `Nandini Farm`, role `owner`)
+- **API payload verification:** `GET http://127.0.0.1:8000/api/v1/welfare-rule-versions?limit=20&offset=0` (`200 OK`) confirmed all 3 rules (`SAHYADRI-RULE-V1`, `GODAVARI-RULE-V1`, `DEMO-RULE-V1`) still return raw `["reproductive_health", "calf_care"]` and `["feeding", "housing"]`.
+- **English (`en`) — Passed:** Rendered **`Active: Reproductive Health, Calf Care · Deferred: Feeding, Housing`** (`lang="en"`, `localStorage["vatasara:language"]="en"`, zero raw snake_case).
+  - Screenshot: `C:\Users\Bhoomi Sengar\.gemini\antigravity\brain\67fd92a5-0d9b-4af1-9503-7e8397e213a4\steps\31\media_0.png`
+- **Hindi (`hi`, live switch & reload persistence) — Passed:** Live switch and full page reload both rendered **`सक्रिय: प्रजनन स्वास्थ्य, बछड़ा देखभाल · स्थगित: आहार, आवास`** (`lang="hi"`, `localStorage["vatasara:language"]="hi"`, zero raw snake_case).
+  - Screenshot: `C:\Users\Bhoomi Sengar\.gemini\antigravity\brain\67fd92a5-0d9b-4af1-9503-7e8397e213a4\steps\53\media_0.png`
+- **Marathi (`mr`, live switch & reload persistence) — Passed:** Live switch and full page reload both rendered **`सक्रिय: प्रजनन आरोग्य, वासराची काळजी · स्थगित: आहार, निवास`** (`lang="mr"`, `localStorage["vatasara:language"]="mr"`, zero raw snake_case).
+  - Screenshot: `C:\Users\Bhoomi Sengar\.gemini\antigravity\brain\67fd92a5-0d9b-4af1-9503-7e8397e213a4\steps\75\media_0.png`
+- **Live switch restoration (`mr` → `en`) — Passed:** Reverted immediately to `Active: Reproductive Health, Calf Care · Deferred: Feeding, Housing`.
+- **Overflow & responsive layout — Passed:**
+  - Desktop `en`, `hi`, `mr`: `scrollWidth: 1528 <= clientWidth: 1528` (`overflow: false`).
+  - Mobile `390×844` (`mr`): `scrollWidth: 390 <= clientWidth: 390` (`overflow: false`).
+  - Mobile screenshot: `C:\Users\Bhoomi Sengar\.gemini\antigravity\brain\67fd92a5-0d9b-4af1-9503-7e8397e213a4\steps\82\media_0.png`
+- **Functional & DEF-05 regression — Passed:** Calculate Farm Welfare Tier form remained visible and intact; Inspector Field Checks card continued displaying the localized DEF-05 `PermissionNotice` across `en`/`hi`/`mr`.
+- **Console errors:** `0` app errors on current page (pre-existing browser extension warnings, CSP `eval` notice, and form-label accessibility notices observed separately).
+
+### Automated Validation Results
+- `npx tsc --noEmit`: **Pass** (`TSC_EXIT:0`)
+- `npm run lint`: **Pass** (`LINT_EXIT:0`, zero warnings/errors)
+- `npm run build`: **Pass** (`BUILD_EXIT:0`, all 16 routes compiled cleanly before starting fresh `npm run dev`)
+- `git diff --check`: **Pass** (verified in final Git check below)

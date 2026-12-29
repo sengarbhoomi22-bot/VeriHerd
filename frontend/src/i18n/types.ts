@@ -278,6 +278,10 @@ export interface TranslationKeys {
     createDraft: string;
     createDraftRule: string;
     or: string;
+    principleReproductiveHealth: string;
+    principleFeeding: string;
+    principleHousing: string;
+    principleHousingComfort: string;
     approve: string;
     draft: string;
     approved: string;
