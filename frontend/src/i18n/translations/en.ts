@@ -15,6 +15,7 @@ export const en: TranslationKeys = {
     edit: "Edit",
     view: "View",
     close: "Close",
+    closeDialog: "Close dialog",
     back: "Back",
     next: "Next",
     submit: "Submit",

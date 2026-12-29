@@ -851,3 +851,42 @@ Hindi (`hi.ts:154`: `"अभी कार्य करें"`) and Marathi (`mr
 - `npm run lint`: **Pass** (`LINT_EXIT:0`, zero warnings/errors)
 - `npm run build`: **Pass** (`BUILD_EXIT:0`, all 16 routes compiled cleanly)
 - `git diff --check`: **Pass** (verified in final Git check below)
+
+
+---
+
+## DEF-11 — Marathi Dialog Close Button Accessible Label
+
+**Date:** 2026-12-29
+**Branch:** `feature/multilingual-support`
+**Status:** **Implemented & Build-Validated (Live Browser QA Not Executed)** *(final original defect from the 11-item QA register)*
+
+### Original Defect
+In the authenticated browser QA pass, the icon-only close button on dialogs (`/animals`, `/animals/[id]`) retained the hardcoded English accessible label **`"Close dialog"`** when the application language was Marathi.
+
+### Root Cause
+In the shared Radix dialog primitive `frontend/src/components/ui/dialog.tsx:44`, `<DialogPrimitive.Close>` hardcoded `aria-label="Close dialog"` instead of reading a localized string from `useTranslations()`. A full search of `frontend/src/components/ui/` confirmed this is the **sole** UI primitive with that hardcoded accessible label; all dialogs across the app share `DialogContent`.
+
+### Files Modified
+- `frontend/src/i18n/types.ts` (added `closeDialog: string;` under `common`)
+- `frontend/src/i18n/translations/en.ts` (added `closeDialog: "Close dialog",`)
+- `frontend/src/i18n/translations/hi.ts` (added `closeDialog: "डायलॉग बंद करें",`)
+- `frontend/src/i18n/translations/mr.ts` (added `closeDialog: "संवाद बंद करा",`)
+- `frontend/src/components/ui/dialog.tsx` (imported `useTranslations` from `@/i18n`, read `const t = useTranslations();` inside `DialogContent`, and replaced `aria-label="Close dialog"` with `aria-label={t.common.closeDialog}`)
+
+### Translation Values
+| Key | English (`en`) | Hindi (`hi`) | Marathi (`mr`) |
+| --- | --- | --- | --- |
+| `common.closeDialog` | `Close dialog` | `डायलॉग बंद करें` | `संवाद बंद करा` |
+
+Visual appearance, close icon (`<X />`), button size/position, Escape-key handling, focus management, and keyboard behavior are completely unchanged.
+
+### Browser QA Status (Honest Reporting)
+- **Not executed in this turn** due to the browser subagent individual quota limit (`RESOURCE_EXHAUSTED`, HTTP `429`) encountered during DEF-09 and the stopped dev server.
+- No unperformed browser checks (live `en`/`hi`/`mr` dialog close-button inspection, live switching, reload persistence, keyboard Tab/Enter/Escape, responsive 1536px/390px) are claimed as passed.
+
+### Automated Validation Results
+- `npx tsc --noEmit`: **Pass** (`TSC_EXIT:0`)
+- `npm run lint`: **Pass** (`LINT_EXIT:0`, zero warnings/errors)
+- `npm run build`: **Pass** (`BUILD_EXIT:0`, all 16 routes compiled cleanly)
+- `git diff --check`: **Pass** (verified in final Git check below)

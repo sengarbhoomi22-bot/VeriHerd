@@ -22,6 +22,7 @@ export interface TranslationKeys {
     edit: string;
     view: string;
     close: string;
+    closeDialog: string;
     back: string;
     next: string;
     submit: string;

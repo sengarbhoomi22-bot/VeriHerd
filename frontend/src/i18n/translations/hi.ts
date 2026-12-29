@@ -16,6 +16,7 @@ export const hi: TranslationKeys = {
     edit: "संपादित करें",
     view: "देखें",
     close: "बंद करें",
+    closeDialog: "डायलॉग बंद करें",
     back: "पीछे",
     next: "आगे",
     submit: "जमा करें",

@@ -16,6 +16,7 @@ export const mr: TranslationKeys = {
     edit: "संपादित करा",
     view: "पहा",
     close: "बंद करा",
+    closeDialog: "संवाद बंद करा",
     back: "मागे",
     next: "पुढे",
     submit: "सबमिट करा",
