@@ -433,7 +433,7 @@ export default function AnimalDetailPage() {
               </div>
               <p className="text-xs sm:text-sm text-muted-foreground">
                 <strong className="text-ink">{formatSpeciesLabel(animal.species, t)}</strong> ·{" "}
-                {animal.breed ? formatBreedLabel(animal.breed, t) : t.animalDetail.breedNotRecorded} · {formatSexLabel(animal.sex, t)} · {t.animalDetail.tag}:{" "}
+                {animal.breed ? formatBreedLabel(animal.breed, t) : t.animalDetail.breedNotRecorded} · {formatSexLabel(animal.sex, t)} · {t.animalDetail.tag}{" "}
                 <span className="font-mono text-ink">
                   {animal.pashu_aadhaar_tag || t.animalDetail.notRecorded}
                 </span>

@@ -419,3 +419,50 @@ No dictionary changes were required — all 12 roles already existed in `en.ts`,
 - `npm run lint`: **Pass** (`LINT_EXIT:0`, zero warnings/errors)
 - `npm run build`: **Pass** (`BUILD_EXIT:0`, all 16 routes compiled)
 - `git diff --check`: **Pass** (verified below)
+
+
+---
+
+## DEF-03 Fix Verification (Double Colon in Animal Tag Label)
+
+**Date:** 2026-12-29
+**Branch:** `feature/multilingual-support`
+**Status:** **Fixed & Fully Browser-Verified** *(all other defects remain open; none marked fixed)*
+
+### Original Defect
+On `/animals/[id]`, the animal identity metadata line displayed a double colon in all three languages:
+- English: `Tag:: 1234`
+- Hindi: `टैग:: 1234`
+- Marathi: `टॅग:: 1234`
+
+### Root Cause
+All three translation dictionaries already include the trailing colon in `animalDetail.tag` (`en.ts:1186` `"Tag:"`, `hi.ts:1171` `"टैग:"`, `mr.ts:1171` `"टॅग:"`), matching the existing `animalDetail` convention used by `reportedDate`, `idLabel`, and `userIdLabel`. In `frontend/src/app/animals/[id]/page.tsx:436`, the JSX appended a second colon: `{t.animalDetail.tag}:{" "}`.
+
+### Files Modified
+- `frontend/src/app/animals/[id]/page.tsx` (line 436)
+
+### Implementation Details
+Removed the duplicate hardcoded colon in JSX:
+- Before: `{t.animalDetail.tag}:{" "}`
+- After: `{t.animalDetail.tag}{" "}`
+
+No dictionary files, backend code, database schema, API logic, or dynamic tag values were modified.
+
+### Browser Verification (`http://localhost:3000/animals/0da3fd63-ce59-4acb-89b8-5a6552693eea`, `Surbhi`, Tag `1234`, `Nandini Farm`)
+- **English (`en`) — Passed:** Rendered `Cow · Gir · Female · Tag: 1234` (`lang="en"`, `localStorage["vatasara:language"]="en"`, `scrollWidth: 1536 / clientWidth: 1536`, zero overflow, zero clipped text).
+  - Screenshot: `C:\Users\Bhoomi Sengar\.gemini\antigravity\brain\20c4182b-02e2-4309-852f-604fda824745\steps\38\media_0.png`
+- **Hindi (`hi`, live switch & reload persistence) — Passed:** Live switch and full page reload both rendered `गाय · गिर · मादा · टैग: 1234` (`lang="hi"`, `localStorage["vatasara:language"]="hi"`, `scrollWidth: 1536 / clientWidth: 1536`, zero overflow, zero clipped text).
+  - Screenshot: `C:\Users\Bhoomi Sengar\.gemini\antigravity\brain\20c4182b-02e2-4309-852f-604fda824745\steps\66\media_0.png`
+- **Marathi (`mr`, live switch & reload persistence) — Passed:** Live switch and full page reload both rendered `गाय · गिर · मादा · टॅग: 1234` (`lang="mr"`, `localStorage["vatasara:language"]="mr"`, `scrollWidth: 1536 / clientWidth: 1536`, zero overflow, zero clipped text).
+  - Screenshot: `C:\Users\Bhoomi Sengar\.gemini\antigravity\brain\20c4182b-02e2-4309-852f-604fda824745\steps\94\media_0.png`
+- **English (`en`) restoration — Passed:** Restored via `LanguageSelector`; rendered `Cow · Gir · Female · Tag: 1234`.
+- **Console errors:** None (`0` errors).
+- **Session recording:** `C:\Users\Bhoomi Sengar\.gemini\antigravity\brain\20c4182b-02e2-4309-852f-604fda824745\recording.mp4`
+
+### Automated Validation Results
+- `npx tsc --noEmit`: **Pass** (`TSC_EXIT:0`)
+- `npx eslint .`: **Exit 1** (reported 1,132 problems — 256 errors, 876 warnings — exclusively inside generated `.next/` build artifacts and `next-env.d.ts`, which are not excluded in ESLint config)
+- `npx eslint src`: **Pass** (`ESLINT_SRC_EXIT:0`, zero errors/warnings)
+- `npm run lint`: **Pass** (`NPM_LINT_EXIT:0`, zero warnings/errors)
+- `npm run build`: **Pass** (`BUILD_EXIT:0`, all 16 routes compiled after gracefully stopping `PID 44364`; `.next` cleared and dev server restarted afterwards)
+- `git diff --check`: **Pass** (verified in final Git check below)
