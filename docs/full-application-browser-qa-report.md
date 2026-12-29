@@ -618,3 +618,66 @@ In `frontend/src/app/welfare/page.tsx` (Rule Versions card), the active and defe
 - `npm run lint`: **Pass** (`LINT_EXIT:0`, zero warnings/errors)
 - `npm run build`: **Pass** (`BUILD_EXIT:0`, all 16 routes compiled cleanly before starting fresh `npm run dev`)
 - `git diff --check`: **Pass** (verified in final Git check below)
+
+
+---
+
+## DEF-07 — Smart Shed Behaviour Label Localization
+
+**Date:** 2026-12-29
+**Branch:** `feature/multilingual-support`
+**Status:** **Fixed & Browser-Verified (scope alert banner)** *(completed-job Observed segments & Behaviour breakdown sections could not be live-tested due to zero completed video jobs for `Nandini Farm`; all other defects remain open)*
+
+### Original Defect & Severity
+- **Severity:** Low
+- **Defect:** On `/smart-shed`, raw uppercase animal behaviour enum identifiers (`STANDING`, `LYING`, `WALKING`, `INACTIVE`, `UNKNOWN`, `FEEDING`, `DRINKING`) were rendered directly in the UI in Hindi and Marathi instead of localized, human-readable labels.
+
+### Root Cause
+In `frontend/src/app/smart-shed/page.tsx`, the 7 behaviour enum values defined in `frontend/src/types/api.ts` were rendered directly without a presentation-layer localization formatter:
+1. Scope alert banner (lines 486–491): all 7 enum names hardcoded in uppercase inside `<code>` tags.
+2. Observed segments list (line 971): raw `{seg.behavior}`.
+3. Behaviour breakdown bars (line 1008): raw `{label}` from `SUPPORTED_BEHAVIORS`.
+4. Unavailable behaviour badges (line 1024): raw `{label}` from `UNAVAILABLE_BEHAVIORS`.
+
+### Complete Behaviour Enum List & Translations
+| Raw Enum | Translation Key (`smartShed.*`) | English (`en`) | Hindi (`hi`) | Marathi (`mr`) |
+| --- | --- | --- | --- | --- |
+| `STANDING` | `behaviorStanding` *(added)* | `Standing` | `खड़ा होना` | `उभे राहणे` |
+| `LYING` | `behaviorLying` *(added)* | `Lying` | `लेटना` | `पडून राहणे` |
+| `WALKING` | `behaviorWalking` *(added)* | `Walking` | `चलना` | `चालणे` |
+| `INACTIVE` | `behaviorInactive` *(added)* | `Inactive` | `निष्क्रिय` | `निष्क्रिय` |
+| `UNKNOWN` | `behaviorUnknown` *(added)* | `Unknown` | `अज्ञात` | `अज्ञात` |
+| `FEEDING` | `behaviorFeeding` *(added)* | `Feeding` | `चारा खाना` | `चारा खाणे` |
+| `DRINKING` | `behaviorDrinking` *(added)* | `Drinking` | `पानी पीना` | `पाणी पिणे` |
+| Unknown enum | Safe fallback | Title-cased words (`replace(/_/g, " ")`) | Title-cased words | Title-cased words |
+
+### Files Modified
+- `frontend/src/i18n/types.ts` (added 7 `behavior*` keys under `smartShed`)
+- `frontend/src/i18n/translations/en.ts` (added English labels)
+- `frontend/src/i18n/translations/hi.ts` (added Hindi labels)
+- `frontend/src/i18n/translations/mr.ts` (added Marathi labels)
+- `frontend/src/i18n/dynamic-labels.ts` (added `formatBehaviorLabel(behavior, t)` with safe fallback)
+- `frontend/src/i18n/index.ts` (re-exported `formatBehaviorLabel`)
+- `frontend/src/app/smart-shed/page.tsx` (imported `formatBehaviorLabel` and applied it at all 4 rendering locations)
+
+Internal API/database enum values, detection logic, classification pipeline, and scoring rules remain completely untouched.
+
+### Browser Verification (`http://localhost:3000/smart-shed`, `Nandini Farm`, role `OWNER`)
+- **English (`en`) — Passed:** Scope alert rendered `Supported states: Standing, Lying, Walking, Inactive, and Unknown. Feeding and Drinking remain UNAVAILABLE without a validated classifier.` (`lang="en"`, `localStorage["vatasara:language"]="en"`, 0 raw uppercase enums).
+  - Screenshot: `C:\Users\Bhoomi Sengar\.gemini\antigravity\brain\63f5db06-4feb-485a-9150-aa9ceae90ea1\steps\18\media_0.png`
+- **Hindi (`hi`, live switch & reload persistence) — Passed:** Live switch and full page reload both rendered `समर्थित स्थितियाँ: खड़ा होना, लेटना, चलना, निष्क्रिय, और अज्ञात. चारा खाना और पानी पीना मान्य क्लासिफायर के बिना अनुपलब्ध रहती हैं।` (`lang="hi"`, `localStorage["vatasara:language"]="hi"`, 0 raw uppercase enums).
+  - Screenshot: `C:\Users\Bhoomi Sengar\.gemini\antigravity\brain\63f5db06-4feb-485a-9150-aa9ceae90ea1\steps\42\media_0.png`
+- **Marathi (`mr`, live switch & reload persistence) — Passed:** Live switch and full page reload both rendered `समर्थित स्थिती: उभे राहणे, पडून राहणे, चालणे, निष्क्रिय, आणि अज्ञात. चारा खाणे आणि पाणी पिणे मान्य क्लासिफायरशिवाय अनुपलब्ध राहतात।` (`lang="mr"`, `localStorage["vatasara:language"]="mr"`, 0 raw uppercase enums).
+  - Screenshot: `C:\Users\Bhoomi Sengar\.gemini\antigravity\brain\63f5db06-4feb-485a-9150-aa9ceae90ea1\steps\66\media_0.png`
+- **Live switch restoration (`mr` → `en`) — Passed:** Reverted immediately to English labels.
+- **Responsive layout — Passed:** Desktop `1536 <= 1536` (`en`, `hi`, `mr`) and Mobile `390×844` (`390 <= 390`, zero overflow).
+  - Mobile screenshot: `C:\Users\Bhoomi Sengar\.gemini\antigravity\brain\63f5db06-4feb-485a-9150-aa9ceae90ea1\steps\87\media_0.png`
+- **Console & network — Passed:** `0` app JS errors, `0` API 4xx/5xx responses (`GET /api/v1/auth/me` → `200`, `GET /api/v1/smart-shed/analytics/welfare?...` → `200`; pre-existing extension warnings, CSP `eval` notice, and form-label issue noted separately).
+- **Session recording:** `C:\Users\Bhoomi Sengar\.gemini\antigravity\brain\63f5db06-4feb-485a-9150-aa9ceae90ea1\recording.mp4`
+- **Limitation:** `Nandini Farm` currently has `0` completed video jobs (`VIDEOS: 0`, `TEMP TRACKS: 0`), so the **Observed segments** and **Behaviour breakdown** sections could not be live-tested; both use the exact same `formatBehaviorLabel()` helper.
+
+### Automated Validation Results
+- `npx tsc --noEmit`: **Pass** (`TSC_EXIT:0`)
+- `npm run lint`: **Pass** (`LINT_EXIT:0`, zero warnings/errors)
+- `npm run build`: **Pass** (`BUILD_EXIT:0`, all 16 routes compiled cleanly after gracefully stopping `PID 38156`; `.next` cleared and `npm run dev` restarted afterwards)
+- `git diff --check`: **Pass** (verified in final Git check below)

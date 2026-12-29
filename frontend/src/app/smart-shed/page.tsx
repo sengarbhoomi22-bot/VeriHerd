@@ -14,7 +14,7 @@ import {
   Video,
 } from "lucide-react";
 import { toast } from "sonner";
-import { formatDynamicStatusLabel, useTranslations } from "@/i18n";
+import { formatBehaviorLabel, formatDynamicStatusLabel, useTranslations } from "@/i18n";
 import { useAuth } from "@/contexts/auth-context";
 import { ApiError } from "@/lib/api-client";
 import { vatasaraApi } from "@/services/vatasara-api";
@@ -484,10 +484,17 @@ export default function SmartShedPage() {
       <Alert variant="info" title={t.smartShed.recordedVideoScope}>
         <span className="text-xs">
           {t.smartShed.recordedVideoScopeDetection}{" "}
-          {t.smartShed.supportedStates} <code className="font-mono">STANDING</code>, <code className="font-mono">LYING</code>,{" "}
-          <code className="font-mono">WALKING</code>, <code className="font-mono">INACTIVE</code>, {t.smartShed.unavailableClassifier}{" "}
-          <code className="font-mono">UNKNOWN</code>.{" "}
-          <code className="font-mono">FEEDING</code> {t.smartShed.unavailableClassifier} <code className="font-mono">DRINKING</code> {t.smartShed.unavailableStates}
+          {t.smartShed.supportedStates}{" "}
+          <span className="font-semibold text-ink">{formatBehaviorLabel("STANDING", t)}</span>,{" "}
+          <span className="font-semibold text-ink">{formatBehaviorLabel("LYING", t)}</span>,{" "}
+          <span className="font-semibold text-ink">{formatBehaviorLabel("WALKING", t)}</span>,{" "}
+          <span className="font-semibold text-ink">{formatBehaviorLabel("INACTIVE", t)}</span>,{" "}
+          {t.smartShed.unavailableClassifier}{" "}
+          <span className="font-semibold text-ink">{formatBehaviorLabel("UNKNOWN", t)}</span>.{" "}
+          <span className="font-semibold text-ink">{formatBehaviorLabel("FEEDING", t)}</span>{" "}
+          {t.smartShed.unavailableClassifier}{" "}
+          <span className="font-semibold text-ink">{formatBehaviorLabel("DRINKING", t)}</span>{" "}
+          {t.smartShed.unavailableStates}
         </span>
       </Alert>
 
@@ -960,7 +967,7 @@ export default function SmartShedPage() {
                                 className="flex items-center justify-between px-2.5 py-1.5 tabular-nums"
                               >
                                 <span className="font-semibold text-ink">
-                                  {seg.behavior}
+                                  {formatBehaviorLabel(seg.behavior, t)}
                                 </span>
                                 <span className="text-muted-foreground">
                                   {seg.start_time_seconds.toFixed(1)}s–{seg.end_time_seconds.toFixed(1)}s (
@@ -1003,7 +1010,7 @@ export default function SmartShedPage() {
                         return (
                           <div key={label} className="space-y-1">
                             <div className="flex items-center justify-between tabular-nums">
-                              <span className="font-bold text-ink">{label}</span>
+                              <span className="font-bold text-ink">{formatBehaviorLabel(label, t)}</span>
                               <span className="text-muted-foreground">
                                 {pct}% {t.smartShed.smoothed} ({fin}) · {t.smartShed.rawLabel} {raw}
                               </span>
@@ -1020,7 +1027,7 @@ export default function SmartShedPage() {
                       <div className="flex flex-wrap gap-2 pt-1">
                         {UNAVAILABLE_BEHAVIORS.map((label) => (
                           <Badge key={label} variant="outline" className="border-dashed text-muted-foreground">
-                            {label}: {t.smartShed.unavailableBehavior}
+                            {formatBehaviorLabel(label, t)}: {t.smartShed.unavailableBehavior}
                           </Badge>
                         ))}
                       </div>

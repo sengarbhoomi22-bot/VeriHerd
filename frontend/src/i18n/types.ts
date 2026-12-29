@@ -606,6 +606,13 @@ export interface TranslationKeys {
     supportedStates: string;
     unavailableStates: string;
     unavailableClassifier: string;
+    behaviorStanding: string;
+    behaviorLying: string;
+    behaviorWalking: string;
+    behaviorInactive: string;
+    behaviorUnknown: string;
+    behaviorFeeding: string;
+    behaviorDrinking: string;
     disabledTitle: string;
     uploadRecordedVideo: string;
     videoFileLabel: string;

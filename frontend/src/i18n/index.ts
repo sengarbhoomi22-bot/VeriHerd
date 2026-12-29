@@ -162,6 +162,7 @@ export {
   formatHousingTypeLabel,
   formatDynamicStatusLabel,
   formatWelfarePrincipleLabel,
+  formatBehaviorLabel,
 } from "./dynamic-labels";
 
 // Re-export types
