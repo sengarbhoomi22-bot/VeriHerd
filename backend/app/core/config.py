@@ -143,6 +143,13 @@ class Settings(BaseSettings):
     GEMINI_ASSISTANT_MAX_AUDIO_SECONDS: int = Field(default=60, ge=5, le=300)
     GEMINI_ASSISTANT_TRANSCRIBE_RATE_LIMIT_REQUESTS: int = Field(default=15, ge=1, le=120)
     GEMINI_ASSISTANT_TRANSCRIBE_RATE_LIMIT_WINDOW_SECONDS: int = Field(default=60, ge=1, le=3600)
+    GEMINI_ASSISTANT_TTS_ENABLED: bool = False
+    GEMINI_ASSISTANT_TTS_MODEL: str = "gemini-3.8-flash-lite-tts"
+    GEMINI_ASSISTANT_TTS_VOICE: str = "Kore"
+    GEMINI_ASSISTANT_TTS_MAX_TEXT_LENGTH: int = Field(default=1500, ge=1, le=5000)
+    GEMINI_ASSISTANT_TTS_MAX_AUDIO_MB: int = Field(default=10, ge=1, le=20)
+    GEMINI_ASSISTANT_TTS_RATE_LIMIT_REQUESTS: int = Field(default=15, ge=1, le=120)
+    GEMINI_ASSISTANT_TTS_RATE_LIMIT_WINDOW_SECONDS: int = Field(default=60, ge=1, le=3600)
 
     # Phase 2 Smart Shed (recorded-video detection & tracking) configuration
     SMART_SHED_ENABLED: bool = False
@@ -321,6 +328,16 @@ class Settings(BaseSettings):
             self.GEMINI_ASSISTANT_ENABLED
             and self.GEMINI_API_KEY.strip()
             and self.GEMINI_ASSISTANT_MODEL.strip()
+        )
+
+    @property
+    def is_assistant_tts_configured(self) -> bool:
+        """Return True when Gemini assistant TTS is enabled and minimally configured."""
+        return bool(
+            self.GEMINI_ASSISTANT_ENABLED
+            and self.GEMINI_ASSISTANT_TTS_ENABLED
+            and self.GEMINI_API_KEY.strip()
+            and self.GEMINI_ASSISTANT_TTS_MODEL.strip()
         )
 
     @property

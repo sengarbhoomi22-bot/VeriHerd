@@ -302,3 +302,49 @@
 
 ### Suggested Commit Message
 `feat(assistant): add multilingual voice transcription`
+
+
+---
+
+## Step 5 of 5 — Multilingual Spoken Responses (TTS) & Final QA
+
+**Date:** 2026-12-30
+**Branch:** `feature/multilingual-support`
+**Initial HEAD:** `73bf9f2 mn` (clean working tree)
+**Status:** Implemented & Statically/Unit Validated *(41/41 backend pytest passed; frontend tsc/lint/build passed; live Gemini TTS & live browser audio QA not executed in this turn)*
+
+### Architecture Implemented
+- **Verified Gemini TTS capability (via official Gemini API docs MCP):**
+  - Uses existing `GEMINI_API_KEY` and `google-genai` SDK via `client.interactions.create(...)` with `model="gemini-3.8-flash-lite-tts"`, `response_format={"type": "audio"}`, and `generation_config={"speech_config": [{"voice": "Kore"}]}`.
+  - Supports English, Hindi, and Marathi with automatic input language detection and returns complete RIFF WAV (`audio/wav`) audio bytes on unary requests.
+- **Backend TTS endpoint & service:**
+  - `backend/app/core/config.py` & `backend/.env.example`: added `GEMINI_ASSISTANT_TTS_ENABLED` (`False` default), `GEMINI_ASSISTANT_TTS_MODEL` (`"gemini-3.8-flash-lite-tts"`), `GEMINI_ASSISTANT_TTS_VOICE` (`"Kore"`), `GEMINI_ASSISTANT_TTS_MAX_TEXT_LENGTH` (`1500`), `GEMINI_ASSISTANT_TTS_MAX_AUDIO_MB` (`10`), `GEMINI_ASSISTANT_TTS_RATE_LIMIT_REQUESTS` (`15`), `GEMINI_ASSISTANT_TTS_RATE_LIMIT_WINDOW_SECONDS` (`60`), and `is_assistant_tts_configured`.
+  - `backend/app/schemas/assistant.py`: added `AssistantSpeakRequest` (`extra="forbid"`, `text`, `language: en | hi | mr`).
+  - `backend/app/services/assistant/base.py`: extended `AssistantProvider` protocol with `synthesize_speech(...)`.
+  - `backend/app/services/assistant/gemini_provider.py`: implemented `synthesize_speech(...)` with base64 validation and secret-safe error mapping.
+  - `backend/app/services/assistant/speech_service.py`: validates flags/config, language, text bounds, dedicated per-user `BoundedUserRateLimiter`, non-empty audio, max byte size, and allowlisted playable audio MIME types.
+  - `backend/app/api/v1/endpoints/assistant.py`: added `POST /api/v1/assistant/speak` returning binary `Response(content=audio_bytes, media_type=mime_type)` with `Cache-Control: no-store` and `X-Request-ID`.
+  - `backend/app/services/assistant/__init__.py`: exported new speech helpers.
+  - `backend/tests/test_assistant_speech.py`: covers `401`, `200` for `en`/`hi`/`mr` without DB queries, `422` validation (`fr`, whitespace, oversized text, extra fields), `503` disabled/missing config, `429` rate limit & quota, `504` timeout, secret-safe `503`/`502` errors, empty/invalid-MIME/oversized provider audio, and base64 decoding + SDK error sanitization.
+- **Frontend opt-in playback UI:**
+  - `frontend/src/types/api.ts`: added `AssistantSpeakRequest`.
+  - `frontend/src/services/vatasara-api.ts`: added `vatasaraApi.assistant.speak(...)` using `responseType: "blob"` with `AbortSignal`.
+  - `frontend/src/components/assistant/use-speech-playback.ts`: manages idle / generating / playing / paused / error states, single active stream, Blob URL caching & revocation, and cleanup on stop/unmount.
+  - `frontend/src/components/assistant/assistant-message-list.tsx` & `assistant-panel.tsx`: stores `res.language` on each assistant message, renders Play / Pause / Resume / Stop controls **only on real assistant messages** (never user messages, loading, or error states), **never autoplays**, and stops playback when closing the panel.
+  - `frontend/src/i18n/{types,translations/{en,hi,mr}}.ts`: added 11 localized playback keys (`speakPlay`, `speakGenerating`, `speakPause`, `speakResume`, `speakStop`, `speakPlaying`, `speakPaused`, `speakUnavailable`, `speakRateLimited`, `speakTimeout`, `speakFailed`).
+
+### Preserved Boundaries
+- Existing deterministic `backend/app/api/v1/endpoints/ai.py` and `backend/app/services/ai.py`: **untouched**.
+- Zero DB migrations, zero persistent audio storage, zero autoplay, zero wake-word/continuous listening, zero write capabilities.
+
+### Validation Results
+- **Backend pytest:** `pytest tests/test_assistant_api.py tests/test_assistant_context.py tests/test_assistant_transcribe.py tests/test_assistant_speech.py tests/test_ai_summaries_api.py tests/test_config.py -v` — **Pass** (`41 passed, 1 warning in 5.31s`).
+- **Frontend `tsc`/`lint`/`build`:**
+  - `npx tsc --noEmit`: **Pass** (`TSC_EXIT:0`)
+  - `npm run lint`: **Pass** (`LINT_EXIT:0`, zero warnings/errors)
+  - `npm run build`: **Pass** (`BUILD_EXIT:0`, all 16 routes compiled cleanly; `frontend\.next` cleaned afterward)
+  - `git diff --check`: **Pass** (exit `0`)
+- **Live Gemini TTS API / Browser audio QA:** Not executed in this turn.
+
+### Suggested Commit Message
+`feat(assistant): add multilingual speech playback and final QA`

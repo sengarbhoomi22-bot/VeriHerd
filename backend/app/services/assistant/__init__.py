@@ -28,6 +28,11 @@ from app.services.assistant.knowledge_service import (
     is_mutation_request,
 )
 from app.services.assistant.rate_limit import BoundedUserRateLimiter
+from app.services.assistant.speech_service import (
+    SUPPORTED_OUTPUT_AUDIO_MIME_TYPES,
+    normalize_output_audio_mime_type,
+    synthesize_speech_reply,
+)
 from app.services.assistant.transcription_service import (
     SUPPORTED_AUDIO_MIME_TYPES,
     normalize_audio_mime_type,
@@ -50,12 +55,15 @@ __all__ = [
     "GeminiAssistantProvider",
     "PLATFORM_KNOWLEDGE_SUMMARY",
     "SUPPORTED_AUDIO_MIME_TYPES",
+    "SUPPORTED_OUTPUT_AUDIO_MIME_TYPES",
     "build_system_instruction",
     "chat_with_assistant",
     "classify_intent",
     "get_assistant_status",
     "is_mutation_request",
     "normalize_audio_mime_type",
+    "normalize_output_audio_mime_type",
     "retrieve_authorized_farm_context",
+    "synthesize_speech_reply",
     "transcribe_audio_upload",
 ]

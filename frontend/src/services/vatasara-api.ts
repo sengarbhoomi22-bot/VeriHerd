@@ -808,5 +808,12 @@ export const vatasaraApi = {
         signal,
       });
     },
+    speak: (payload: T.AssistantSpeakRequest, signal?: AbortSignal) =>
+      apiRequest<Blob>("/assistant/speak", {
+        method: "POST",
+        body: payload,
+        responseType: "blob",
+        signal,
+      }),
   },
 };

@@ -82,3 +82,12 @@ class AssistantProvider(Protocol):
     ) -> str:
         """Transcribe ephemeral audio bytes into text without answering the question."""
         ...
+
+    def synthesize_speech(
+        self,
+        *,
+        text: str,
+        language: AssistantLanguage,
+    ) -> tuple[bytes, str]:
+        """Synthesize ephemeral speech audio bytes and return (audio_bytes, mime_type)."""
+        ...

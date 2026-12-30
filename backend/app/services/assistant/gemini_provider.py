@@ -5,6 +5,7 @@ Raw SDK errors, API keys, and system instructions are never logged or returned
 to callers.
 """
 
+import base64
 import logging
 from typing import Any
 
@@ -65,12 +66,16 @@ class GeminiAssistantProvider:
         model: str,
         timeout_seconds: float = 20.0,
         max_output_tokens: int = _DEFAULT_MAX_OUTPUT_TOKENS,
+        tts_model: str = "gemini-3.8-flash-lite-tts",
+        tts_voice: str = "Kore",
         client: Any | None = None,
     ) -> None:
         self._api_key = api_key.strip()
         self._model = model.strip()
         self._timeout_seconds = timeout_seconds
         self._max_output_tokens = max_output_tokens
+        self._tts_model = tts_model.strip()
+        self._tts_voice = tts_voice.strip() or "Kore"
         self._client = client
 
     def _get_client_and_types(self) -> tuple[Any, Any]:
@@ -210,3 +215,74 @@ class GeminiAssistantProvider:
         if not isinstance(transcript, str):
             return ""
         return transcript.strip()
+
+    def synthesize_speech(
+        self,
+        *,
+        text: str,
+        language: AssistantLanguage,
+    ) -> tuple[bytes, str]:
+        """Synthesize spoken audio (WAV) for assistant text using Gemini TTS."""
+        del language  # Gemini 3.8 TTS auto-detects English, Hindi, and Marathi.
+        client, _types = self._get_client_and_types()
+
+        if not self._tts_model:
+            raise AssistantUnavailableError(
+                "The AI assistant speech service is not configured."
+            )
+
+        try:
+            interaction = client.interactions.create(
+                model=self._tts_model,
+                input=[
+                    {
+                        "type": "user_input",
+                        "content": [
+                            {
+                                "type": "text",
+                                "text": text,
+                            }
+                        ],
+                    }
+                ],
+                response_format={"type": "audio"},
+                generation_config={
+                    "speech_config": [
+                        {"voice": self._tts_voice},
+                    ]
+                },
+            )
+        except Exception as exc:
+            logger.warning(
+                "Gemini speech synthesis failed (error_type=%s).",
+                type(exc).__name__,
+            )
+            raise _classify_provider_exception(exc) from exc
+
+        output_audio = getattr(interaction, "output_audio", None)
+        raw_data = getattr(output_audio, "data", None) if output_audio is not None else None
+        raw_mime = (
+            getattr(output_audio, "mime_type", None) if output_audio is not None else None
+        )
+
+        if isinstance(raw_data, bytes):
+            audio_bytes = raw_data
+        elif isinstance(raw_data, str) and raw_data.strip():
+            try:
+                audio_bytes = base64.b64decode(raw_data, validate=True)
+            except Exception as exc:
+                raise AssistantUpstreamError(
+                    "The AI assistant returned malformed audio data."
+                ) from exc
+        else:
+            raise AssistantUpstreamError(
+                "The AI assistant returned empty audio data. Please try again."
+            )
+
+        if not audio_bytes:
+            raise AssistantUpstreamError(
+                "The AI assistant returned empty audio data. Please try again."
+            )
+
+        mime_type = str(raw_mime).strip() if isinstance(raw_mime, str) and raw_mime.strip() else "audio/wav"
+        return audio_bytes, mime_type

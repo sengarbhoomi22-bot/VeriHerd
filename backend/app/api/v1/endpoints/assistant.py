@@ -3,7 +3,7 @@
 from functools import lru_cache
 from typing import NoReturn
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
@@ -12,6 +12,7 @@ from app.models.identity import User
 from app.schemas.assistant import (
     AssistantChatRequest,
     AssistantChatResponse,
+    AssistantSpeakRequest,
     AssistantStatusResponse,
     AssistantTranscribeResponse,
 )
@@ -22,6 +23,7 @@ from app.services.assistant import (
     GeminiAssistantProvider,
     chat_with_assistant,
     get_assistant_status,
+    synthesize_speech_reply,
     transcribe_audio_upload,
 )
 from app.services.exceptions import ServiceError
@@ -30,6 +32,7 @@ router = APIRouter(prefix="/assistant", tags=["Vatasara Assistant"])
 
 _DEFAULT_RATE_LIMITER = BoundedUserRateLimiter()
 _DEFAULT_TRANSCRIBE_RATE_LIMITER = BoundedUserRateLimiter()
+_DEFAULT_TTS_RATE_LIMITER = BoundedUserRateLimiter()
 _UPLOAD_CHUNK_BYTES = 1024 * 64
 
 
@@ -42,11 +45,15 @@ def _cached_gemini_provider(
     api_key: str,
     model: str,
     timeout_seconds: float,
+    tts_model: str = "gemini-3.8-flash-lite-tts",
+    tts_voice: str = "Kore",
 ) -> GeminiAssistantProvider:
     return GeminiAssistantProvider(
         api_key=api_key,
         model=model,
         timeout_seconds=timeout_seconds,
+        tts_model=tts_model,
+        tts_voice=tts_voice,
     )
 
 
@@ -60,6 +67,8 @@ def get_assistant_provider(
         settings.GEMINI_API_KEY.strip(),
         settings.GEMINI_ASSISTANT_MODEL.strip(),
         settings.GEMINI_ASSISTANT_TIMEOUT_SECONDS,
+        settings.GEMINI_ASSISTANT_TTS_MODEL.strip(),
+        settings.GEMINI_ASSISTANT_TTS_VOICE.strip(),
     )
 
 
@@ -71,6 +80,11 @@ def get_assistant_rate_limiter() -> BoundedUserRateLimiter:
 def get_transcription_rate_limiter() -> BoundedUserRateLimiter:
     """Return the process-local bounded per-user transcription rate limiter."""
     return _DEFAULT_TRANSCRIBE_RATE_LIMITER
+
+
+def get_tts_rate_limiter() -> BoundedUserRateLimiter:
+    """Return the process-local bounded per-user TTS rate limiter."""
+    return _DEFAULT_TTS_RATE_LIMITER
 
 
 @router.get(
@@ -162,3 +176,45 @@ async def assistant_transcribe(
         _raise_http(exc)
     finally:
         await audio.close()
+
+
+@router.post(
+    "/speak",
+    summary="Synthesize spoken audio for an assistant reply (opt-in, ephemeral)",
+    responses={
+        200: {
+            "content": {
+                "audio/wav": {},
+                "audio/mpeg": {},
+            },
+            "description": "Ephemeral playable audio stream for the requested text.",
+        }
+    },
+)
+def assistant_speak(
+    payload: AssistantSpeakRequest,
+    current_user: User = Depends(get_current_user),
+    request_id: str = Depends(get_request_id),
+    settings: Settings = Depends(get_settings),
+    provider: AssistantProvider | None = Depends(get_assistant_provider),
+    rate_limiter: BoundedUserRateLimiter = Depends(get_tts_rate_limiter),
+) -> Response:
+    """Return synthesized speech audio directly as binary bytes with no storage."""
+    try:
+        audio_bytes, mime_type = synthesize_speech_reply(
+            actor=current_user,
+            payload=payload,
+            settings=settings,
+            provider=provider,
+            rate_limiter=rate_limiter,
+        )
+        return Response(
+            content=audio_bytes,
+            media_type=mime_type,
+            headers={
+                "X-Request-ID": request_id,
+                "Cache-Control": "no-store",
+            },
+        )
+    except ServiceError as exc:
+        _raise_http(exc)

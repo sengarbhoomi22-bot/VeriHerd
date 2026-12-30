@@ -1434,3 +1434,8 @@ export interface AssistantTranscribeResponse {
   provider: string;
   request_id: string;
 }
+
+export interface AssistantSpeakRequest {
+  text: string;
+  language: AssistantLanguage;
+}

@@ -1559,5 +1559,16 @@ export interface TranslationKeys {
     voiceNoSpeech: string;
     voiceFailed: string;
     voiceCancelled: string;
+    speakPlay: string;
+    speakGenerating: string;
+    speakPause: string;
+    speakResume: string;
+    speakStop: string;
+    speakPlaying: string;
+    speakPaused: string;
+    speakUnavailable: string;
+    speakRateLimited: string;
+    speakTimeout: string;
+    speakFailed: string;
   };
 }

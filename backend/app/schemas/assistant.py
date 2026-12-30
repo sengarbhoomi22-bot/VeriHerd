@@ -72,3 +72,20 @@ class AssistantTranscribeResponse(BaseModel):
     language: AssistantLanguage
     provider: str
     request_id: str
+
+
+class AssistantSpeakRequest(BaseModel):
+    """Authenticated text-to-speech synthesis request (opt-in, never autoplay)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    text: str = Field(min_length=1, max_length=5000)
+    language: AssistantLanguage = "en"
+
+    @field_validator("text")
+    @classmethod
+    def strip_text(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("text must not be empty or whitespace.")
+        return cleaned

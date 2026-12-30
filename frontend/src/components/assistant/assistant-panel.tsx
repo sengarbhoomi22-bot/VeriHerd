@@ -13,6 +13,7 @@ import {
 } from "./assistant-message-list";
 import { AssistantComposer } from "./assistant-composer";
 import { useAudioRecorder } from "./use-audio-recorder";
+import { useSpeechPlayback } from "./use-speech-playback";
 
 const MAX_HISTORY_MESSAGES = 20;
 
@@ -63,6 +64,20 @@ export function AssistantPanel({
     language,
     onTranscript: handleTranscript,
   });
+
+  const speech = useSpeechPlayback();
+
+  const handleClose = useCallback(() => {
+    speech.stop();
+    onClose();
+  }, [onClose, speech]);
+
+  const handleSpeakMessage = useCallback(
+    (msg: AssistantMessage) => {
+      void speech.play(msg.id, msg.content, msg.language ?? language);
+    },
+    [language, speech]
+  );
 
   useEffect(() => {
     return () => {
@@ -141,6 +156,7 @@ export function AssistantPanel({
           role: "assistant",
           content: res.reply,
           createdAt: new Date().toISOString(),
+          language: res.language,
           citations: res.context_used ? res.citations : undefined,
         };
         setMessages((prev) => [...prev.slice(-(MAX_HISTORY_MESSAGES - 1)), assistantMessage]);
@@ -186,7 +202,7 @@ export function AssistantPanel({
       <AssistantHeader
         titleId={titleId}
         activeFarmName={activeFarmName}
-        onClose={onClose}
+        onClose={handleClose}
       />
       <AssistantMessageList
         messages={messages}
@@ -194,6 +210,14 @@ export function AssistantPanel({
         errorMessage={errorMessage}
         onRetry={failedPrompt ? handleRetry : undefined}
         onSelectSuggestion={(question) => setDraft(question)}
+        playbackMessageId={speech.activeMessageId}
+        playbackStatus={speech.status}
+        playbackErrorKind={speech.errorKind}
+        playbackErrorMessageId={speech.errorMessageId}
+        onSpeak={handleSpeakMessage}
+        onPauseSpeech={speech.pause}
+        onResumeSpeech={() => void speech.resume()}
+        onStopSpeech={speech.stop}
       />
       <AssistantComposer
         value={draft}
