@@ -1408,6 +1408,7 @@ export interface AssistantHistoryMessage {
 export interface AssistantChatRequest {
   message: string;
   language: AssistantLanguage;
+  farm_id?: string | null;
   history: AssistantHistoryMessage[];
 }
 
@@ -1416,6 +1417,9 @@ export interface AssistantChatResponse {
   language: AssistantLanguage;
   provider: string;
   request_id: string;
+  context_used?: boolean;
+  citations?: string[];
+  farm_id?: string | null;
 }
 
 export interface AssistantStatusResponse {

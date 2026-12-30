@@ -12,6 +12,7 @@ export interface AssistantMessage {
   role: "user" | "assistant";
   content: string;
   createdAt: string;
+  citations?: string[];
 }
 
 interface AssistantMessageListProps {
@@ -62,6 +63,11 @@ export function AssistantMessageList({
           }
         >
           <p className="whitespace-pre-wrap leading-relaxed">{msg.content}</p>
+          {msg.role === "assistant" && msg.citations && msg.citations.length > 0 && (
+            <p className="mt-1.5 border-t border-rule pt-1 text-[10px] text-muted-foreground font-mono truncate">
+              {t.assistant.sourcesLabel}: {msg.citations.slice(0, 3).map((id) => id.slice(0, 8)).join(", ")}
+            </p>
+          )}
         </div>
       ))}
 

@@ -1,6 +1,7 @@
 """Pydantic schemas for the authenticated Vatasara AI Assistant chat API (Step 2)."""
 
 from typing import Literal
+import uuid
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -26,12 +27,13 @@ class AssistantHistoryMessage(BaseModel):
 
 
 class AssistantChatRequest(BaseModel):
-    """Authenticated general-chat request (no farm-specific context in Step 2)."""
+    """Authenticated chat request with optional validated farm context selector."""
 
     model_config = ConfigDict(extra="forbid")
 
     message: str = Field(min_length=1, max_length=8000)
     language: AssistantLanguage = "en"
+    farm_id: uuid.UUID | None = None
     history: list[AssistantHistoryMessage] = Field(default_factory=list, max_length=60)
 
     @field_validator("message")
@@ -50,6 +52,9 @@ class AssistantChatResponse(BaseModel):
     language: AssistantLanguage
     provider: str
     request_id: str
+    context_used: bool = False
+    citations: list[str] = Field(default_factory=list)
+    farm_id: uuid.UUID | None = None
 
 
 class AssistantStatusResponse(BaseModel):

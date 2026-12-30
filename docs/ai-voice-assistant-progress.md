@@ -186,3 +186,71 @@
   3. `test_chat_endpoint_does_not_depend_on_farm_db_session` — overrides `get_db` to raise `AssertionError` and confirms `POST /api/v1/assistant/chat` succeeds without touching the database.
 - **No production application code defects found**; frontend `tsc`, `lint`, and `build` remained unchanged (`TSC_EXIT:0`, `LINT_EXIT:0`, `BUILD_EXIT:0` from Step 2 build).
 - **Pytest after audit additions:** **Pass** (`20 passed, 1 warning in 6.64s`).
+
+
+---
+
+## Step 3 of 5 — Platform Knowledge & Authorized Farm-Aware Intelligence
+
+**Date:** 2026-12-30
+**Branch:** `feature/multilingual-support`
+**Initial HEAD:** `bfa2e81 ks` (clean working tree)
+**Status:** Implemented & Validated *(25/25 backend pytest passed; frontend validation recorded below; live Gemini & browser QA not executed in this turn)*
+
+### Architecture Implemented
+- **`backend/app/services/assistant/knowledge_service.py`**:
+  - Curated `PLATFORM_KNOWLEDGE_SUMMARY` describing only verified Vatasara modules (`/dashboard`, `/animals`, `/animals/[id]`, `/reproductive-care`, `/recovery`, `/welfare`, `/calfcare`, `/smart-shed`, `/traceability`, `/reports`, `/settings`), roles, languages, and Phase 1/2 boundaries.
+  - Deterministic `classify_intent(message)` covering `GENERAL_PLATFORM`, `FARM_OVERVIEW`, `ANIMAL_INFORMATION`, `REPRODUCTION`, `RECOVERY`, `INTERVENTIONS`, `WELFARE`, `CALFCARE`, `PASSPORT`, and `TRACEABILITY`.
+  - `is_mutation_request(message)` detecting write/change intents to enforce read-only refusal guidance.
+- **`backend/app/services/assistant/farm_context_service.py`**:
+  - Strictly validates `farm_id` via existing `require_active_farm_member(db, actor, farm_id)` from `app.services.animals` (zero `platform_admin` bypass; enforces `DEMO_FARM_ID` pinning in demo mode; returns `404` on cross-farm or missing membership).
+  - Bounded read-only retrieval reusing existing repositories (`animals`, `reproduction`, `recovery`, `interventions`, `welfare`, `calfcare`).
+  - Limits: 10 animals, 10 recovery cases, 5 reminders, 5 events/interventions per animal (first 3 animals), 3 welfare tiers, 10 calves. Sets `truncated=True` when totals exceed bounds.
+  - Never includes personal emails, phone numbers, credentials, or raw full DB rows.
+  - Respects Option A post-transfer privacy by scoping every animal/event/case/intervention lookup to `farm.id`.
+- **`backend/app/services/assistant/context_builder.py`**:
+  - Separates server-controlled instructions from delimited reference data blocks (`<<<VERIFIED_PLATFORM_KNOWLEDGE_DATA>>>`, `<<<AUTHORIZED_FARM_REFERENCE_DATA>>>`).
+  - Enforces veterinary safety, historical-vs-current distinction, read-only rules, exact bracketed ID citations, and prompt-injection defense.
+- **API & Schema Updates (`backend/app/schemas/assistant.py`, `endpoints/assistant.py`, `assistant_service.py`)**:
+  - Added optional `farm_id: uuid.UUID | None = None` to `AssistantChatRequest` (backward compatible).
+  - Added `context_used: bool = False`, `citations: list[str]`, and `farm_id: uuid.UUID | None = None` to `AssistantChatResponse`.
+  - When `farm_id` is omitted, zero database queries are executed.
+- **Frontend Integration**:
+  - Updated `frontend/src/types/api.ts`, `frontend/src/i18n/{types,translations/{en,hi,mr}}.ts` (`sourcesLabel` + farm-aware `notConnectedNotice`).
+  - Updated `assistant-panel.tsx` to pass `selectedFarmId` from `useAuth()` and pass verified `citations` to `assistant-message-list.tsx` for concise display.
+
+### Preserved Boundaries
+- Existing deterministic `backend/app/api/v1/endpoints/ai.py` and `backend/app/services/ai.py`: **untouched**.
+- Zero write/mutation capabilities or DB migrations added.
+- Steps 4–5 (voice recording, transcription, TTS) **not started**.
+
+### Validation Results
+- **Backend pytest:** `pytest tests/test_assistant_api.py tests/test_assistant_context.py tests/test_ai_summaries_api.py tests/test_config.py -v` — **Pass** (`25 passed, 1 warning in 4.10s`).
+- **Frontend `tsc`/`lint`/`build`:**
+  - `npx tsc --noEmit`: **Pass** (`TSC_EXIT:0`)
+  - `npm run lint`: **Pass** (`LINT_EXIT:0`, zero warnings/errors)
+  - `npm run build`: **Pass** (`BUILD_EXIT:0`, all 16 routes compiled cleanly)
+  - `git diff --check`: **Pass** (verified in final Git check)
+- **Live Gemini API / Browser QA:** Not executed in this turn (browser subagent quota limit `429`).
+
+### Suggested Commit Message
+`feat(assistant): add authorized farm-aware intelligence`
+
+
+---
+
+## Step 3 Security & Integration Audit
+
+**Date:** 2026-12-30
+**Branch:** `feature/multilingual-support`
+
+### Additional API-Level Tests Added (`backend/tests/test_assistant_context.py`)
+1. `test_api_level_invalid_farm_id_and_demo_override_rejected` — tests invalid UUID `farm_id` (`422`), demo user accessing `DEMO_FARM_ID` (`200`), and demo user attempting real farm override (`404`) through `POST /api/v1/assistant/chat`.
+2. `test_api_level_option_a_post_transfer_and_no_pii_leak` — transfers an animal from Farm A to Farm B and verifies via `POST /api/v1/assistant/chat` that Farm B receives **zero** Farm A reproductive event IDs and **zero** owner email addresses inside the provider system instruction or citations.
+3. `test_api_level_mutation_request_is_read_only` — sends `"Please delete cow Gauri right now"` via `POST /api/v1/assistant/chat` and asserts the read-only refusal instruction is injected and no records are deleted or mutated.
+
+### Audit Findings
+- **No production code defects found.** All API-level authorization, cross-farm isolation (`404`), `platform_admin` denial (`404`), demo-mode `DEMO_FARM_ID` pinning (`404`), Option A post-transfer privacy, prompt-injection delimiting, read-only enforcement, and backward compatibility without `farm_id` passed.
+- **Note / Limitation:** `test_assistant_context.py` patches the repository list helpers onto `Step5Store` because `Step5Store` does not back a full PostgreSQL SQLAlchemy engine. Real PostgreSQL integration testing and live Gemini API / browser QA remain unexecuted.
+- **Backend pytest:** `pytest tests/test_assistant_api.py tests/test_assistant_context.py tests/test_ai_summaries_api.py tests/test_config.py -v` — **Pass** (`28 passed, 1 warning in 4.40s`).
+- **Frontend validation:** `npx tsc --noEmit` (`TSC_EXIT:0`), `npm run lint` (`LINT_EXIT:0`, zero warnings/errors), `npm run build` (`BUILD_EXIT:0`, all 16 routes compiled cleanly), `git diff --check` (exit `0`).

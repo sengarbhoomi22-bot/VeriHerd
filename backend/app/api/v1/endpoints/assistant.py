@@ -4,9 +4,10 @@ from functools import lru_cache
 from typing import NoReturn
 
 from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
-from app.core.dependencies import get_current_user, get_request_id
+from app.core.dependencies import get_current_user, get_db, get_request_id
 from app.models.identity import User
 from app.schemas.assistant import (
     AssistantChatRequest,
@@ -78,7 +79,7 @@ def assistant_status(
 @router.post(
     "/chat",
     response_model=AssistantChatResponse,
-    summary="Send a general multilingual question to Vatasara Assistant",
+    summary="Send a multilingual question to Vatasara Assistant (optional authorized farm context)",
 )
 def assistant_chat(
     payload: AssistantChatRequest,
@@ -87,8 +88,9 @@ def assistant_chat(
     settings: Settings = Depends(get_settings),
     provider: AssistantProvider | None = Depends(get_assistant_provider),
     rate_limiter: BoundedUserRateLimiter = Depends(get_assistant_rate_limiter),
+    db: Session = Depends(get_db),
 ) -> AssistantChatResponse:
-    """Execute authenticated general chat with no farm-record access (Step 2)."""
+    """Execute authenticated chat with optional strictly authorized farm context."""
     try:
         return chat_with_assistant(
             actor=current_user,
@@ -97,6 +99,7 @@ def assistant_chat(
             settings=settings,
             provider=provider,
             rate_limiter=rate_limiter,
+            db=db if payload.farm_id is not None else None,
         )
     except ServiceError as exc:
         _raise_http(exc)

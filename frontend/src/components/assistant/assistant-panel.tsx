@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useAuth } from "@/contexts/auth-context";
 import { useLanguage, useTranslations } from "@/i18n";
 import { ApiError } from "@/lib/api-client";
 import { vatasaraApi } from "@/services/vatasara-api";
@@ -42,6 +43,7 @@ export function AssistantPanel({
 }: AssistantPanelProps) {
   const t = useTranslations();
   const { language } = useLanguage();
+  const { selectedFarmId } = useAuth();
   const [draft, setDraft] = useState("");
   const [messages, setMessages] = useState<AssistantMessage[]>([]);
   const [isSending, setIsSending] = useState(false);
@@ -108,6 +110,7 @@ export function AssistantPanel({
           {
             message: text,
             language,
+            farm_id: selectedFarmId ?? undefined,
             history: options?.isRetry
               ? messages
                   .slice(0, -1)
@@ -125,6 +128,7 @@ export function AssistantPanel({
           role: "assistant",
           content: res.reply,
           createdAt: new Date().toISOString(),
+          citations: res.context_used ? res.citations : undefined,
         };
         setMessages((prev) => [...prev.slice(-(MAX_HISTORY_MESSAGES - 1)), assistantMessage]);
       } catch (err) {
@@ -146,7 +150,7 @@ export function AssistantPanel({
         setIsSending(false);
       }
     },
-    [isSending, language, messages]
+    [isSending, language, messages, selectedFarmId]
   );
 
   const handleSend = useCallback(() => {

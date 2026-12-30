@@ -1542,5 +1542,6 @@ export interface TranslationKeys {
     timeoutError: string;
     connectionError: string;
     responseError: string;
+    sourcesLabel: string;
   };
 }

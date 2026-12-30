@@ -149,8 +149,8 @@ def test_authenticated_chat_success_and_language_instructions() -> None:
         assert len(fake.calls) == 1
         sys_inst = str(fake.calls[0]["system_instruction"])
         assert expected_identity in sys_inst
-        assert "NEVER diagnose" in sys_inst or "Never diagnose" in sys_inst
-        assert "do NOT have access to any private farm" in sys_inst
+        assert "Never diagnose" in sys_inst
+        assert "No farm records were attached" in sys_inst
 
 
 def test_invalid_requests_rejected_422() -> None:
@@ -357,11 +357,13 @@ def test_chat_endpoint_does_not_depend_on_farm_db_session() -> None:
     fake = FakeAssistantProvider(reply="General answer.")
     from app.db.session import get_db
 
-    def _forbid_db() -> None:
-        raise AssertionError("Step 2 assistant chat must not query the database.")
+    # Step 3 accepts `db` for optional farm_id context, but MUST NOT touch it when farm_id is omitted.
+    class _ForbiddenSession:
+        def execute(self, *args: object, **kwargs: object) -> None:
+            raise AssertionError("No DB query permitted when farm_id is omitted.")
 
     prev = dict(app.dependency_overrides)
-    app.dependency_overrides[get_db] = _forbid_db
+    app.dependency_overrides[get_db] = lambda: _ForbiddenSession()
     try:
         with _wired_assistant_app(user=user, provider=fake):
             r = client.post(
@@ -369,6 +371,8 @@ def test_chat_endpoint_does_not_depend_on_farm_db_session() -> None:
                 json={"message": "What is silage?", "language": "en"},
             )
         assert r.status_code == 200
+        assert r.json()["context_used"] is False
+        assert r.json()["citations"] == []
     finally:
         app.dependency_overrides.clear()
         app.dependency_overrides.update(prev)

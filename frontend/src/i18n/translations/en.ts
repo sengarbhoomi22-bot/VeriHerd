@@ -1557,7 +1557,7 @@ export const en: TranslationKeys = {
     capLivestockHealth: "Livestock-related information",
     capGeneralFarming: "General farming questions",
     notConnectedNotice:
-      "General chat mode: answers are powered by AI and do not access private farm or animal records yet. Voice recording will be enabled in a later update.",
+      "Farm-aware mode: answers use verified Vatasara platform knowledge and read-only records from your selected farm when available. Voice recording will be enabled in a later update.",
     suggestionsTitle: "Suggested questions",
     suggestionUseVeriHerd: "How do I use Vatasara?",
     suggestionManageAnimals: "How can I manage my animals?",
@@ -1586,5 +1586,6 @@ export const en: TranslationKeys = {
       "Could not reach the server. Check your connection and try again.",
     responseError:
       "Unable to get a response from the assistant. Please try again.",
+    sourcesLabel: "Sources",
   },
 };
