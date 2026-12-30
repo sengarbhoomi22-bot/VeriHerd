@@ -37,6 +37,8 @@ export default function RootLayout({
             <AppShell>{children}</AppShell>
             <Toaster
               position="bottom-right"
+              offset={{ bottom: 80, right: 20 }}
+              mobileOffset={{ bottom: 80, right: 12, left: 12 }}
               richColors
               toastOptions={{
                 style: {

@@ -10,6 +10,7 @@ import { useTranslations } from "@/contexts/language-context";
 import { cn } from "@/lib/utils";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { LoadingState } from "@/components/shared/state-views";
+import { AiAssistantWidget } from "@/components/assistant/ai-assistant-widget";
 import { sanitizeNextPath } from "@/lib/supabase-auth";
 
 function isPublicRoute(pathname: string): boolean {
@@ -117,6 +118,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
           </footer>
         </div>
+
+        <AiAssistantWidget />
       </div>
     </TooltipProvider>
   );

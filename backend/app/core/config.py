@@ -130,6 +130,27 @@ class Settings(BaseSettings):
     DEMO_FARM_ID: str = ""
     DEMO_COOPERATIVE_ID: str = ""
 
+    # AI Assistant (Step 2: backend-only Gemini multilingual text chat)
+    GEMINI_API_KEY: str = ""
+    GEMINI_ASSISTANT_ENABLED: bool = False
+    GEMINI_ASSISTANT_MODEL: str = "gemini-2.5-flash"
+    GEMINI_ASSISTANT_TIMEOUT_SECONDS: float = Field(default=20.0, gt=0.0, le=120.0)
+    GEMINI_ASSISTANT_MAX_HISTORY_TURNS: int = Field(default=10, ge=0, le=30)
+    GEMINI_ASSISTANT_MAX_MESSAGE_LENGTH: int = Field(default=2000, ge=1, le=8000)
+    GEMINI_ASSISTANT_RATE_LIMIT_REQUESTS: int = Field(default=20, ge=1, le=300)
+    GEMINI_ASSISTANT_RATE_LIMIT_WINDOW_SECONDS: int = Field(default=60, ge=1, le=3600)
+    GEMINI_ASSISTANT_MAX_AUDIO_MB: int = Field(default=10, ge=1, le=20)
+    GEMINI_ASSISTANT_MAX_AUDIO_SECONDS: int = Field(default=60, ge=5, le=300)
+    GEMINI_ASSISTANT_TRANSCRIBE_RATE_LIMIT_REQUESTS: int = Field(default=15, ge=1, le=120)
+    GEMINI_ASSISTANT_TRANSCRIBE_RATE_LIMIT_WINDOW_SECONDS: int = Field(default=60, ge=1, le=3600)
+    GEMINI_ASSISTANT_TTS_ENABLED: bool = False
+    GEMINI_ASSISTANT_TTS_MODEL: str = "gemini-3.8-flash-lite-tts"
+    GEMINI_ASSISTANT_TTS_VOICE: str = "Kore"
+    GEMINI_ASSISTANT_TTS_MAX_TEXT_LENGTH: int = Field(default=1500, ge=1, le=5000)
+    GEMINI_ASSISTANT_TTS_MAX_AUDIO_MB: int = Field(default=10, ge=1, le=20)
+    GEMINI_ASSISTANT_TTS_RATE_LIMIT_REQUESTS: int = Field(default=15, ge=1, le=120)
+    GEMINI_ASSISTANT_TTS_RATE_LIMIT_WINDOW_SECONDS: int = Field(default=60, ge=1, le=3600)
+
     # Phase 2 Smart Shed (recorded-video detection & tracking) configuration
     SMART_SHED_ENABLED: bool = False
     SMART_SHED_STORAGE_DIR: str = "data/smart_shed"
@@ -299,6 +320,25 @@ class Settings(BaseSettings):
     def is_supabase_configured(self) -> bool:
         """Return True when core Supabase configuration values are supplied."""
         return bool(self.SUPABASE_URL.strip() and self.SUPABASE_ANON_KEY.strip())
+
+    @property
+    def is_assistant_configured(self) -> bool:
+        """Return True when the Gemini assistant is enabled and minimally configured."""
+        return bool(
+            self.GEMINI_ASSISTANT_ENABLED
+            and self.GEMINI_API_KEY.strip()
+            and self.GEMINI_ASSISTANT_MODEL.strip()
+        )
+
+    @property
+    def is_assistant_tts_configured(self) -> bool:
+        """Return True when Gemini assistant TTS is enabled and minimally configured."""
+        return bool(
+            self.GEMINI_ASSISTANT_ENABLED
+            and self.GEMINI_ASSISTANT_TTS_ENABLED
+            and self.GEMINI_API_KEY.strip()
+            and self.GEMINI_ASSISTANT_TTS_MODEL.strip()
+        )
 
     @property
     def effective_jwt_issuer(self) -> str:
