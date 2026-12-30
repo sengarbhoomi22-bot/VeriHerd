@@ -139,6 +139,10 @@ class Settings(BaseSettings):
     GEMINI_ASSISTANT_MAX_MESSAGE_LENGTH: int = Field(default=2000, ge=1, le=8000)
     GEMINI_ASSISTANT_RATE_LIMIT_REQUESTS: int = Field(default=20, ge=1, le=300)
     GEMINI_ASSISTANT_RATE_LIMIT_WINDOW_SECONDS: int = Field(default=60, ge=1, le=3600)
+    GEMINI_ASSISTANT_MAX_AUDIO_MB: int = Field(default=10, ge=1, le=20)
+    GEMINI_ASSISTANT_MAX_AUDIO_SECONDS: int = Field(default=60, ge=5, le=300)
+    GEMINI_ASSISTANT_TRANSCRIBE_RATE_LIMIT_REQUESTS: int = Field(default=15, ge=1, le=120)
+    GEMINI_ASSISTANT_TRANSCRIBE_RATE_LIMIT_WINDOW_SECONDS: int = Field(default=60, ge=1, le=3600)
 
     # Phase 2 Smart Shed (recorded-video detection & tracking) configuration
     SMART_SHED_ENABLED: bool = False

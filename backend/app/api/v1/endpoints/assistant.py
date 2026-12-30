@@ -3,7 +3,7 @@
 from functools import lru_cache
 from typing import NoReturn
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
@@ -13,19 +13,24 @@ from app.schemas.assistant import (
     AssistantChatRequest,
     AssistantChatResponse,
     AssistantStatusResponse,
+    AssistantTranscribeResponse,
 )
 from app.services.assistant import (
+    AssistantPayloadTooLargeError,
     AssistantProvider,
     BoundedUserRateLimiter,
     GeminiAssistantProvider,
     chat_with_assistant,
     get_assistant_status,
+    transcribe_audio_upload,
 )
 from app.services.exceptions import ServiceError
 
 router = APIRouter(prefix="/assistant", tags=["Vatasara Assistant"])
 
 _DEFAULT_RATE_LIMITER = BoundedUserRateLimiter()
+_DEFAULT_TRANSCRIBE_RATE_LIMITER = BoundedUserRateLimiter()
+_UPLOAD_CHUNK_BYTES = 1024 * 64
 
 
 def _raise_http(exc: ServiceError) -> NoReturn:
@@ -61,6 +66,11 @@ def get_assistant_provider(
 def get_assistant_rate_limiter() -> BoundedUserRateLimiter:
     """Return the process-local bounded per-user rate limiter."""
     return _DEFAULT_RATE_LIMITER
+
+
+def get_transcription_rate_limiter() -> BoundedUserRateLimiter:
+    """Return the process-local bounded per-user transcription rate limiter."""
+    return _DEFAULT_TRANSCRIBE_RATE_LIMITER
 
 
 @router.get(
@@ -103,3 +113,52 @@ def assistant_chat(
         )
     except ServiceError as exc:
         _raise_http(exc)
+
+
+@router.post(
+    "/transcribe",
+    response_model=AssistantTranscribeResponse,
+    summary="Transcribe ephemeral voice audio to editable text (no auto-send)",
+)
+async def assistant_transcribe(
+    audio: UploadFile = File(...),
+    language: str = Form(default="en"),
+    duration_seconds: float | None = Form(default=None),
+    current_user: User = Depends(get_current_user),
+    request_id: str = Depends(get_request_id),
+    settings: Settings = Depends(get_settings),
+    provider: AssistantProvider | None = Depends(get_assistant_provider),
+    rate_limiter: BoundedUserRateLimiter = Depends(get_transcription_rate_limiter),
+) -> AssistantTranscribeResponse:
+    """Accept a bounded ephemeral audio upload and return a plain-text transcript."""
+    max_bytes = settings.GEMINI_ASSISTANT_MAX_AUDIO_MB * 1024 * 1024
+    chunks: list[bytes] = []
+    total_bytes = 0
+    try:
+        while True:
+            chunk = await audio.read(_UPLOAD_CHUNK_BYTES)
+            if not chunk:
+                break
+            total_bytes += len(chunk)
+            if total_bytes > max_bytes:
+                raise AssistantPayloadTooLargeError(
+                    f"Audio upload exceeds the maximum allowed size of "
+                    f"{settings.GEMINI_ASSISTANT_MAX_AUDIO_MB} MB."
+                )
+            chunks.append(chunk)
+        audio_bytes = b"".join(chunks)
+        return transcribe_audio_upload(
+            actor=current_user,
+            audio_bytes=audio_bytes,
+            raw_mime_type=audio.content_type,
+            language=language,
+            duration_seconds=duration_seconds,
+            request_id=request_id,
+            settings=settings,
+            provider=provider,
+            rate_limiter=rate_limiter,
+        )
+    except ServiceError as exc:
+        _raise_http(exc)
+    finally:
+        await audio.close()

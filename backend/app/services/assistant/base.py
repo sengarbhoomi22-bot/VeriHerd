@@ -45,6 +45,18 @@ class AssistantUpstreamError(AssistantError):
     status_code = 502
 
 
+class AssistantPayloadTooLargeError(AssistantError):
+    """Raised when an uploaded audio file exceeds the configured byte limit."""
+
+    status_code = 413
+
+
+class AssistantUnsupportedMediaError(AssistantError):
+    """Raised when an uploaded audio MIME type is not supported."""
+
+    status_code = 415
+
+
 class AssistantProvider(Protocol):
     """Adapter interface isolating external LLM SDKs from assistant business logic."""
 
@@ -59,4 +71,14 @@ class AssistantProvider(Protocol):
         language: AssistantLanguage,
     ) -> str:
         """Generate a text reply for the given prompt and bounded history."""
+        ...
+
+    def transcribe_audio(
+        self,
+        *,
+        audio_bytes: bytes,
+        mime_type: str,
+        language: AssistantLanguage,
+    ) -> str:
+        """Transcribe ephemeral audio bytes into text without answering the question."""
         ...

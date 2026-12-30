@@ -780,5 +780,33 @@ export const vatasaraApi = {
         body: payload,
         signal,
       }),
+    transcribe: (
+      params: {
+        audio: Blob;
+        language: T.AssistantLanguage;
+        durationSeconds?: number;
+      },
+      signal?: AbortSignal
+    ) => {
+      const formData = new FormData();
+      const mime = params.audio.type || "audio/webm";
+      const ext = mime.includes("mp4")
+        ? "mp4"
+        : mime.includes("ogg")
+        ? "ogg"
+        : mime.includes("wav")
+        ? "wav"
+        : "webm";
+      formData.append("audio", params.audio, `voice.${ext}`);
+      formData.append("language", params.language);
+      if (typeof params.durationSeconds === "number") {
+        formData.append("duration_seconds", params.durationSeconds.toFixed(2));
+      }
+      return apiRequest<T.AssistantTranscribeResponse>("/assistant/transcribe", {
+        method: "POST",
+        formData,
+        signal,
+      });
+    },
   },
 };

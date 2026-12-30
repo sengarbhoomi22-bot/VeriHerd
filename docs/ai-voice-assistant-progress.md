@@ -254,3 +254,51 @@
 - **Note / Limitation:** `test_assistant_context.py` patches the repository list helpers onto `Step5Store` because `Step5Store` does not back a full PostgreSQL SQLAlchemy engine. Real PostgreSQL integration testing and live Gemini API / browser QA remain unexecuted.
 - **Backend pytest:** `pytest tests/test_assistant_api.py tests/test_assistant_context.py tests/test_ai_summaries_api.py tests/test_config.py -v` — **Pass** (`28 passed, 1 warning in 4.40s`).
 - **Frontend validation:** `npx tsc --noEmit` (`TSC_EXIT:0`), `npm run lint` (`LINT_EXIT:0`, zero warnings/errors), `npm run build` (`BUILD_EXIT:0`, all 16 routes compiled cleanly), `git diff --check` (exit `0`).
+
+
+---
+
+## Step 4 of 5 — Multilingual Voice Input & Transcription
+
+**Date:** 2026-12-30
+**Branch:** `feature/multilingual-support`
+**Initial HEAD:** `30f13db mb` (clean working tree)
+**Status:** Implemented & Validated *(32/32 backend pytest passed; frontend validation recorded below; live Gemini audio test & live browser mic QA not executed in this turn)*
+
+### Architecture Implemented
+- **Backend transcription endpoint (`backend/app/api/v1/endpoints/assistant.py`):**
+  - `POST /api/v1/assistant/transcribe` (requires `get_current_user()`, `get_request_id()`, separate bounded per-user transcription rate limiter).
+  - Reads uploaded audio in 64 KB chunks up to `max_bytes` so oversized uploads are rejected with HTTP `413` before buffering unlimited bytes in memory.
+  - Closes `UploadFile` deterministically in a `finally` block.
+- **Audio validation & ephemeral service (`backend/app/services/assistant/transcription_service.py`):**
+  - Strips codec parameters (e.g., `audio/webm;codecs=opus` → `audio/webm`) and checks against `SUPPORTED_AUDIO_MIME_TYPES` (`415` on unsupported MIME, even with spoofed filenames).
+  - Defaults in `config.py` / `.env.example`: `GEMINI_ASSISTANT_MAX_AUDIO_MB=10`, `GEMINI_ASSISTANT_MAX_AUDIO_SECONDS=60`, `GEMINI_ASSISTANT_TRANSCRIBE_RATE_LIMIT_REQUESTS=15`, `GEMINI_ASSISTANT_TRANSCRIBE_RATE_LIMIT_WINDOW_SECONDS=60`.
+  - Rejects empty / `< 128 bytes` / `< 0.5s` / `> 60s` / unsupported languages (`422`).
+- **Gemini audio adapter (`backend/app/services/assistant/gemini_provider.py`):**
+  - Added `transcribe_audio()` using `types.Part.from_bytes(data=audio_bytes, mime_type=mime_type)` and `client.models.generate_content(...)`.
+  - Strict transcription-only system instruction: preserves spoken language (`en`, `hi` in Devanagari, `mr` in Devanagari), forbids translating or answering, preserves names/numbers/IDs.
+  - Never logs raw audio bytes or full transcripts.
+- **Privacy disclosure:**
+  - Audio is **NOT** stored in PostgreSQL, permanent filesystem, or object storage.
+  - Audio **IS** transmitted ephemerally to Google Gemini for speech-to-text transcription.
+- **Frontend MediaRecorder UI:**
+  - Created `frontend/src/components/assistant/use-audio-recorder.ts` with explicit click-to-record, feature detection, permission-denied/unavailable/unsupported handling, 60s auto-stop timer, `AbortController`, and full `MediaStreamTrack` cleanup on stop, cancel, and unmount.
+  - Updated `frontend/src/services/vatasara-api.ts` (`transcribe` using `FormData` without overriding multipart boundary) and `frontend/src/types/api.ts`.
+  - Updated `assistant-composer.tsx` & `assistant-panel.tsx`: visible recording indicator + timer + Stop/Cancel, uploading spinner, localized errors, and editable transcript insertion into the composer (**NEVER auto-sent**).
+  - Added 16 localized voice strings across `types.ts`, `en.ts`, `hi.ts`, and `mr.ts`.
+
+### Preserved Boundaries
+- Zero TTS, audio playback, wake-word, or continuous listening added (**Step 5 NOT started**).
+- Existing chat, farm-context, and deterministic `ai.py` endpoints remain untouched.
+
+### Validation Results
+- **Backend pytest:** `pytest tests/test_assistant_api.py tests/test_assistant_context.py tests/test_assistant_transcribe.py tests/test_ai_summaries_api.py tests/test_config.py -v` — **Pass** (`32 passed, 1 warning in 4.66s`).
+- **Frontend `tsc`/`lint`/`build`:**
+  - `npx tsc --noEmit`: **Pass** (`TSC_EXIT:0`)
+  - `npm run lint`: **Pass** (`LINT_EXIT:0`, zero warnings/errors)
+  - `npm run build`: **Pass** (`BUILD_EXIT:0`, all 16 routes compiled cleanly)
+  - `git diff --check`: **Pass** (exit `0`)
+- **Live Gemini audio test & live browser microphone QA:** Not executed in this turn.
+
+### Suggested Commit Message
+`feat(assistant): add multilingual voice transcription`

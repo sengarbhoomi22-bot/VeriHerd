@@ -63,3 +63,12 @@ class AssistantStatusResponse(BaseModel):
     enabled: bool
     configured: bool
     provider: str
+
+
+class AssistantTranscribeResponse(BaseModel):
+    """Normalized speech-to-text response (never auto-submitted to chat)."""
+
+    transcript: str
+    language: AssistantLanguage
+    provider: str
+    request_id: str

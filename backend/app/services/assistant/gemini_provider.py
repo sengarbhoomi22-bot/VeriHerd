@@ -151,3 +151,62 @@ class GeminiAssistantProvider:
             )
 
         return reply_text.strip()
+
+    def transcribe_audio(
+        self,
+        *,
+        audio_bytes: bytes,
+        mime_type: str,
+        language: AssistantLanguage,
+    ) -> str:
+        """Transcribe spoken audio bytes strictly to text using Gemini."""
+        client, types = self._get_client_and_types()
+
+        lang_hint = {
+            "en": "English",
+            "hi": "Hindi (Devanagari script)",
+            "mr": "Marathi (Devanagari script)",
+        }[language]
+
+        system_instruction = (
+            "You are a speech-to-text transcription engine. "
+            "Transcribe the spoken audio faithfully into plain text. "
+            f"The user's expected language hint is {lang_hint}, but ALWAYS preserve the actual spoken language "
+            "(English, Hindi in Devanagari, or Marathi in Devanagari). "
+            "Do NOT translate. Do NOT answer the question. Do NOT add commentary or prefixes. "
+            "Preserve names, numbers, dates, and technical identifiers exactly. "
+            "If the audio contains no intelligible speech, return an empty string."
+        )
+
+        contents = [
+            types.Content(
+                role="user",
+                parts=[
+                    types.Part.from_bytes(data=audio_bytes, mime_type=mime_type),
+                    types.Part.from_text(text="Transcribe this audio verbatim."),
+                ],
+            )
+        ]
+
+        config = types.GenerateContentConfig(
+            system_instruction=system_instruction,
+            max_output_tokens=self._max_output_tokens,
+        )
+
+        try:
+            response = client.models.generate_content(
+                model=self._model,
+                contents=contents,
+                config=config,
+            )
+        except Exception as exc:
+            logger.warning(
+                "Gemini audio transcription failed (error_type=%s).",
+                type(exc).__name__,
+            )
+            raise _classify_provider_exception(exc) from exc
+
+        transcript = getattr(response, "text", None)
+        if not isinstance(transcript, str):
+            return ""
+        return transcript.strip()

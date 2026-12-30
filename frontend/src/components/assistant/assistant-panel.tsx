@@ -12,6 +12,7 @@ import {
   type AssistantMessage,
 } from "./assistant-message-list";
 import { AssistantComposer } from "./assistant-composer";
+import { useAudioRecorder } from "./use-audio-recorder";
 
 const MAX_HISTORY_MESSAGES = 20;
 
@@ -49,8 +50,19 @@ export function AssistantPanel({
   const [isSending, setIsSending] = useState(false);
   const [errorKind, setErrorKind] = useState<ErrorKind | null>(null);
   const [failedPrompt, setFailedPrompt] = useState<string | null>(null);
+  const [voiceNotice, setVoiceNotice] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const titleId = `${panelId}-title`;
+
+  const handleTranscript = useCallback((transcript: string) => {
+    setDraft((prev) => (prev.trim() ? `${prev.trim()} ${transcript}` : transcript));
+    setVoiceNotice(t.assistant.voiceTranscriptReady);
+  }, [t.assistant.voiceTranscriptReady]);
+
+  const recorder = useAudioRecorder({
+    language,
+    onTranscript: handleTranscript,
+  });
 
   useEffect(() => {
     return () => {
@@ -88,6 +100,7 @@ export function AssistantPanel({
 
       setErrorKind(null);
       setFailedPrompt(null);
+      setVoiceNotice(null);
       setIsSending(true);
 
       if (!options?.isRetry) {
@@ -184,9 +197,23 @@ export function AssistantPanel({
       />
       <AssistantComposer
         value={draft}
-        onChange={setDraft}
+        onChange={(next) => {
+          setDraft(next);
+          if (voiceNotice) setVoiceNotice(null);
+          if (recorder.errorKind) recorder.clearError();
+        }}
         onSend={handleSend}
         isSending={isSending}
+        voiceStatus={recorder.status}
+        voiceElapsedSeconds={recorder.elapsedSeconds}
+        voiceErrorKind={recorder.errorKind}
+        voiceNotice={voiceNotice}
+        onStartVoice={() => {
+          setVoiceNotice(null);
+          void recorder.startRecording();
+        }}
+        onStopVoice={recorder.stopRecording}
+        onCancelVoice={recorder.cancelRecording}
       />
     </section>
   );

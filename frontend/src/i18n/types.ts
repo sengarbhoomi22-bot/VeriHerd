@@ -1543,5 +1543,21 @@ export interface TranslationKeys {
     connectionError: string;
     responseError: string;
     sourcesLabel: string;
+    voiceStart: string;
+    voiceStop: string;
+    voiceCancel: string;
+    voiceRequestingPermission: string;
+    voiceRecording: string;
+    voiceUploading: string;
+    voiceTranscriptReady: string;
+    voicePermissionDenied: string;
+    voiceUnavailable: string;
+    voiceUnsupportedBrowser: string;
+    voiceTooLong: string;
+    voiceTooLarge: string;
+    voiceUnsupportedFormat: string;
+    voiceNoSpeech: string;
+    voiceFailed: string;
+    voiceCancelled: string;
   };
 }

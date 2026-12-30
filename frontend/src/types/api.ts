@@ -1427,3 +1427,10 @@ export interface AssistantStatusResponse {
   configured: boolean;
   provider: string;
 }
+
+export interface AssistantTranscribeResponse {
+  transcript: string;
+  language: AssistantLanguage;
+  provider: string;
+  request_id: string;
+}
