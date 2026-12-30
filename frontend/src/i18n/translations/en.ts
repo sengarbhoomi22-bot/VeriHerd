@@ -1557,20 +1557,34 @@ export const en: TranslationKeys = {
     capLivestockHealth: "Livestock-related information",
     capGeneralFarming: "General farming questions",
     notConnectedNotice:
-      "Preview mode: the AI backend is not yet connected in this step. Sending messages and voice recording will be enabled in upcoming updates.",
+      "General chat mode: answers are powered by AI and do not access private farm or animal records yet. Voice recording will be enabled in a later update.",
     suggestionsTitle: "Suggested questions",
     suggestionUseVeriHerd: "How do I use Vatasara?",
     suggestionManageAnimals: "How can I manage my animals?",
     suggestionTrackHealth: "How can I track animal health?",
     suggestionAssistantHelp: "What can this assistant help me with?",
     emptyStateLabel: "No messages yet",
-    inputPlaceholder: "Type a question (chat coming soon)...",
+    inputPlaceholder: "Type a question...",
     inputLabel: "Ask Vatasara Assistant",
     sendLabel: "Send message",
-    sendDisabledReason: "Chat will be enabled after AI backend integration.",
+    sendDisabledReason: "Type a message to send.",
     micLabel: "Voice recording",
     micDisabledReason: "Voice recording will be available in a later update.",
     disclaimer:
       "AI responses are informational and do not replace professional veterinary advice.",
+    sendingMessage: "Sending message...",
+    thinking: "Assistant is thinking...",
+    retry: "Retry",
+    emptyMessageError: "Please enter a question before sending.",
+    serviceUnavailable:
+      "The AI assistant is currently unavailable or not configured on the server.",
+    rateLimited:
+      "Too many requests right now. Please wait a moment and try again.",
+    timeoutError:
+      "The assistant took too long to respond. Please try again.",
+    connectionError:
+      "Could not reach the server. Check your connection and try again.",
+    responseError:
+      "Unable to get a response from the assistant. Please try again.",
   },
 };

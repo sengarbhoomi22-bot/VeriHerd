@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Mic, Send } from "lucide-react";
+import { Loader2, Mic, Send } from "lucide-react";
 import { useTranslations } from "@/i18n";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
@@ -14,10 +14,27 @@ import {
 interface AssistantComposerProps {
   value: string;
   onChange: (value: string) => void;
+  onSend: () => void;
+  isSending: boolean;
 }
 
-export function AssistantComposer({ value, onChange }: AssistantComposerProps) {
+export function AssistantComposer({
+  value,
+  onChange,
+  onSend,
+  isSending,
+}: AssistantComposerProps) {
   const t = useTranslations();
+  const canSend = value.trim().length > 0 && !isSending;
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      if (canSend) {
+        onSend();
+      }
+    }
+  };
 
   return (
     <div className="shrink-0 border-t-2 border-ink bg-surface px-3.5 py-3 space-y-2">
@@ -25,9 +42,11 @@ export function AssistantComposer({ value, onChange }: AssistantComposerProps) {
         <Textarea
           value={value}
           onChange={(e) => onChange(e.target.value)}
+          onKeyDown={handleKeyDown}
           placeholder={t.assistant.inputPlaceholder}
           aria-label={t.assistant.inputLabel}
           rows={2}
+          disabled={isSending}
           className="min-h-[44px] max-h-28 resize-none text-xs leading-relaxed"
         />
 
@@ -55,22 +74,43 @@ export function AssistantComposer({ value, onChange }: AssistantComposerProps) {
 
           <Tooltip delayDuration={150}>
             <TooltipTrigger asChild>
-              <span className="inline-flex" tabIndex={0}>
+              <span className="inline-flex">
                 <Button
                   type="button"
                   size="sm"
                   variant="forest"
-                  disabled
-                  aria-label={`${t.assistant.sendLabel}: ${t.assistant.sendDisabledReason}`}
-                  title={t.assistant.sendDisabledReason}
+                  disabled={!canSend}
+                  onClick={onSend}
+                  aria-label={
+                    isSending
+                      ? t.assistant.sendingMessage
+                      : canSend
+                      ? t.assistant.sendLabel
+                      : `${t.assistant.sendLabel}: ${t.assistant.sendDisabledReason}`
+                  }
+                  title={
+                    isSending
+                      ? t.assistant.sendingMessage
+                      : canSend
+                      ? t.assistant.sendLabel
+                      : t.assistant.sendDisabledReason
+                  }
                   className="h-9 w-9 p-0 disabled:opacity-55"
                 >
-                  <Send className="h-4 w-4" aria-hidden="true" />
+                  {isSending ? (
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Send className="h-4 w-4" aria-hidden="true" />
+                  )}
                 </Button>
               </span>
             </TooltipTrigger>
             <TooltipContent side="left">
-              {t.assistant.sendDisabledReason}
+              {isSending
+                ? t.assistant.sendingMessage
+                : canSend
+                ? t.assistant.sendLabel
+                : t.assistant.sendDisabledReason}
             </TooltipContent>
           </Tooltip>
         </div>

@@ -1533,5 +1533,14 @@ export interface TranslationKeys {
     micLabel: string;
     micDisabledReason: string;
     disclaimer: string;
+    sendingMessage: string;
+    thinking: string;
+    retry: string;
+    emptyMessageError: string;
+    serviceUnavailable: string;
+    rateLimited: string;
+    timeoutError: string;
+    connectionError: string;
+    responseError: string;
   };
 }

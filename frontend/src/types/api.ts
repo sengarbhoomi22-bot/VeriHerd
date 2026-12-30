@@ -1396,3 +1396,30 @@ export interface WelfareTierResponse {
   verified_by_user_id: string | null;
   verified_at: string | null;
 }
+
+export type AssistantLanguage = "en" | "hi" | "mr";
+export type AssistantMessageRole = "user" | "assistant";
+
+export interface AssistantHistoryMessage {
+  role: AssistantMessageRole;
+  content: string;
+}
+
+export interface AssistantChatRequest {
+  message: string;
+  language: AssistantLanguage;
+  history: AssistantHistoryMessage[];
+}
+
+export interface AssistantChatResponse {
+  reply: string;
+  language: AssistantLanguage;
+  provider: string;
+  request_id: string;
+}
+
+export interface AssistantStatusResponse {
+  enabled: boolean;
+  configured: boolean;
+  provider: string;
+}

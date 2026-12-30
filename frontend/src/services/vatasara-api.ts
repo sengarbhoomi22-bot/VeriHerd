@@ -770,4 +770,15 @@ export const vatasaraApi = {
         signal,
       }),
   },
+
+  assistant: {
+    status: (signal?: AbortSignal) =>
+      apiRequest<T.AssistantStatusResponse>("/assistant/status", { signal }),
+    chat: (payload: T.AssistantChatRequest, signal?: AbortSignal) =>
+      apiRequest<T.AssistantChatResponse>("/assistant/chat", {
+        method: "POST",
+        body: payload,
+        signal,
+      }),
+  },
 };

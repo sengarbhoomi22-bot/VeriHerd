@@ -115,3 +115,74 @@
 - `npm run build`: **Pass** (`BUILD_EXIT:0`, all 16 routes compiled cleanly)
 - `git diff --check`: **Pass** (verified below)
 - Live browser QA: **Not executed in this turn** (browser subagent quota limit `429` and dev server stopped).
+
+
+---
+
+## Step 2 of 5 — Secure Gemini Backend & Typed Multilingual Text Chat
+
+**Date:** 2026-12-30
+**Branch:** `feature/multilingual-support`
+**Initial HEAD:** `b574856 kv` (clean working tree)
+**Status:** Implemented & Validated *(mock-provider backend tests + frontend static/build validation passed; live Gemini API test and live browser QA not executed in this turn)*
+
+### Scope Completed
+- Added backend-only Gemini SDK dependency `google-genai>=1.0.0,<2.0.0` to `backend/requirements.txt` (imported lazily inside `GeminiAssistantProvider`).
+- Added environment-based settings to `backend/app/core/config.py` and safe empty placeholders to `backend/.env.example`:
+  - `GEMINI_API_KEY`, `GEMINI_ASSISTANT_ENABLED`, `GEMINI_ASSISTANT_MODEL` (`gemini-2.5-flash`), `GEMINI_ASSISTANT_TIMEOUT_SECONDS` (`20.0`), `GEMINI_ASSISTANT_MAX_HISTORY_TURNS` (`10`), `GEMINI_ASSISTANT_MAX_MESSAGE_LENGTH` (`2000`), `GEMINI_ASSISTANT_RATE_LIMIT_REQUESTS` (`20`), `GEMINI_ASSISTANT_RATE_LIMIT_WINDOW_SECONDS` (`60`).
+- Created modular assistant service package under `backend/app/services/assistant/`:
+  - `base.py` — `AssistantProvider` protocol, `AssistantTurn`, normalized error hierarchy (`503`/`504`/`429`/`502`).
+  - `gemini_provider.py` — `GeminiAssistantProvider` isolating all `google-genai` SDK calls and classifying raw errors without leaking keys, prompts, or stack traces.
+  - `rate_limit.py` — `BoundedUserRateLimiter` (thread-safe LRU-bounded process-local sliding-window limiter; documented as single-worker only).
+  - `assistant_service.py` — server-controlled multilingual system prompt (`Vatasara Assistant` / `वातसारा सहायक` / `वातसारा सहाय्यक`), veterinary safety rules, general-chat-only scope (zero farm/animal/clinical DB queries), and prompt-injection defense.
+- Added Pydantic schemas (`backend/app/schemas/assistant.py`) with `extra="forbid"`, non-empty trimming, strict role/language literals, and bounded lengths.
+- Created authenticated router `backend/app/api/v1/endpoints/assistant.py` and registered it in `backend/app/api/v1/router.py`:
+  - `GET /api/v1/assistant/status` (`get_current_user`)
+  - `POST /api/v1/assistant/chat` (`get_current_user`, `get_request_id`, injectable provider & rate limiter)
+- Preserved existing deterministic `backend/app/api/v1/endpoints/ai.py` and `backend/app/services/ai.py` completely untouched.
+- Wired the Step 1 floating UI (`assistant-panel.tsx`, `assistant-message-list.tsx`, `assistant-composer.tsx`) to `vatasaraApi.assistant.chat` via `frontend/src/types/api.ts` and `frontend/src/services/vatasara-api.ts` with Enter-to-send, Shift+Enter newline, duplicate-send prevention, `AbortController` cleanup, in-memory bounded history (20 messages), Retry on failure, localized error messages (`en`, `hi`, `mr`), and Microphone button kept disabled.
+
+### Security & Privacy Controls
+- Zero `NEXT_PUBLIC_GEMINI_API_KEY` or browser-side key usage; `backend/.env` confirmed ignored by `.gitignore:21`.
+- Disabled assistant or missing key fails closed with HTTP `503` (never returns fake AI responses).
+- User identity derived strictly from `get_current_user()`.
+- Extra fields (`user_id`, `system_instruction`, etc.) and `system` history roles rejected with `422`.
+- Zero farm/animal/clinical database queries in Step 2; zero PostgreSQL conversation storage or migrations.
+- Process-local per-user sliding-window rate limiter (`max_users=4096`) returns `429` when exceeded (not distributed across multiple workers).
+
+### Test Coverage & Validation Results
+- **Backend pytest (mock provider — zero live Gemini calls):**
+  - `pytest tests/test_assistant_api.py tests/test_ai_summaries_api.py tests/test_config.py -v`: **Pass** (`17 passed, 1 warning in 5.96s`)
+  - Covers: `401` unauthenticated, `en`/`hi`/`mr` localized identities & instructions, `422` empty/unsupported language/system role/extra fields, oversized message & history, `503` disabled & missing key, `504` timeout, `429` upstream & per-user rate limit, secret-safe error classification, prompt-injection isolation, plus existing `ai_summaries` and `config` regressions.
+- **Live Gemini API test:** Not executed in this turn (no live call performed).
+- **Frontend static/build validation:**
+  - `npx tsc --noEmit`: **Pass** (`TSC_EXIT:0`)
+  - `npm run lint`: **Pass** (`LINT_EXIT:0`, zero warnings/errors)
+  - `npm run build`: **Pass** (`BUILD_EXIT:0`, all 16 routes compiled cleanly)
+  - `git diff --check`: **Pass** (verified in final Git check)
+- **Live browser QA:** Not executed in this turn (browser subagent quota limit `429`).
+
+### Known Limitations & Out-of-Scope
+- `BoundedUserRateLimiter` is process-local (single worker); multi-worker production requires Redis or gateway rate limiting.
+- `google-genai` must be installed in the runtime backend environment (`pip install -r backend/requirements.txt`) to enable live Gemini calls.
+- Steps 3–5 (farm-specific context, audio recording/transcription, TTS playback) are intentionally NOT started.
+
+### Suggested Commit Message
+`feat(assistant): add secure Gemini-powered multilingual chat`
+
+
+---
+
+## Step 2 Focused Security & Test-Coverage Audit
+
+**Date:** 2026-12-30
+**Branch:** `feature/multilingual-support`
+
+### Audit Findings & Additions
+- **Security audit:** All 16 backend security checks passed (`get_current_user` on both `/status` and `/chat`, `extra="forbid"` rejecting `user_id`/`system_instruction`, zero DB queries in Step 2, safe `503`/`504`/`429`/`502` mappings, secret-safe logging/errors, lazy `google-genai` import, bounded LRU process-local rate limiter).
+- **Test coverage gaps filled** in `backend/tests/test_assistant_api.py`:
+  1. `test_unauthenticated_status_rejected_401` — verifies `GET /api/v1/assistant/status` returns `401` unauthenticated.
+  2. `test_empty_provider_reply_returns_502_and_limiter_bounds_memory` — verifies blank reply returns `502` and `BoundedUserRateLimiter(max_users=2)` evicts LRU entry `u1`.
+  3. `test_chat_endpoint_does_not_depend_on_farm_db_session` — overrides `get_db` to raise `AssertionError` and confirms `POST /api/v1/assistant/chat` succeeds without touching the database.
+- **No production application code defects found**; frontend `tsc`, `lint`, and `build` remained unchanged (`TSC_EXIT:0`, `LINT_EXIT:0`, `BUILD_EXIT:0` from Step 2 build).
+- **Pytest after audit additions:** **Pass** (`20 passed, 1 warning in 6.64s`).

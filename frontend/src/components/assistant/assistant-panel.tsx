@@ -1,6 +1,10 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useLanguage, useTranslations } from "@/i18n";
+import { ApiError } from "@/lib/api-client";
+import { vatasaraApi } from "@/services/vatasara-api";
+import type { AssistantHistoryMessage } from "@/types/api";
 import { AssistantHeader } from "./assistant-header";
 import {
   AssistantMessageList,
@@ -8,10 +12,27 @@ import {
 } from "./assistant-message-list";
 import { AssistantComposer } from "./assistant-composer";
 
+const MAX_HISTORY_MESSAGES = 20;
+
 interface AssistantPanelProps {
   panelId: string;
   activeFarmName?: string | null;
   onClose: () => void;
+}
+
+type ErrorKind =
+  | "empty"
+  | "unavailable"
+  | "rateLimited"
+  | "timeout"
+  | "connection"
+  | "response";
+
+function makeMessageId(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  return `msg-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`;
 }
 
 export function AssistantPanel({
@@ -19,9 +40,123 @@ export function AssistantPanel({
   activeFarmName,
   onClose,
 }: AssistantPanelProps) {
+  const t = useTranslations();
+  const { language } = useLanguage();
   const [draft, setDraft] = useState("");
-  const messages: AssistantMessage[] = [];
+  const [messages, setMessages] = useState<AssistantMessage[]>([]);
+  const [isSending, setIsSending] = useState(false);
+  const [errorKind, setErrorKind] = useState<ErrorKind | null>(null);
+  const [failedPrompt, setFailedPrompt] = useState<string | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
   const titleId = `${panelId}-title`;
+
+  useEffect(() => {
+    return () => {
+      abortRef.current?.abort();
+    };
+  }, []);
+
+  const errorMessage =
+    errorKind === null
+      ? null
+      : errorKind === "empty"
+      ? t.assistant.emptyMessageError
+      : errorKind === "unavailable"
+      ? t.assistant.serviceUnavailable
+      : errorKind === "rateLimited"
+      ? t.assistant.rateLimited
+      : errorKind === "timeout"
+      ? t.assistant.timeoutError
+      : errorKind === "connection"
+      ? t.assistant.connectionError
+      : t.assistant.responseError;
+
+  const sendPrompt = useCallback(
+    async (rawText: string, options?: { isRetry?: boolean }) => {
+      const text = rawText.trim();
+      if (!text) {
+        setErrorKind("empty");
+        return;
+      }
+      if (isSending) return;
+
+      const history: AssistantHistoryMessage[] = messages
+        .slice(-MAX_HISTORY_MESSAGES)
+        .map((m) => ({ role: m.role, content: m.content }));
+
+      setErrorKind(null);
+      setFailedPrompt(null);
+      setIsSending(true);
+
+      if (!options?.isRetry) {
+        const userMessage: AssistantMessage = {
+          id: makeMessageId(),
+          role: "user",
+          content: text,
+          createdAt: new Date().toISOString(),
+        };
+        setMessages((prev) => [...prev.slice(-(MAX_HISTORY_MESSAGES - 1)), userMessage]);
+        setDraft("");
+      }
+
+      abortRef.current?.abort();
+      const controller = new AbortController();
+      abortRef.current = controller;
+
+      try {
+        const res = await vatasaraApi.assistant.chat(
+          {
+            message: text,
+            language,
+            history: options?.isRetry
+              ? messages
+                  .slice(0, -1)
+                  .slice(-MAX_HISTORY_MESSAGES)
+                  .map((m) => ({ role: m.role, content: m.content }))
+              : history,
+          },
+          controller.signal
+        );
+
+        if (controller.signal.aborted) return;
+
+        const assistantMessage: AssistantMessage = {
+          id: makeMessageId(),
+          role: "assistant",
+          content: res.reply,
+          createdAt: new Date().toISOString(),
+        };
+        setMessages((prev) => [...prev.slice(-(MAX_HISTORY_MESSAGES - 1)), assistantMessage]);
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        setFailedPrompt(text);
+        if (err instanceof ApiError) {
+          if (err.status === 503) setErrorKind("unavailable");
+          else if (err.status === 429) setErrorKind("rateLimited");
+          else if (err.status === 504) setErrorKind("timeout");
+          else if (err.status === 0) setErrorKind("connection");
+          else setErrorKind("response");
+        } else {
+          setErrorKind("connection");
+        }
+      } finally {
+        if (abortRef.current === controller) {
+          abortRef.current = null;
+        }
+        setIsSending(false);
+      }
+    },
+    [isSending, language, messages]
+  );
+
+  const handleSend = useCallback(() => {
+    void sendPrompt(draft);
+  }, [draft, sendPrompt]);
+
+  const handleRetry = useCallback(() => {
+    if (!failedPrompt) return;
+    void sendPrompt(failedPrompt, { isRetry: true });
+  }, [failedPrompt, sendPrompt]);
 
   return (
     <section
@@ -38,9 +173,17 @@ export function AssistantPanel({
       />
       <AssistantMessageList
         messages={messages}
+        isSending={isSending}
+        errorMessage={errorMessage}
+        onRetry={failedPrompt ? handleRetry : undefined}
         onSelectSuggestion={(question) => setDraft(question)}
       />
-      <AssistantComposer value={draft} onChange={setDraft} />
+      <AssistantComposer
+        value={draft}
+        onChange={setDraft}
+        onSend={handleSend}
+        isSending={isSending}
+      />
     </section>
   );
 }
