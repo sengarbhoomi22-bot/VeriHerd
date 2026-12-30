@@ -1496,4 +1496,36 @@ export const hi: TranslationKeys = {
     viewAdoption: "गोद लेना देखें",
     active: "सक्रिय",
   },
+
+  assistant: {
+    title: "वातसारा सहायक",
+    launcherOpen: "वातसारा सहायक खोलें",
+    launcherClose: "वातसारा सहायक बंद करें",
+    close: "सहायक बंद करें",
+    panelLabel: "वातसारा सहायक पैनल",
+    activeFarmLabel: "सक्रिय फार्म",
+    welcomeTitle: "वातसारा सहायक में आपका स्वागत है",
+    welcomeDescription:
+      "यह सहायक आपके फार्म कार्यक्षेत्र को समझने और पशु देखभाल रिकॉर्ड प्रबंधित करने में आपकी सहायता करेगा।",
+    capWorkflows: "वातसारा की विशेषताएँ और कार्यप्रणाली",
+    capFarmManagement: "फार्म प्रबंधन से जुड़े प्रश्न",
+    capLivestockHealth: "पशुधन से संबंधित जानकारी",
+    capGeneralFarming: "सामान्य खेती और पशुपालन प्रश्न",
+    notConnectedNotice:
+      "पूर्वावलोकन मोड: इस चरण में AI बैकएंड अभी कनेक्ट नहीं है। संदेश भेजना और आवाज़ रिकॉर्डिंग आगामी अपडेट में सक्षम होंगे।",
+    suggestionsTitle: "सुझाए गए प्रश्न",
+    suggestionUseVeriHerd: "मैं वातसारा का उपयोग कैसे करूँ?",
+    suggestionManageAnimals: "मैं अपने पशुओं का प्रबंधन कैसे कर सकता हूं?",
+    suggestionTrackHealth: "मैं पशु स्वास्थ्य को कैसे ट्रैक कर सकता हूं?",
+    suggestionAssistantHelp: "यह सहायक मेरी किस प्रकार मदद कर सकता है?",
+    emptyStateLabel: "अभी तक कोई संदेश नहीं",
+    inputPlaceholder: "एक प्रश्न लिखें (चैट जल्द आ रही है)...",
+    inputLabel: "वातसारा सहायक से पूछें",
+    sendLabel: "संदेश भेजें",
+    sendDisabledReason: "AI बैकएंड एकीकरण के बाद चैट सक्षम की जाएगी।",
+    micLabel: "आवाज़ रिकॉर्डिंग",
+    micDisabledReason: "आवाज़ रिकॉर्डिंग बाद के अपडेट में उपलब्ध होगी।",
+    disclaimer:
+      "AI के उत्तर केवल जानकारी के लिए हैं और पेशेवर पशु चिकित्सा सलाह का विकल्प नहीं हैं।",
+  },
 };

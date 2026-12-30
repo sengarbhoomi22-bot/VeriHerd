@@ -1504,4 +1504,34 @@ export interface TranslationKeys {
     viewAdoption: string;
     active: string;
   };
+
+  // AI Voice Assistant (Step 1 UI Foundation)
+  assistant: {
+    title: string;
+    launcherOpen: string;
+    launcherClose: string;
+    close: string;
+    panelLabel: string;
+    activeFarmLabel: string;
+    welcomeTitle: string;
+    welcomeDescription: string;
+    capWorkflows: string;
+    capFarmManagement: string;
+    capLivestockHealth: string;
+    capGeneralFarming: string;
+    notConnectedNotice: string;
+    suggestionsTitle: string;
+    suggestionUseVeriHerd: string;
+    suggestionManageAnimals: string;
+    suggestionTrackHealth: string;
+    suggestionAssistantHelp: string;
+    emptyStateLabel: string;
+    inputPlaceholder: string;
+    inputLabel: string;
+    sendLabel: string;
+    sendDisabledReason: string;
+    micLabel: string;
+    micDisabledReason: string;
+    disclaimer: string;
+  };
 }

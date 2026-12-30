@@ -1496,4 +1496,36 @@ export const mr: TranslationKeys = {
     viewAdoption: "दत्तक पहा",
     active: "सक्रिय",
   },
+
+  assistant: {
+    title: "वातसारा सहाय्यक",
+    launcherOpen: "वातसारा सहाय्यक उघडा",
+    launcherClose: "वातसारा सहाय्यक बंद करा",
+    close: "सहाय्यक बंद करा",
+    panelLabel: "वातसारा सहाय्यक पॅनेल",
+    activeFarmLabel: "सक्रिय फार्म",
+    welcomeTitle: "वातसारा सहाय्यकमध्ये आपले स्वागत आहे",
+    welcomeDescription:
+      "हा सहाय्यक तुम्हाला तुमचे फार्म कार्यक्षेत्र समजून घेण्यात आणि पशुसंगोपन नोंदी पाहण्यात मदत करेल.",
+    capWorkflows: "वातसाराची वैशिष्ट्ये आणि कार्यपद्धती",
+    capFarmManagement: "फार्म व्यवस्थापनाशी संबंधित प्रश्न",
+    capLivestockHealth: "पशुधनाशी संबंधित माहिती",
+    capGeneralFarming: "सामान्य शेती आणि पशुपालन प्रश्न",
+    notConnectedNotice:
+      "पूर्वावलोकन मोड: या टप्प्यात AI बॅकएंड अद्याप जोडलेला नाही. संदेश पाठवणे आणि व्हॉइस रेकॉर्डिंग पुढील अपडेटमध्ये सुरू होईल.",
+    suggestionsTitle: "सुचवलेले प्रश्न",
+    suggestionUseVeriHerd: "मी वातसारा कसे वापरू?",
+    suggestionManageAnimals: "मी माझ्या जनावरांचे व्यवस्थापन कसे करू शकतो?",
+    suggestionTrackHealth: "मी जनावरांच्या आरोग्याचा मागोवा कसा घेऊ शकतो?",
+    suggestionAssistantHelp: "हा सहाय्यक मला कशी मदत करू शकतो?",
+    emptyStateLabel: "अद्याप कोणतेही संदेश नाहीत",
+    inputPlaceholder: "प्रश्न टाइप करा (चॅट लवकरच येत आहे)...",
+    inputLabel: "वातसारा सहाय्यकाला विचारा",
+    sendLabel: "संदेश पाठवा",
+    sendDisabledReason: "AI बॅकएंड जोडल्यानंतर चॅट सुरू केली जाईल.",
+    micLabel: "व्हॉइस रेकॉर्डिंग",
+    micDisabledReason: "व्हॉइस रेकॉर्डिंग पुढील अपडेटमध्ये उपलब्ध होईल.",
+    disclaimer:
+      "AI उत्तरे केवळ माहितीसाठी आहेत आणि व्यावसायिक पशुवैद्यकीय सल्ल्याचा पर्याय नाहीत.",
+  },
 };

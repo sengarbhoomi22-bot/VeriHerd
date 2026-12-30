@@ -1541,4 +1541,36 @@ export const en: TranslationKeys = {
     viewAdoption: "View adoption",
     active: "Active",
   },
+
+  assistant: {
+    title: "Vatasara Assistant",
+    launcherOpen: "Open Vatasara Assistant",
+    launcherClose: "Close Vatasara Assistant",
+    close: "Close assistant",
+    panelLabel: "Vatasara Assistant panel",
+    activeFarmLabel: "Active farm",
+    welcomeTitle: "Welcome to Vatasara Assistant",
+    welcomeDescription:
+      "This assistant will help you navigate your farm workspace and understand livestock care records.",
+    capWorkflows: "Vatasara features and functionality",
+    capFarmManagement: "Farm management questions",
+    capLivestockHealth: "Livestock-related information",
+    capGeneralFarming: "General farming questions",
+    notConnectedNotice:
+      "Preview mode: the AI backend is not yet connected in this step. Sending messages and voice recording will be enabled in upcoming updates.",
+    suggestionsTitle: "Suggested questions",
+    suggestionUseVeriHerd: "How do I use Vatasara?",
+    suggestionManageAnimals: "How can I manage my animals?",
+    suggestionTrackHealth: "How can I track animal health?",
+    suggestionAssistantHelp: "What can this assistant help me with?",
+    emptyStateLabel: "No messages yet",
+    inputPlaceholder: "Type a question (chat coming soon)...",
+    inputLabel: "Ask Vatasara Assistant",
+    sendLabel: "Send message",
+    sendDisabledReason: "Chat will be enabled after AI backend integration.",
+    micLabel: "Voice recording",
+    micDisabledReason: "Voice recording will be available in a later update.",
+    disclaimer:
+      "AI responses are informational and do not replace professional veterinary advice.",
+  },
 };
