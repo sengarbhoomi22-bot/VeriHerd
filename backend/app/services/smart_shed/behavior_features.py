@@ -155,6 +155,8 @@ class MotionFeatureExtractor:
                     # 0° = right, 90° = down (image coordinates)
                     angle = math.degrees(math.atan2(wdy, wdx))
                     direction_deg = round(angle % 360.0, 2)
+                    if direction_deg >= 360.0:
+                        direction_deg = 0.0
 
         vis_duration = max(
             0.0, detection.timestamp_seconds - self._visibility_start[tid]
