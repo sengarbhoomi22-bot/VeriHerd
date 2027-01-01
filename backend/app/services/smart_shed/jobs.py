@@ -206,10 +206,9 @@ class SmartShedJobManager:
                 metadata = self.get_video_metadata(job.video_id)
 
                 logger.info(
-                    "Smart Shed job %s: metadata loaded. Duration=%s seconds, file=%s",
+                    "Smart Shed job %s: metadata loaded. Duration=%s seconds.",
                     safe_job_id,
                     metadata.duration_seconds,
-                    metadata.file_path,
                 )
 
                 logger.info(
@@ -485,7 +484,8 @@ class SmartShedJobManager:
         job = self.get_job(job_id)
         if job.status != "completed" or not job.behavior_available:
             raise OutputNotReadyError(
-                f"Behaviour analytics are not available for job {job_id}."
+                f"Behaviour analytics are not available for job {job.job_id} "
+                f"(status: {job.status})."
             )
         json_path = self.storage.build_output_dir(job.job_id) / "analytics.json"
         if not json_path.is_file():
