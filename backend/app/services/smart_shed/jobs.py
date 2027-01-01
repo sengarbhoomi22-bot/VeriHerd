@@ -1,3 +1,4 @@
+
 """Prototype local job registry and serialized background executor for Smart Shed.
 
 Limitations (prototype stage — no Redis/Celery or PostgreSQL tables yet):
@@ -173,7 +174,13 @@ class SmartShedJobManager:
     ) -> SmartShedJobResponse:
         """Execute a queued job under the processing lock so tracker state stays isolated."""
         safe_job_id = self._validate_job_id(job_id)
+
         with self._processing_lock:
+            logger.info(
+                "Smart Shed job %s: processing lock acquired.",
+                safe_job_id,
+            )
+
             job = self.get_job(safe_job_id)
             started_at = datetime.now(timezone.utc)
             job = job.model_copy(
@@ -185,8 +192,31 @@ class SmartShedJobManager:
             )
             self._save_job(job)
 
+            logger.info(
+                "Smart Shed job %s: status updated to processing.",
+                safe_job_id,
+            )
+
             try:
+                logger.info(
+                    "Smart Shed job %s: loading video metadata.",
+                    safe_job_id,
+                )
+
                 metadata = self.get_video_metadata(job.video_id)
+
+                logger.info(
+                    "Smart Shed job %s: metadata loaded. Duration=%s seconds, file=%s",
+                    safe_job_id,
+                    metadata.duration_seconds,
+                    metadata.file_path,
+                )
+
+                logger.info(
+                    "Smart Shed job %s: starting video processing pipeline.",
+                    safe_job_id,
+                )
+
                 summary, _ = run_video_processing_pipeline(
                     job_id=safe_job_id,
                     metadata=metadata,
@@ -204,6 +234,12 @@ class SmartShedJobManager:
                         options.show_behavior_overlay if options else None
                     ),
                 )
+
+                logger.info(
+                    "Smart Shed job %s: video processing pipeline completed.",
+                    safe_job_id,
+                )
+
                 completed = job.model_copy(
                     update={
                         "status": "completed",
@@ -216,6 +252,7 @@ class SmartShedJobManager:
                 )
                 self._save_job(completed)
                 return completed
+
             except (
                 CorruptedVideoError,
                 VideoDurationExceededError,
@@ -223,7 +260,11 @@ class SmartShedJobManager:
                 UnsupportedVideoFormatError,
                 UploadTooLargeError,
             ) as exc:
-                logger.warning("Smart Shed job %s rejected due to input error: %s", safe_job_id, exc)
+                logger.warning(
+                    "Smart Shed job %s rejected due to input error: %s",
+                    safe_job_id,
+                    exc,
+                )
                 failed = job.model_copy(
                     update={
                         "status": "failed",
@@ -234,38 +275,60 @@ class SmartShedJobManager:
                 )
                 self._save_job(failed)
                 return failed
+
             except ModelLoadError as exc:
-                logger.exception("Smart Shed job %s model load failed: %s", safe_job_id, exc)
+                logger.exception(
+                    "Smart Shed job %s model load failed: %s",
+                    safe_job_id,
+                    exc,
+                )
                 failed = job.model_copy(
                     update={
                         "status": "failed",
                         "completed_at": datetime.now(timezone.utc),
                         "output_available": False,
-                        "error_message": "Video detection model is unavailable. Check server configuration.",
+                        "error_message": (
+                            "Video detection model is unavailable. "
+                            "Check server configuration."
+                        ),
                     }
                 )
                 self._save_job(failed)
                 return failed
+
             except StorageError as exc:
-                logger.exception("Smart Shed job %s storage failed: %s", safe_job_id, exc)
+                logger.exception(
+                    "Smart Shed job %s storage failed: %s",
+                    safe_job_id,
+                    exc,
+                )
                 failed = job.model_copy(
                     update={
                         "status": "failed",
                         "completed_at": datetime.now(timezone.utc),
                         "output_available": False,
-                        "error_message": "Failed to read or store video processing artifacts.",
+                        "error_message": (
+                            "Failed to read or store video processing artifacts."
+                        ),
                     }
                 )
                 self._save_job(failed)
                 return failed
+
             except (InvalidZoneConfigError, VideoProcessingError, Exception) as exc:
-                logger.exception("Smart Shed job %s failed: %s", safe_job_id, exc)
+                logger.exception(
+                    "Smart Shed job %s failed: %s",
+                    safe_job_id,
+                    exc,
+                )
                 failed = job.model_copy(
                     update={
                         "status": "failed",
                         "completed_at": datetime.now(timezone.utc),
                         "output_available": False,
-                        "error_message": "Video processing failed due to an internal error.",
+                        "error_message": (
+                            "Video processing failed due to an internal error."
+                        ),
                     }
                 )
                 self._save_job(failed)
@@ -310,7 +373,7 @@ class SmartShedJobManager:
         job = self.get_job(job_id)
         if job.status != "completed":
             raise OutputNotReadyError(
-                f"Detection results are not ready for job {job.job_id} (status: {job.status})."
+                f"Detection results are not ready for job {job.job_id}."
             )
         json_path = self.storage.build_output_dir(job.job_id) / "detections.json"
         if not json_path.is_file():
@@ -422,8 +485,7 @@ class SmartShedJobManager:
         job = self.get_job(job_id)
         if job.status != "completed" or not job.behavior_available:
             raise OutputNotReadyError(
-                f"Behaviour analytics are not available for job {job.job_id} "
-                f"(status: {job.status})."
+                f"Behaviour analytics are not available for job {job_id}."
             )
         json_path = self.storage.build_output_dir(job.job_id) / "analytics.json"
         if not json_path.is_file():
